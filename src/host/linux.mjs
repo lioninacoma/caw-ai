@@ -51,17 +51,15 @@ const COMMAND_OPTIONS = {
     // --headless: no window, for a test that has a plan; caw takes only what changes nothing the test checks.
     record: [...CLAUDE_OPTIONS, '--role', '--read-only', '--headless', '--file', '--delta', '--ref'],
     open: ['--env', '--role', '--overlay', '--start', '--reset', '--agent', '--attach', '--agent-timeout', '--max-actions', '--step-timeout', '--design'],
-    // design snapshot: headless to the entry of a step like open, then the screen as a design page.
-    design: ['--env', '--name', '--replace', '--overlay', '--start', '--step-timeout', '--json'],
 };
 // --start: start the environment (its start command) and, with --overlay, the parts' local code servers if they do not answer, and
 // stop at the end what caw started. --reset runs the environment's reset before the first test, --no-reset never.
-const SWITCHES = new Set(['--json', '--replace', '--explain', '--headless', '--no-chat', '--learn', '--strict', '--promote', '--all', '--read-only', '--start', '--reset', '--no-reset', '--design']);
+const SWITCHES = new Set(['--explain', '--headless', '--no-chat', '--learn', '--strict', '--promote', '--all', '--read-only', '--start', '--reset', '--no-reset', '--design']);
 /** One example value per option, for the message when the value is missing. */
 const VALUE_EXAMPLES = {
     '--env': 'local', '--role': 'admin', '--agent': 'local', '--agent-timeout': '60m',
     '--max-actions': '100', '--step-timeout': '30s', '--report': 'junit=caw-junit.xml', '--retry-env': '1', '--url': 'http://localhost:5173', '--from': 'caw/.explore.json',
-    '--name': 'order-form', '--file': 'acceptance.md', '--delta': 'main..HEAD', '--ref': 'TCK-1234',
+    '--file': 'acceptance.md', '--delta': 'main..HEAD', '--ref': 'TCK-1234',
 };
 /** Where Claude works: started locally, in Docker or as the developer's Claude Code session. */
 /** Where caw starts its own agent; the person's own session answers with --attach instead. */
@@ -113,7 +111,7 @@ export const splitStep = (arg) => {
  * Each command only knows its own options. --env may be omitted: then the command picks the only matching environment.
  * run also takes several tests or --all; they then run one after another without chat, with a table at the end.
  * record and open take one test, optionally with a step: `<test>@S<n>`.
- * @param command run, record, open or design
+ * @param command run, record or open
  */
 export const parseRunArgs = (command, args) => {
     const allowed = COMMAND_OPTIONS[command];
@@ -166,15 +164,12 @@ export const parseRunArgs = (command, args) => {
         else if (flag === '--design') options.design = true;
         else if (flag === '--max-actions') options.maxActions = Number(value);
         else if (flag === '--role') options.role = value;
-        else if (flag === '--name') options.name = value;
         else if (flag === '--file') options.file = value;
         else if (flag === '--delta') options.delta = value;
         else if (flag === '--ref') {
             if (!REF_PATTERN.test(value)) throw new CawError('usage', t('cli.reproduceRef', { ref: value.slice(0, 80) }));
             options.ref = value;
         }
-        else if (flag === '--json') options.json = true;
-        else if (flag === '--replace') options.replace = true;
         else if (flag === '--step-timeout') options.stepTimeoutSec = parseDuration(flag, value) / 1000;
         else if (flag === '--report') {
             const match = /^(junit|summary|json)=(.+)$/.exec(value);

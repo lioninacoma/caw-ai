@@ -5,7 +5,7 @@ import { join } from 'node:path';
 import { test } from 'node:test';
 
 import { assertPlayable, buildReplay, cutReplay, groupSteps, missingRemembered, replayBefore, replayOf, replayToEntry, replayUpToStale, trailingNumbers } from '../src/host/replay.mjs';
-import { brokenChain, checkRedStep, draftIds, draftPath, humanFields, isDesignDraft, loadDraft, loadTest, parsePlan, parseRecordings, parseTest, pendingSteps, recordingHints, recordingPath, redStep, renderPlan, renderTest, setStepDesign, setStepLooks, staleSteps, stepHash, testExists, testPath, writeTest } from '../src/host/test-file.mjs';
+import { brokenChain, draftIds, draftPath, humanFields, loadDraft, loadTest, parsePlan, parseRecordings, parseTest, pendingSteps, recordingHints, recordingPath, redStep, renderPlan, renderTest, setStepLooks, staleSteps, stepHash, testExists, testPath, writeTest } from '../src/host/test-file.mjs';
 import { composeTest, planView, readPlan, replaceStep } from '../src/host/test-plan.mjs';
 import { learningPath, withLearning } from '../src/host/learning.mjs';
 
@@ -633,21 +633,6 @@ test('design, needs and look: kept when caw rewrites a step from Claude\'s plan,
     assert.equal(loadTest(root, 't').steps[2].design, undefined);
 });
 
-test('setStepDesign: one node edit, line endings and comments stay, a missing test or step is refused', (t) => {
-    const root = testRoot(t, YAML.replaceAll('\n', '\r\n'));
-    assert.deepEqual(setStepDesign(root, 't', 'S1', 'design/start.html'), { file: 'caw/tests/t.yaml', changed: true });
-    const text = readFileSync(testPath(root, 't'), 'utf8');
-    assert.match(text, /# Human comment\r\n/);
-    assert.match(text, / {4}expect: There\.\r\n {4}design: design\/start\.html\r\n/);
-    assert.equal(loadTest(root, 't').steps[0].design, 'design/start.html');
-    assert.equal(setStepDesign(root, 't', 'S1', 'design/start.html').changed, false);
-    setStepDesign(root, 't', 'S1', null);
-    assert.equal(readFileSync(testPath(root, 't'), 'utf8'), YAML.replaceAll('\n', '\r\n'));
-    assert.throws(() => setStepDesign(root, 't', 'S9', 'design/a.html'), (error) => error.code === 'step-unknown');
-    assert.throws(() => setStepDesign(root, '../t', 'S1', 'design/a.html'), (error) => error.code === 'test-missing');
-    assert.throws(() => setStepDesign(root, 't', 'S1', 'elsewhere/a.html'), /design nennt/);
-});
-
 test('setStepLooks: look: true as a node edit on the ticked steps, comments and line endings stay; a draft in caw/drafts; an unknown step is refused', (t) => {
     const root = testRoot(t, YAML.replaceAll('\n', '\r\n'));
     assert.equal(setStepLooks(root, { id: 't' }, ['S2']), 'caw/tests/t.yaml');
@@ -734,32 +719,6 @@ test('drafts: rewriting a draft (its red proof, a recording) keeps the person\'s
     assert.match(text, /^# Writes: it saves a note\.\nwrites:/m);
     assert.match(text, /^ {2}# The step with the bug\.\n {2}- id: S2$/m);
     assert.deepEqual(loadDraft(root, 'bug-c').red, { step: 'S2', run: 'r1', head: 'abc1234' });
-});
-
-test('a design draft: origin design only in a draft, written and read back; its red step is the last step with a design, its checks are recorded like a test', (t) => {
-    assert.equal(parseTest(`${YAML}origin: design\n`, 'x', { draft: true }).origin, 'design');
-    assert.throws(() => parseTest(`${YAML}origin: design\n`, 'x', { description: true }), /origin gehört nur in einen Entwurf in caw\/drafts/);
-    assert.throws(() => parseTest(`${YAML}origin: ticket\n`, 'x', { draft: true }), /origin ist design/);
-    const root = mkdtempSync(join(tmpdir(), 'caw-design-draft-'));
-    t.after(() => rmSync(root, { recursive: true, force: true }));
-    const draft = { ...spec(recorded('S1'), recorded('S2'), plain('S3')), id: 'note', draft: true, origin: 'design' };
-    assert.equal(writeTest(root, draft), 'caw/drafts/note.yaml');
-    assert.match(readFileSync(draftPath(root, 'note'), 'utf8'), /^origin: design$/m);
-    const loaded = loadDraft(root, 'note');
-    assert.equal(loaded.origin, 'design');
-    assert.equal(isDesignDraft(loaded), true);
-    assert.equal(redStep(loaded), undefined, 'no step with a design yet: nothing to be red at');
-    assert.equal(checkRedStep(loaded), undefined);
-    // The person links the design to S3 (caw_design link): it is the red step now, and still none whose check must fail.
-    assert.deepEqual(setStepDesign(root, 'note', 'S3', 'design/note.html'), { file: 'caw/drafts/note.yaml', changed: true });
-    const linked = loadDraft(root, 'note');
-    assert.equal(linked.steps[2].design, 'design/note.html');
-    assert.equal(linked.red, undefined);
-    assert.equal(redStep(linked), 'S3');
-    assert.equal(checkRedStep(linked), undefined, 'recorded like a test');
-    assert.equal(checkRedStep({ ...linked, origin: undefined }), 'S3', 'a draft from caw reproduce keeps its failing check');
-    assert.equal(redStep({ ...linked, red: { step: 'S2', run: 'r1' } }), 'S2', 'the red proof names it');
-    assert.equal(isDesignDraft({ ...linked, draft: undefined }), false);
 });
 
 test('composeTest: a new plan keeps the origin; a design draft keeps its red proof while its red step keeps design and expected result', () => {

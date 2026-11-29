@@ -1081,30 +1081,6 @@ const withCommentsOf = (raw, text) => {
 };
 
 /**
- * Sets or removes one step's `design:` in the description, as a node edit: comments, order and line endings stay. Only for a
- * person's explicit request (caw_design link); the file is checked as a whole before it is written. A test in caw/tests, else
- * the draft of that id in caw/drafts (a design draft gets its design this way).
- * @param file the design relative to the caw folder, or null to remove it
- * @returns { file: the test file relative to the project, changed }
- */
-export const setStepDesign = (root, id, step, file) => {
-    // A plain file name: the test is looked up in caw/tests and caw/drafts, never elsewhere.
-    if (typeof id !== 'string' || !/^\w[\w.-]*$/.test(id) || !testExists(root, id)) throw new CawError('test-missing', t('config.test.notFound', { path: `${TEST_DIR}/${id}.yaml` }));
-    const draft = !existsSync(testPath(root, id));
-    const label = `${draft ? DRAFT_DIR : TEST_DIR}/${id}.yaml`;
-    const path = draft ? draftPath(root, id) : testPath(root, id);
-    const raw = readFileSync(path, 'utf8');
-    const doc = parseDocument(raw.replaceAll('\r\n', '\n'), { schema: 'core', merge: false, version: '1.2' });
-    const node = doc.get('steps', true)?.items?.find((item) => isMap(item) && item.get('id') === step);
-    if (node === undefined) throw new CawError('step-unknown', t('session.replay.stepUnknown', { id, until: String(step) }));
-    if (file === null) node.delete('design');
-    else node.set('design', file);
-    const text = doc.toString(STRINGIFY);
-    parseTest(text, label, draft ? { draft: true } : { description: true });
-    return { file: label, changed: writeIfChanged(path, text, raw) };
-};
-
-/**
  * Sets `look: true` on steps of a written test, as a node edit: comments, order and line endings stay. Only for a person's
  * click (the steps ticked in the chat after a recording); Claude's plan may never carry `look`.
  * @param spec the test as just adopted: its id, and whether it is a draft

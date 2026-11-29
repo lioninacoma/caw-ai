@@ -11,7 +11,7 @@ import { fileURLToPath } from 'node:url';
 import { CONFIG_FILE, loadConfig, validateConfig } from '../shared/config.mjs';
 import { effectiveEnvironments } from '../shared/environments.mjs';
 import { AGENT_NAME, t } from '../shared/i18n.mjs';
-import { PROJECT_DIR, REF_PATTERN, RUN_DIR, SELECTION_FILE } from '../shared/names.mjs';
+import { REF_PATTERN, RUN_DIR, SELECTION_FILE } from '../shared/names.mjs';
 import { listenerOf, newKey, registerListener } from '../shared/attach.mjs';
 import { findSessionAgent } from '../shared/session-agent.mjs';
 import { answerRefusal, readDecision, writeAnswer } from './decision-desk.mjs';
@@ -36,8 +36,6 @@ const EXPLORE_FILE = 'caw/.explore.json';
 const LAST_RUN_FILE = 'last-run.json';
 const OVERLAY_CHECK_FILE = 'overlay-check.json';
 const OVERLAY_CHECK_TIMEOUT_MS = 180_000;
-// caw_design snapshot plays a test headless to a step: as long as a test may take.
-const SNAPSHOT_TIMEOUT_MS = 15 * 60_000;
 /** Typed fields of caw_start: which command takes which, and which it needs. A step goes with its test as `<test>@<step>`. */
 const FIELDS = {
     run: { needs: ['test'], takes: ['test', 'env', 'overlay', 'headless', 'learn', 'promote', 'strict', 'start', 'reset', 'delta', 'ref'] },
@@ -783,128 +781,6 @@ export const sessionTools = ({ root, spawnRun, run, execCli = execCliIn(root), p
                 // The environments as runs see them: extends resolved, defaults filled in.
                 state: all.length === 0 ? 'ok' : 'invalid', file: CONFIG_FILE, raw, environments: effectiveEnvironments(raw), issues: all, notes, todo,
             });
-        },
-    },
-    {
-        name: 'caw_design',
-        description: 'Target designs for test steps, under caw/design. You fetch a design yourself (a Claude Design artifact, a Figma export) '
-            + 'and write it here; never write into caw/ with your own tools. {action: "snapshot", test, step, file?, env?}: plays the test '
-            + 'headless to the entry of the step (only reads the app) and writes the screen as design/<name>.html (default <test>-<step>) '
-            + 'with the app\'s own stylesheets, fonts and images under design/assets/<name>/: the starting point for a draft in the app\'s '
-            + 'style (add only what is new, with the app\'s classes). {action: "put", file, content, stylesFrom?}: writes '
-            + 'design/<name>.html (one screen; rendered later without scripts or network; files it links relatively are served from '
-            + 'caw/design). stylesFrom: "design/<snapshot>.html" replaces the draft\'s own <style> and <link rel=stylesheet> with the '
-            + 'snapshot\'s, so it uses the app\'s CSS. Replacing a design a step links needs personAsked: true, like link (also for snapshot). '
-            + '{action: "list"}: the design files and which steps link them '
-            + '(or carry look: true, a learned look the person set by hand). '
-            + '{action: "link", test, step, file | null, personAsked: true}: sets or removes design: on one step of caw/tests/<test>.yaml '
-            + '(or of the draft caw/drafts/<test>.yaml when there is no such test). '
-            + 'Link only when the person asked for exactly that in this conversation; design:, needs: and look: belong to the person. '
-            + 'A run judges a linked .html design after the step\'s check passed; read caw_guide topic design. No tokens.',
-        inputSchema: {
-            type: 'object',
-            properties: {
-                action: { type: 'string', enum: ['snapshot', 'put', 'list', 'link'] },
-                file: { type: ['string', 'null'], description: 'Relative to the caw folder, e.g. design/order-form.html' },
-                content: { type: 'string', description: 'put: the text of an .html file' },
-                stylesFrom: { type: 'string', description: 'put: a snapshot, e.g. design/order-S3.html, whose stylesheets replace the draft\'s own' },
-                test: { type: 'string', description: 'link, snapshot: the test id' },
-                step: { type: 'string', description: 'link, snapshot: the step id, e.g. S3' },
-                env: { type: 'string', description: 'snapshot: the environment, if the test runs on more than one' },
-                personAsked: { type: 'boolean', description: 'link: true only when the person asked to link this design to this step; put, snapshot: true only when the person asked to replace a design a step links' },
-            },
-            required: ['action'],
-            additionalProperties: false,
-        },
-        call: async (input = {}) => {
-            const design = await import('./design.mjs');
-            const cawDir = join(root, PROJECT_DIR);
-            /** The steps of caw/tests and caw/drafts with design:, needs: or look: true. */
-            const stepLinks = async () => {
-                const { TEST_DIR, draftIds, loadDraft, loadTest } = await import('./test-file.mjs');
-                const testsDir = join(root, TEST_DIR);
-                const ids = existsSync(testsDir) ? readdirSync(testsDir).filter((name) => name.endsWith('.yaml')).map((name) => name.slice(0, -'.yaml'.length)).sort() : [];
-                const files = [...ids.map((id) => ({ id, load: () => loadTest(root, id) })), ...draftIds(root).map((id) => ({ id, draft: true, load: () => loadDraft(root, id) }))];
-                return files.flatMap(({ id, draft, load }) => {
-                    try {
-                        return load().steps.filter((step) => step.design !== undefined || step.needs !== undefined || step.look === true)
-                            .map((step) => ({
-                                test: id,
-                                ...(draft ? { draft: true } : {}),
-                                step: step.id,
-                                ...(step.design === undefined ? {} : { design: step.design, exists: design.designPath(cawDir, step.design) !== null }),
-                                ...(step.needs === undefined ? {} : { needs: step.needs }),
-                                ...(step.look === true ? { look: true } : {}),
-                            }));
-                    } catch {
-                        return []; // an invalid test is reported by caw_validate
-                    }
-                });
-            };
-            // A design a step links is what that step is judged against: replacing it is the person's decision, like link.
-            const askBeforeReplacing = async (file) => {
-                if (input.personAsked === true || design.designPath(cawDir, file) === null) return;
-                const linked = (await stepLinks()).filter((link) => link.design === file);
-                if (linked.length > 0) throw new Error(t('run.mcp.designReplaceAsk', { action: input.action, file: `${PROJECT_DIR}/${file}`, steps: linked.map(({ test, step }) => `${test} ${step}`).join(', ') }));
-            };
-            if (input.action === 'put') {
-                if (typeof input.content !== 'string') throw new Error(t('run.mcp.designContent'));
-                if (design.designKind(input.file) === null) throw new Error(t('run.mcp.designName'));
-                let content = input.content;
-                let styles;
-                if (input.stylesFrom !== undefined) {
-                    const from = typeof input.stylesFrom === 'string' ? design.designPath(cawDir, input.stylesFrom) : null;
-                    if (from === null) throw new Error(t('run.mcp.designMissing', { file: String(input.stylesFrom) }));
-                    const { withStylesFrom } = await import('./design-snapshot.mjs');
-                    const swapped = withStylesFrom(content, input.file, readFileSync(from, 'utf8'), input.stylesFrom);
-                    content = swapped.html;
-                    styles = { from: input.stylesFrom, removed: swapped.removed, linked: swapped.linked, styled: swapped.styled };
-                }
-                await askBeforeReplacing(input.file);
-                const written = design.writeDesign(cawDir, input.file, Buffer.from(content, 'utf8'));
-                const said = t('run.mcp.designWritten', { file: `${PROJECT_DIR}/${written.file}` });
-                if (styles === undefined) return answer(said, written);
-                return answer(`${said} ${t('run.mcp.designStylesFrom', { ...styles, from: `${PROJECT_DIR}/${styles.from}` })}`, { ...written, styles });
-            }
-            if (input.action === 'snapshot') {
-                for (const field of ['test', 'step']) textField(input, field);
-                if (!/^S[1-9]\d*$/.test(input.step)) throw new Error(t('run.mcp.designSnapshotStep'));
-                if (input.env !== undefined) textField(input, 'env');
-                const { snapshotName } = await import('./design-snapshot.mjs');
-                const name = input.file ?? `${input.test}-${input.step}`;
-                const file = typeof name === 'string' ? snapshotName(name) : null;
-                if (file === null) throw new Error(t('run.mcp.designName'));
-                await askBeforeReplacing(file);
-                // Asked above: the person's consent (personAsked) is the CLI's --replace.
-                const args = ['design', 'snapshot', `${input.test}@${input.step}`, '--name', file.slice('design/'.length, -'.html'.length), '--json', '--replace', ...(input.env === undefined ? [] : ['--env', input.env])];
-                const { code, out = '', err = '', timedOut } = await execCli(args, { timeoutMs: SNAPSHOT_TIMEOUT_MS });
-                if (timedOut) return answer(t('run.mcp.designSnapshotTimeout', { minutes: SNAPSHOT_TIMEOUT_MS / 60_000 }), { ok: false, state: 'timeout' }, true);
-                const line = out.split(/\r?\n/).map((text) => text.trim()).filter((text) => text.startsWith('{')).at(-1);
-                let data;
-                try {
-                    data = line === undefined ? undefined : JSON.parse(line);
-                } catch {
-                    data = undefined;
-                }
-                if (data === undefined || data === null || typeof data !== 'object') {
-                    return answer(t('run.mcp.designSnapshotFailed', { code: String(code), output: `${err}${out}`.trim().split('\n').slice(-5).join('\n') }), { ok: false, exit: code }, true);
-                }
-                if (data.ok !== true) return answer(String(data.reason ?? ''), { ...data, exit: code }, true);
-                return answer(t('run.mcp.designSnapshotWritten', { file: data.file, count: data.files, assets: data.assets }), { ...data, exit: code });
-            }
-            if (input.action === 'link') {
-                if (input.personAsked !== true) throw new Error(t('run.mcp.designAsk'));
-                if (input.file !== null && design.designPath(cawDir, input.file) === null) throw new Error(t('run.mcp.designMissing', { file: String(input.file) }));
-                const { setStepDesign } = await import('./test-file.mjs');
-                const { file, changed } = setStepDesign(root, input.test, input.step, input.file);
-                return answer(t(input.file === null ? 'run.mcp.designUnlinked' : 'run.mcp.designLinked', { test: String(input.test), step: String(input.step), file: input.file }), { test: input.test, step: input.step, design: input.file, testFile: file, changed });
-            }
-            if (input.action === 'list') {
-                const links = await stepLinks();
-                const designs = design.listDesigns(cawDir);
-                return answer(t('run.mcp.designList', { count: designs.length, links: links.filter((link) => link.design !== undefined).length }), { designs, links });
-            }
-            throw new Error(t('run.mcp.designAction'));
         },
     },
     {

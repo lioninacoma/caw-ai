@@ -1074,7 +1074,6 @@ export const changeTracker = (root) => {
  * and effects of its passed steps; in CI only with --learn. A pending tail (pendingSteps) does not play and does not fail the
  * run; with --strict it stops the run before anything starts (exit 4).
  * @param quiet in a batch: no mode line, the batch prints it once
- * @param nextSteps false: no "next" hints after a failed step (caw design snapshot, where neither a chat nor a re-record belongs)
  * @param guided false: no guided bug fix for a draft (promoting runs it as proof only)
  * @param conversation the chat so far, when an earlier phase of the guided bug fix ran in this process
  * @returns { code, failed, verdict, report, pending } with the failed step ({ id, reason, diagnosis }), if one failed, the
@@ -1082,7 +1081,7 @@ export const changeTracker = (root) => {
  */
 export const runOne = async (root, options, deps = {}, loaded = undefined) => {
     const { containerCommand, adviseCommand, talkCommand, docker, onChatOpen, interactive, git } = deps;
-    const { test, handover = false, stepTimeoutSec, entry, through, design = false, advise: withAdvice, headless, noChat, learn = false, strict = false, agent, attach, timeoutMin, maxActions, overlay, start, lifecycle, quiet = false, nextSteps = true, guided = true, conversation, snapshot } = options;
+    const { test, handover = false, stepTimeoutSec, entry, through, design = false, advise: withAdvice, headless, noChat, learn = false, strict = false, agent, attach, timeoutMin, maxActions, overlay, start, lifecycle, quiet = false, guided = true, conversation } = options;
     const { config, spec, target, checked } = loaded ?? loadChecked(root, test, options.target, 'run', { overlay, start });
     const position = entry === undefined ? -1 : spec.steps.findIndex(({ id }) => id === entry);
     if (entry !== undefined && position === -1) throw stepUnknown('cli.stepUnknown', spec, entry);
@@ -1104,8 +1103,7 @@ export const runOne = async (root, options, deps = {}, loaded = undefined) => {
     const canFix = withAgent && !noChat && !inCi;
     // Baselines are learned by every run outside CI, headless or in the window; a CI job only with --learn (its files are
     // usually gone after the job). open never learns.
-    // A snapshot (caw design snapshot) only reads, like open.
-    const learns = !handover && snapshot === undefined && (learn || !inCi);
+    const learns = !handover && (learn || !inCi);
     // Reject right away rather than run silently without advice: whoever passes --explain expects it.
     if (withAdvice && !withAgent) throw new CawError('usage', t('cli.adviseAgentOnly', { environments: agentEnvironments(config), target }));
     if (withAdvice && !canFix) throw new CawError('usage', t('cli.adviseNeedsChat'));
@@ -1118,7 +1116,7 @@ export const runOne = async (root, options, deps = {}, loaded = undefined) => {
     // promoting run it as before.
     const guiding = canFix && guided && !handover && entry === undefined && through === undefined && spec.draft === true;
     const { flowOf, reproductionOf } = await import('./bugfix.mjs');
-    const runs = claudeRuns(root, config, { spec, checked, target, about: aboutRun(root, options, checked), ...(guiding ? { flow: flowOf(root, spec) } : {}), timeoutMin: timeoutMin ?? CLAUDE_TIMEOUT_MIN, stepTimeoutSec, maxActions, containerCommand, adviseCommand, talkCommand, onChatOpen, conversation, headless, withDesign: design, ...(snapshot === undefined ? {} : { snapshot, command: 'open' }) });
+    const runs = claudeRuns(root, config, { spec, checked, target, about: aboutRun(root, options, checked), ...(guiding ? { flow: flowOf(root, spec) } : {}), timeoutMin: timeoutMin ?? CLAUDE_TIMEOUT_MIN, stepTimeoutSec, maxActions, containerCommand, adviseCommand, talkCommand, onChatOpen, conversation, headless, withDesign: design });
     const { execute } = runs;
     // A design not met: "Open with design" opens the window at that step with the design beside the app, as open <test>@S<n>
     // --design does (the step passed its check, so it is played through), in this process with the chat so far.
@@ -1163,7 +1161,6 @@ export const runOne = async (root, options, deps = {}, loaded = undefined) => {
         // Cause first, then change: `record <test>@<step>` re-records without looking for a cause, which only suits an intended change.
         // In the terminal the first line is labelled "next", the commands stand out.
         hint: (step, { canFix: hadChat }) => {
-            if (!nextSteps) return;
             ui.next(failureHints(step, { hadChat, test, target, withAgent, chatTarget, environments: agentEnvironments(config), steps: spec.steps }));
         },
     });
@@ -1961,65 +1958,4 @@ export const open = async (root, args, deps = {}) => {
         const runOptions = { ...options, test: spec.id, handover: true, learn: false, advise: false, headless: false, noChat: false, quiet: true };
         return (await runOne(root, runOptions, deps, { config, spec, target, checked })).code;
     });
-};
-
-/**
- * `caw design snapshot <test>@S<n> [--env e] [--name n]`: plays the test headless to the entry of the step, like open <test>@S<n>
- * but without window, chat or learning, and writes the screen as a design page design/<n>.html (default <test>-S<n>) with the
- * app's stylesheets and the files they need under design/assets/<n>/ (design-snapshot.mjs). Only reads the app; whoever drafts
- * starts from it and adds what is new with the app's own classes. --json: one JSON line with the result (caw_design snapshot).
- * @returns 0 written, 1 the way to the step failed, 2 the snapshot could not be written, 3 invalid input
- */
-export const design = async (root, args, deps = {}) => {
-    const [action, ...rest] = args;
-    if (action !== 'snapshot') throw new CawError('usage', t('cli.designAction', { action: action ?? '' }));
-    const options = parseRunArgs('design', rest);
-    if (options.step === undefined) throw new CawError('usage', t('cli.designSnapshotStep', { test: options.test }));
-    const { assetsDirOf, snapshotName, snapshotOf, writeSnapshot } = await import('./design-snapshot.mjs');
-    const name = options.name ?? `${options.test}-${options.step}`;
-    const file = snapshotName(name);
-    if (file === null) throw new CawError('usage', t('cli.designSnapshotName', { name }));
-    const { config, spec, target } = loadChecked(root, options.test, options.target, 'run', { overlay: options.overlay, start: options.start });
-    if (!spec.steps.some(({ id }) => id === options.step)) throw stepUnknown('cli.stepUnknown', spec, options.step);
-    // A snapshot lands in caw/design, in the repository: never one of production, whose screens hold real data.
-    if (effectiveEnvironment(config, target).production) throw new CawError('env-denied', t('cli.designSnapshotProduction', { target }));
-    const cawDir = join(root, PROJECT_DIR);
-    // A design a step links is what that step is judged against: replacing it is the person's decision, said with --replace.
-    if (options.replace !== true && existsSync(join(cawDir, ...file.split('/')))) {
-        const linked = [...testIds(root).map((id) => [id, () => loadTest(root, id)]), ...draftIds(root).map((id) => [id, () => loadDraft(root, id)])].flatMap(([id, load]) => {
-            try {
-                return load().steps.filter((step) => step.design === file).map((step) => `${id} ${step.id}`);
-            } catch {
-                return [];
-            }
-        });
-        if (linked.length > 0) throw new CawError('usage', t('cli.designSnapshotReplace', { file: `${PROJECT_DIR}/${file}`, steps: linked.join(', ') }));
-    }
-    let written;
-    let failure;
-    const snapshot = async ({ page, secrets }) => {
-        try {
-            const taken = await snapshotOf(page, file, { secrets });
-            written = { ...writeSnapshot(cawDir, file, taken), notes: taken.notes };
-        } catch (error) {
-            failure = error;
-        }
-    };
-    const runOptions = { ...options, target, entry: options.step, headless: true, noChat: true, learn: false, advise: false, handover: false, guided: false, nextSteps: false, snapshot };
-    const played = await withLifecycle(lifecycleOf(root, config, target, options, 'open'), async (lifecycle) => (deps.runOne ?? runOne)(root, { ...runOptions, lifecycle }, deps));
-    const assets = `${PROJECT_DIR}/${assetsDirOf(file)}/`;
-    let result;
-    if (written !== undefined) {
-        result = { ok: true, file: `${PROJECT_DIR}/${file}`, design: file, ...(written.assets > 0 ? { assets } : {}), bytes: written.bytes, files: written.assets, assetBytes: written.assetBytes, replaced: written.replaced, notes: written.notes, test: options.test, step: options.step, env: target, report: played.report };
-        ui.success(t('cli.designSnapshotWritten', { file: result.file, count: result.files, assets }));
-        for (const note of written.notes) ui.info(t(`cli.designSnapshotNote.${note.kind}`, { detail: note.detail }));
-    } else {
-        const why = failure?.message ?? t('cli.designSnapshotNotReached', { test: options.test, step: options.step, report: played.report ?? '' });
-        result = { ok: false, test: options.test, step: options.step, env: target, reason: why, report: played.report };
-        ui.warn(why);
-    }
-    if (options.json === true) process.stdout.write(`${JSON.stringify(result)}\n`);
-    if (written !== undefined) return EXIT.pass;
-    if (failure !== undefined) return EXIT.error;
-    return played.code === EXIT.pass ? EXIT.fail : played.code;
 };
