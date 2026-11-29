@@ -125,7 +125,15 @@ const tmpfsPath = (path) => {
 };
 
 /** `host*` is the source as Docker sees it, `container*` the target. Only this run's agent folder is writable. */
-export const sandboxRunArgs = ({ hostRoot, containerRoot, image, masks, name, hostAgentDir, containerAgentDir, command, color = false, limits = {} }) => [
+/**
+ * The host user's ids where Docker shares them with the host (Linux): the container user takes them over, so the agent can write
+ * the bind-mounted agent folder and caw can read and remove what it wrote. Docker Desktop and WSL map file owners themselves.
+ * Root on the host gets none: the container user stays unprivileged.
+ */
+export const hostIds = (platform = process.platform, uid = process.getuid?.(), gid = process.getgid?.()) => (
+    platform === 'linux' && Number.isInteger(uid) && Number.isInteger(gid) && uid > 0 && gid > 0 ? { uid, gid } : undefined);
+
+export const sandboxRunArgs = ({ hostRoot, containerRoot, image, masks, name, hostAgentDir, containerAgentDir, command, color = false, limits = {}, ids }) => [
     'run', '--rm', '--init', '--name', name,
     // Only the firewall needs NET_ADMIN at start; the entrypoint drops all capabilities afterwards.
     '--cap-add=NET_ADMIN', '--cap-add=NET_RAW', '--security-opt=no-new-privileges',
@@ -135,6 +143,7 @@ export const sandboxRunArgs = ({ hostRoot, containerRoot, image, masks, name, ho
     ...Object.entries(limits).flatMap(([key, value]) => ['-e', `${key}=${value}`]),
     '-e', `CAW_ALLOWED_HOSTS=${CONTAINER_HOSTS.join(' ')}`,
     '-e', `CAW_AGENT_DIR=${containerAgentDir}`,
+    ...(ids === undefined ? [] : ['-e', `CAW_HOST_UID=${ids.uid}`, '-e', `CAW_HOST_GID=${ids.gid}`]),
     // The container has no terminal and cannot tell by itself whether colour is possible.
     ...(color ? ['-e', 'CAW_COLOR=1'] : []),
     '--mount', `type=bind,source=${mountPath(hostRoot)},target=${mountPath(containerRoot)},readonly`,

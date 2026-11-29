@@ -4,7 +4,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { test } from 'node:test';
 
-import { maskArgs, parseJsonc, projectImage, renderDockerfile, sandboxRunArgs, toolFingerprint } from '../src/host/sandbox-config.mjs';
+import { hostIds, maskArgs, parseJsonc, projectImage, renderDockerfile, sandboxRunArgs, toolFingerprint } from '../src/host/sandbox-config.mjs';
 
 const FA = `{
     // comment with "quotes" and https://url
@@ -152,4 +152,13 @@ test('maskArgs hides cloud, SSH and Docker credentials and further secret files'
         assert.ok(args.includes(`target=/w/${file},readonly`), file);
     }
     assert.ok(!args.includes('/w/docker/config.json') && !args.includes('app.js'), 'only Docker\'s own login folder, no code');
+});
+
+test('sandbox: on a Linux host the container user takes over the host ids, elsewhere and for root nothing is passed', () => {
+    assert.deepEqual(hostIds('linux', 1001, 127), { uid: 1001, gid: 127 });
+    for (const [platform, uid, gid] of [['win32', 1001, 127], ['darwin', 501, 20], ['linux', 0, 0], ['linux', undefined, undefined]]) assert.equal(hostIds(platform, uid, gid), undefined, `${platform} ${uid}`);
+    const base = { hostRoot: '/p', containerRoot: '/w', image: 'img', masks: [], name: 'n', hostAgentDir: '/a', containerAgentDir: '/w/a', command: ['x'] };
+    const joined = sandboxRunArgs({ ...base, ids: { uid: 1001, gid: 127 } }).join(' ');
+    assert.match(joined, /-e CAW_HOST_UID=1001 -e CAW_HOST_GID=127/);
+    assert.doesNotMatch(sandboxRunArgs(base).join(' '), /CAW_HOST_/);
 });

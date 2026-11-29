@@ -46,7 +46,7 @@ import { fillDates, zonedNow } from './dates.mjs';
 import { buildReplay, createRecorder, cutReplay, dropNumbers, droppedWhileLearning, failedStep, fillRun, groupSteps, learnedEffects, missingBaselines, missingRemembered, newRunTag, playReplay, recordedBrowser, replayBefore, replayToEntry, replayVerdict, stepGroups, stepLabel, stepRecords, tidyNumbers, trailingNumbers } from './replay.mjs';
 import { canRestore, loadStateTest, stateCatalog } from './states.mjs';
 import { IDLE_AGENT, createTokenGate } from './token-gate.mjs';
-import { sandboxRunArgs } from './sandbox-config.mjs';
+import { hostIds, sandboxRunArgs } from './sandbox-config.mjs';
 import { startLocalAgent } from './local-agent.mjs';
 import { announceSessionAgent } from '../shared/session-agent.mjs';
 import { createSessionLink } from './session-link.mjs';
@@ -981,6 +981,7 @@ ${text}`) ?? 0;
             command: agentCommand,
             color,
             limits: claudeLimits(config),
+            ids: hostIds(),
         }));
         const stopTail = (() => { const stop = tailLines(log, onLine); return () => { stop(); closePoint(); }; })();
         return {
