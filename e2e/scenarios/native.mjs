@@ -11,7 +11,7 @@ import { sessionMcpHandler } from '../../src/host/session-mcp.mjs';
 import { liveListeners, unregisterListener } from '../../src/shared/attach.mjs';
 import {
     benchOf, appOf, benchBack, cardOf, clickChoice, decide, endAction, entries, finishOf, here, humans, lastDemonstration, loadTest, newestRunOf, open, parseTest, planOf, print, record, reproduce, run,
-    history, inChat, runDirsOf, showMyself, slash, sleep, startServer, stateOf, tag, verify, writeTest,
+    inChat, runDirsOf, showMyself, slash, sleep, startServer, stateOf, tag, verify, writeTest,
 } from '../harness.mjs';
 
 const native = join(here, 'native');
@@ -1246,17 +1246,18 @@ $A advise --file /tmp/a.json; echo "ADVISE Exit=$?"`;
             // The fixture's bug lives in the server: the switch stands in for the edit taking effect, before caw tests again on its own.
             await switchBug(false);
             await decide(chat, /beheben lassen/);
-            await findCard(chat, 'Übernommen: Summe aus den Preisen');
-            const listed = await history(chat, 'Übernommen: Summe aus den Preisen').last().textContent();
-            verify('(2) the applied change is listed with its file, no card to apply it', /src\/total\.mjs/.test(listed) && await chat.locator('#choices button', { hasText: 'Änderung übernehmen' }).count() === 0, listed);
-            verify('(2) the advice task carried the red step (task.fix)', /task\.fix: S2 Die Summe zeigt Total: 5\./.test(listed), listed);
-            // Applied, caw tests again on its own: the window closes for the new run without another click.
+            // Applied, caw tests again on its own: the window closes for the new run without another click. What was applied is
+            // read from the report below: the window may already be closing while its last card appears.
             const { closed } = await untilClosed(chat);
             verify('(2) applied, the window closes for the new run without a click', closed);
         };
         const h = humans(watchOnly, byAgent, greenWindow('later'));
         const recorded = await record(fixRoot, [id, ...recordArgs], { interactive: true, containerCommand: ['bash', '-c', recorderScript], adviseCommand: ['bash', '-c', advice], onChatOpen: h.onChatOpen });
         verify('(2–3) three windows, the green run ends the process with exit 0', await h.done() === 3 && recorded === 0, String(recorded));
+        const reports = runDirsOf(fixRoot, id).map((name) => join(fixRoot, '.caw/runs', name, 'report.md')).filter(existsSync).map((path) => readFileSync(path, 'utf8')).join('\n');
+        const applied = reports.split('\n').filter((line) => line.includes('Summe aus den Preisen')).join(' / ');
+        verify('(2) the change is applied to the code, with its file and diff, no card to apply it', /\(in den Code übernommen\)/.test(applied) && /src\/total\.mjs/.test(reports) && /```diff/.test(reports), applied);
+        verify('(2) the advice task carried the red step (task.fix)', /task\.fix: S2 Die Summe zeigt Total: 5\./.test(applied), applied);
         verify('(2) the edit is in the file, applied without a card', /return items\.reduce\(\(sum, item\) => sum \+ item\.price, 0\);/.test(readFileSync(join(fixRoot, 'src/total.mjs'), 'utf8')));
         verify('(3) Später keeps the draft', existsSync(join(fixRoot, 'caw/drafts', `${id}.yaml`)));
         const red = loadTest(fixRoot, id).red;
