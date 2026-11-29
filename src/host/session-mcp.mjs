@@ -40,12 +40,12 @@ const OVERLAY_CHECK_TIMEOUT_MS = 180_000;
 const FIELDS = {
     run: { needs: ['test'], takes: ['test', 'env', 'overlay', 'headless', 'learn', 'promote', 'strict', 'start', 'reset', 'delta', 'ref'] },
     record: { needs: ['test'], takes: ['test', 'step', 'env', 'overlay', 'start', 'reset', 'headless', 'description', 'delta', 'ref'] },
-    open: { needs: [], takes: ['test', 'step', 'env', 'overlay', 'design', 'start', 'reset'] },
+    open: { needs: [], takes: ['test', 'step', 'env', 'overlay', 'start', 'reset'] },
     reproduce: { needs: ['bug'], takes: ['bug', 'from', 'env', 'role', 'ref', 'headless'] },
 };
-const TYPED = ['test', 'env', 'step', 'overlay', 'headless', 'learn', 'promote', 'strict', 'design', 'start', 'reset', 'bug', 'from', 'role', 'ref', 'description', 'delta'];
+const TYPED = ['test', 'env', 'step', 'overlay', 'headless', 'learn', 'promote', 'strict', 'start', 'reset', 'bug', 'from', 'role', 'ref', 'description', 'delta'];
 /** Switches of caw_start: true adds the flag, false is the same as leaving it out. */
-const SWITCH_FLAGS = { headless: '--headless', learn: '--learn', promote: '--promote', strict: '--strict', design: '--design', start: '--start', reset: '--reset' };
+const SWITCH_FLAGS = { headless: '--headless', learn: '--learn', promote: '--promote', strict: '--strict', start: '--start', reset: '--reset' };
 const RESULT_FIELDS = ['status', 'code', 'reason', 'ref', 'delta', 'heard', 'results', 'failures', 'warnings', 'decisions', 'pending', 'needs', 'pendingDesign'];
 const RUN_ARTEFACTS = ['report.md', 'result.json', 'fix-report.md', 'chat.log', 'failures.json', 'network.json', 'demonstration.json'];
 
@@ -478,7 +478,6 @@ export const sessionTools = ({ root, spawnRun, run, execCli = execCliIn(root), p
                 headless: { type: 'boolean' },
                 learn: { type: 'boolean', description: 'run: learn missing baselines and effects (--learn); only when the human asks' },
                 strict: { type: 'boolean', description: 'run: fail with exit 4 while the test has pending steps (--strict)' },
-                design: { type: 'boolean', description: 'open with test and step: play through the step (a pending one: up to its entry) and open the comparison with its target design, deviations marked in both images (--design)' },
                 promote: { type: 'boolean', description: 'run of a draft in caw/drafts (--promote): it must pass and so must run --all on the same env; then it moves to caw/tests and the run folder gets fix-report.md (a design draft: its design met, design-report.md). Only when the human asks' },
                 start: { type: 'boolean', description: 'Start the environment with its configured start command if it does not answer, stop it at the end (--start)' },
                 reset: { type: 'boolean', description: 'Run the environment\'s configured reset before the first test (--reset)' },

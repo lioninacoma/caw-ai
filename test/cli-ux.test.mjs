@@ -472,7 +472,7 @@ test('help: per command only its block, agent commands under caw agent --help, s
     assert.match(helpText('agent'), /fill <ziel> <text>/);
     assert.match(helpText('agent'), /wait-ready \[--for <selektor>\] \[--min-count <n>\] \[--timeout <dauer>\]/);
     assert.equal(synopsisOf('qqqq'), undefined);
-    assert.equal(synopsisOf('open'), 'caw open [--env <name>] [--role <rolle>]  oder  caw open <test>[@<S4>] [--design] [--env <name>] [--agent local|docker | --attach [<key>]]');
+    assert.equal(synopsisOf('open'), 'caw open [--env <name>] [--role <rolle>]  oder  caw open <test>[@<S4>] [--env <name>] [--agent local|docker | --attach [<key>]]');
     assert.equal(synopsisOf('click'), undefined);
     assert.equal(unknownCommandText('lsit'), 'Unbekannter Befehl: lsit. Meintest du list? Siehe caw --help.');
     assert.equal(unknownCommandText('qqqq'), 'Unbekannter Befehl: qqqq. Siehe caw --help.');
@@ -745,13 +745,12 @@ test('run --promote of a design draft: only with its design met; the test moves 
     ].join('\n'));
 });
 
-test('after a failed step: a design not met points to building and to open --design, never to recording again', () => {
+test('after a failed step: a design not met points to building, never to recording again', () => {
     const steps = [{ id: 'S1' }, { id: 'S4' }];
     const at = { test: 'erste', target: 'local', withAgent: true, chatTarget: 'local', environments: 'local', steps };
     const design = failureHints({ id: 'S4', kind: 'design' }, { ...at, hadChat: false });
     assert.deepEqual(design.map(({ text }) => text), [
         'S4 entspricht nicht seinem Zielbild: Ändern muss sich die App, nicht der Test. Setze es um, dann erneut prüfen: caw run erste --env local',
-        'Der Schritt neben seinem Zielbild, mit den Abweichungen: caw open erste@S4 --env local --design',
     ]);
     assert.ok(design.every(({ text, commands }) => commands.every((command) => text.includes(command))));
     assert.ok(!JSON.stringify(design).includes('record'));

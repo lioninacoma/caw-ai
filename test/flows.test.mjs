@@ -684,28 +684,6 @@ test('Test run: a design not met offers to have it built or to close, never to f
     assert.deepEqual(advised.questions[0].options, ['close']);
 });
 
-test('Test run: a design not met offers to open the window at that step with its design, in this process', async () => {
-    const reason = 'S2 entspricht nicht seinem Zielbild: design/s2.html Fehlt: button "Speichern".';
-    const opened = [];
-    const openDesign = async (step) => {
-        opened.push(step);
-        return EXIT.pass;
-    };
-    const h = harness({ outcomes: [failing('S2', { reason, kind: 'design' })], answers: ['open-design'] });
-    assert.equal(await runFlow({ spec, handover: false, canFix: true, openSandbox: async () => assert.fail('no Claude without a click'), openDesign, ...h }), EXIT.fail, 'the run failed; opening only shows it');
-    assert.deepEqual(h.questions[0].options, ['ask', 'open-design', 'close']);
-    assert.equal(h.questions[0].labels[1], 'Mit Zielbild öffnen');
-    assert.equal(h.decisions[0].id, 'design.unmet');
-    assert.equal(h.decisions[0].options.find(({ id }) => id === 'open-design').gate, 'free');
-    assert.deepEqual(opened, ['S2']);
-    assert.deepEqual(h.said, [{ next: 'open' }]);
-
-    // Without asking (--explain advised already): opening comes first.
-    const advised = harness({ outcomes: [{ ...failing('S2', { reason, kind: 'design' }), concluded: { flawed: true, advise: async () => null } }], answers: ['close'] });
-    await runFlow({ spec, handover: false, canFix: true, advise: true, openSandbox: async () => 's', openDesign, ...advised });
-    assert.deepEqual(advised.questions[0].options, ['open-design', 'close']);
-});
-
 test('Test run: a changed look offers "Adopt new look" first; adopting takes the styles of every changed step at once, without Claude', async () => {
     const observed = (styles) => ({ styles, basis: 'b', changed: true });
     const looks = new Map([['S1', observed(['button ×1: color #000000'])], ['S2', observed(['button ×2: color #000000'])]]);

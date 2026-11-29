@@ -2,7 +2,7 @@
 // scripted playback. What the flows decide must reach the run and its files the same way the workbench does it.
 
 import assert from 'node:assert/strict';
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, readFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { test } from 'node:test';
@@ -51,7 +51,7 @@ const playback = (fail) => async ({ replay, log }) => {
 /**
  * A run of caw with the seams in place: the chat answers with `answers` in order, one per decision, as the window's buttons do.
  * After the handover (`develop`) the chat hands its options to `developing` instead; `session`, `seams` and `extra` replace
- * the fake session, add seams and add options of executeRun (such as withDesign).
+ * the fake session, add seams and add options of executeRun.
  * @returns { execute, decisions } with what each decision offered
  */
 const harness = ({ fail, answers = [], headless = false, session = fakeSession, seams = {}, extra = {}, developing }) => {
@@ -262,7 +262,6 @@ const benchSession = () => {
             return () => handlers.reloads.delete(listener);
         },
         onState: (handler) => { handlers.state = handler; },
-        onDesignBuild: (handler) => { handlers.build = handler; },
     };
     const workbench = new Proxy(own, {
         get: (target, name) => {
@@ -274,92 +273,6 @@ const benchSession = () => {
     const make = () => ({ ...fakeSession(), workbench, page: () => ({}), signedIn: false, reloadPage: async () => {}, restart: async () => ({ settled: true }) });
     return { make, calls, handlers };
 };
-
-/** What designComparison gives the comparison page, with one deviation per text. */
-const comparison = (viewport, texts = []) => ({
-    met: texts.length === 0,
-    design: { src: 'data:image/png;base64,AA', width: viewport.width, height: viewport.height },
-    app: { src: 'data:image/png;base64,AA', width: viewport.width, height: viewport.height },
-    deviations: texts.map((text) => ({ kind: 'style', text, design: { x: 1, y: 2, width: 3, height: 4 }, app: { x: 1, y: 2, width: 3, height: 4 } })),
-    extra: [],
-});
-
-test('Seam: open --design compares anew after F5, a reload of the window and restoring the state; the page opens once, then stays as the person left it', async () => {
-    const bench = benchSession();
-    let computed = 0;
-    const designComparison = async ({ viewport, capture }) => {
-        computed += 1;
-        assert.equal(typeof capture, 'function', 'the app is captured at the recorded size');
-        return comparison(viewport, [`Abweichung ${computed}`]);
-    };
-    let round = 0;
-    const developing = (ids, chat) => {
-        round += 1;
-        if (round === 1) {
-            setImmediate(async () => {
-                await bench.handlers.refresh();
-                for (const listener of [...bench.handlers.reloads]) await listener({ human: true });
-                chat.human.choose('restore');
-            });
-        } else if (round === 2) setImmediate(() => chat.human.choose('end'));
-    };
-    const h = harness({ session: bench.make, seams: { designComparison }, extra: { withDesign: true }, developing });
-    const spec = testOf();
-    spec.steps[1] = { ...spec.steps[1], design: 'design/form.html' };
-    const code = await runFlow({ spec, through: 'S2', handover: true, canFix: true, execute: h.execute, adopt: h.adopt, log: () => {}, openSandbox: async () => null });
-    assert.equal(code, EXIT.pass);
-    const designs = bench.calls.filter(([name]) => name === 'design');
-    assert.deepEqual(designs.map(([, given]) => given.deviations.map(({ text }) => text).join()), ['Abweichung 1', 'Abweichung 2', 'Abweichung 3', 'Abweichung 4'], 'once at open, then after F5, the window reload and restoring');
-    assert.deepEqual(designs.map(([, , how]) => how), [{ open: true }, {}, {}, {}], 'opened at first, then as the person left it');
-    const [, first] = designs[0];
-    assert.deepEqual({ step: first.step, file: first.file, met: first.met, rail: first.steps }, { step: { id: 'S2', name: spec.steps[1].name }, file: 'design/form.html', met: false, rail: [{ id: 'S2', name: spec.steps[1].name, status: 'deviations', count: 1 }] });
-    assert.match(first.run, /^\d{2}-\d{2}-\d{2}$/, 'the run by its time');
-    // Restoring the state operates the app: the page steps aside meanwhile; F5 and a reload do not.
-    assert.deepEqual(bench.calls.filter(([name]) => name === 'designAside').map(([, on]) => on), [true, false]);
-    assert.equal(h.notices.filter((text) => /neu aufgelistet/.test(text)).length, 3);
-});
-
-test('Seam: the comparison page\'s rail shows another step as the newest run judged its design after its check (steps[].design)', async () => {
-    const bench = benchSession();
-    const developing = (ids, chat) => { setImmediate(() => chat.human.choose('end')); };
-    const h = harness({ session: bench.make, seams: { designComparison: async ({ viewport }) => comparison(viewport, []) }, extra: { withDesign: true }, developing });
-    const spec = testOf();
-    spec.steps[0] = { ...spec.steps[0], design: 'design/list.html' };
-    spec.steps[1] = { ...spec.steps[1], design: 'design/form.html' };
-    const earlier = join(h.root, '.caw', 'runs', `2026-01-01T00-00-00-000Z-${spec.id}`);
-    mkdirSync(earlier, { recursive: true });
-    writeFileSync(join(earlier, 'result.json'), JSON.stringify({ status: 'fail', results: [{ id: 'S1', status: 'fail' }], steps: [{ id: 'S1', status: 'fail', kind: 'design', design: { file: 'design/list.html', verdict: 'not-met', missing: ['button "Neu"'], textDiffs: [], styleDiffs: ['a', 'b'], layoutDiffs: [] } }] }));
-    const code = await runFlow({ spec, through: 'S2', handover: true, canFix: true, execute: h.execute, adopt: h.adopt, log: () => {}, openSandbox: async () => null });
-    assert.equal(code, EXIT.pass);
-    const [, first] = bench.calls.find(([name]) => name === 'design');
-    assert.deepEqual(first.steps, [{ id: 'S1', name: spec.steps[0].name, status: 'deviations', count: 3 }, { id: 'S2', name: spec.steps[1].name, status: 'met', count: 0 }]);
-});
-
-test('Seam: the comparison page\'s "have the agent build it" asks in the chat as the design card does (design.unmet, ask); only then the agent starts', async () => {
-    for (const [answer, starts] of [['ask', 1], ['close', 0]]) {
-        const bench = benchSession();
-        let opened = 0;
-        let asked;
-        const developing = (ids, chat) => {
-            if (asked !== undefined) return;
-            asked = (async () => {
-                await bench.handlers.build();
-                chat.human.choose('end');
-            })();
-        };
-        const h = harness({ session: bench.make, answers: [answer], seams: { designComparison: async ({ viewport }) => comparison(viewport, ['button "Speichern": color #ffffff → #000000']) }, extra: { withDesign: true }, developing });
-        const spec = testOf();
-        spec.steps[1] = { ...spec.steps[1], design: 'design/form.html' };
-        const code = await runFlow({ spec, through: 'S2', handover: true, canFix: true, execute: h.execute, adopt: h.adopt, log: () => {}, openSandbox: async () => { opened += 1; return null; } });
-        assert.equal(code, EXIT.pass);
-        await asked;
-        const question = h.decisions.find(({ text }) => /umsetzen lassen, bis er Zielbild design\/form\.html erfüllt/.test(text ?? ''));
-        assert.ok(question !== undefined, h.decisions.map(({ text }) => text).join('\n'));
-        assert.deepEqual(question.options, ['ask', 'close'], 'the design card\'s options');
-        assert.equal(question.labels[1], 'Nicht jetzt', 'declining only closes the question, the window stays: no "End run"');
-        assert.equal(opened, starts, `${answer}: the agent ${starts === 1 ? 'starts' : 'does not start'}`);
-    }
-});
 
 test('Seam: at the first pending step\'s entry its target design\'s controls are looked for (still missing, or there: record it), written to result.json; the run still passes', async () => {
     for (const [judged, line] of [
@@ -412,56 +325,6 @@ test('Seam: the first pending step ready to record is named with the record comm
     assert.equal(code, EXIT.pass);
     assert.equal(h.result().needs.ready, true);
     assert.ok(h.notices.some((text) => /S3 ist bereit zum Aufnehmen: .*record kauf@S3 --env dev$/.test(text)), h.notices.join('\n'));
-});
-
-/** open <test>@<step> --design in the seam: ends developing at once; @returns the harness after the run. */
-const openDesign = async (spec, at, designComparison) => {
-    const bench = benchSession();
-    const h = harness({ session: bench.make, seams: { designComparison }, extra: { withDesign: true }, developing: (ids, chat) => setImmediate(() => chat.human.choose('end')) });
-    const code = await runFlow({ spec, ...at, handover: true, canFix: true, execute: h.execute, adopt: h.adopt, log: () => {}, openSandbox: async () => null });
-    assert.equal(code, EXIT.pass);
-    return { ...h, bench };
-};
-
-test('Seam: open --design with the design file missing names the file and the step', async () => {
-    const spec = testOf();
-    spec.steps[1] = { ...spec.steps[1], design: 'design/fehlt.html' };
-    const h = await openDesign(spec, { through: 'S2' }, async () => null);
-    assert.ok(h.notices.some((text) => /design\/fehlt\.html/.test(text) && /S2/.test(text)), h.notices.join('\n'));
-    assert.equal(h.bench.calls.filter(([name]) => name === 'design').length, 0);
-});
-
-test('Seam: open --design at a pending step names the step whose recorded size the design is drawn at', async () => {
-    const spec = testOf();
-    spec.steps[1] = { ...spec.steps[1], recording: { ...spec.steps[1].recording, viewport: { width: 1024, height: 700 } } };
-    const pending = { id: 'S3', name: 'Schritt S3', do: 'tun', expect: 'S3 da', design: 'design/form.html' };
-    spec.steps.push(pending);
-    spec.expectations.push({ id: 'S3', text: pending.expect });
-    let viewport;
-    const h = await openDesign(spec, { entry: 'S3' }, async (given) => {
-        viewport = given.viewport;
-        return comparison(given.viewport);
-    });
-    assert.deepEqual(viewport, { width: 1024, height: 700 });
-    const shown = h.notices.find((text) => /design\/form\.html/.test(text));
-    assert.match(shown, /S2/, 'the size is the one S2 was recorded in');
-    assert.doesNotMatch(shown, /S3/, 'S3 is not recorded');
-});
-
-test('Seam: the window with a design does not report a passed test in the terminal; it names the step it replayed to', async () => {
-    const spec = testOf();
-    spec.steps[1] = { ...spec.steps[1], design: 'design/form.html' };
-    const lines = [];
-    const log = console.log;
-    console.log = (text) => lines.push(String(text));
-    try {
-        await openDesign(spec, { through: 'S2' }, async (given) => comparison(given.viewport));
-    } finally {
-        console.log = log;
-    }
-    const text = lines.join('\n');
-    assert.doesNotMatch(text, /: pass\b|Bestanden\.|von \d+ Schritten bestanden/, text);
-    assert.match(text, /kauf auf dev: Bis S2 abgespielt, um sein Zielbild zu zeigen; weder der Test noch das Zielbild wird hier bewertet./, text);
 });
 
 test('Seam: while a card after the run lets the app be reloaded, F5 reloads the app page; afterwards it is locked again', async () => {

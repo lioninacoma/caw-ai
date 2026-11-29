@@ -65,8 +65,6 @@ test('{caw}: commands in hints as the person calls caw, npx caw when npm started
 test('one term per thing: Zielbild for a target design in German (Entwurf is a draft in caw/drafts), App beside it, one phase name for adopting', async () => {
     const de = Object.assign({}, ...await Promise.all(['run', 'session', 'workbench', 'config'].map(async (name) => (await import(`../src/shared/locales/de/${name}.mjs`)).default)));
     const { default: enBench } = await import('../src/shared/locales/en/workbench.mjs');
-    assert.equal(de['run.button.openDesign'], 'Mit Zielbild öffnen');
-    assert.equal(de['workbench.page.cmp.app'], 'App', 'beside "Zielbild" on the comparison page, as its other texts say App');
     assert.match(de['run.button.buildAgain'], /\{agent\}/, 'like every other button that starts the agent');
     for (const key of ['run.develop.designFailed', 'run.develop.designShown', 'run.develop.buildDesignAsk', 'run.develop.designMissing', 'run.develop.designUpdated', 'run.newWindow.open', 'run.flow.designNext', 'run.mcp.designUnlinked', 'session.design.noFile', 'session.design.error', 'config.report.warning.design']) {
         assert.doesNotMatch(de[key], /Entwurf/, key);

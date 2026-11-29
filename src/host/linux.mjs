@@ -50,11 +50,11 @@ const COMMAND_OPTIONS = {
     run: ['--env', '--explain', '--headless', '--no-chat', '--learn', '--strict', '--promote', '--all', '--report', '--retry-env', '--step-timeout', '--agent-timeout', '--max-actions', '--agent', '--attach', '--overlay', '--start', '--reset', '--no-reset', '--delta', '--ref'],
     // --headless: no window, for a test that has a plan; caw takes only what changes nothing the test checks.
     record: [...CLAUDE_OPTIONS, '--role', '--read-only', '--headless', '--file', '--delta', '--ref'],
-    open: ['--env', '--role', '--overlay', '--start', '--reset', '--agent', '--attach', '--agent-timeout', '--max-actions', '--step-timeout', '--design'],
+    open: ['--env', '--role', '--overlay', '--start', '--reset', '--agent', '--attach', '--agent-timeout', '--max-actions', '--step-timeout'],
 };
 // --start: start the environment (its start command) and, with --overlay, the parts' local code servers if they do not answer, and
 // stop at the end what caw started. --reset runs the environment's reset before the first test, --no-reset never.
-const SWITCHES = new Set(['--explain', '--headless', '--no-chat', '--learn', '--strict', '--promote', '--all', '--read-only', '--start', '--reset', '--no-reset', '--design']);
+const SWITCHES = new Set(['--explain', '--headless', '--no-chat', '--learn', '--strict', '--promote', '--all', '--read-only', '--start', '--reset', '--no-reset']);
 /** One example value per option, for the message when the value is missing. */
 const VALUE_EXAMPLES = {
     '--env': 'local', '--role': 'admin', '--agent': 'local', '--agent-timeout': '60m',
@@ -161,7 +161,6 @@ export const parseRunArgs = (command, args) => {
         else if (flag === '--all') options.all = true;
         else if (flag === '--read-only') options.readOnly = true;
         else if (flag === '--start') options.start = true;
-        else if (flag === '--design') options.design = true;
         else if (flag === '--max-actions') options.maxActions = Number(value);
         else if (flag === '--role') options.role = value;
         else if (flag === '--file') options.file = value;
