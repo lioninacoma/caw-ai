@@ -6,6 +6,9 @@ import { join } from 'node:path';
 process.env.CAW_LANG = 'de';
 // Commands in texts read `caw …` whether the tests run through npm (which sets npm_execpath, then `npx caw …`) or node.
 delete process.env.npm_execpath;
+// Colours as a modern terminal shows them, whatever terminal or CI runner the tests run in: the colour depth is read from these.
+process.env.COLORTERM = 'truecolor';
+for (const name of ['WT_SESSION', 'TERM_PROGRAM']) delete process.env[name];
 
 // Everything a test process creates in the temp folder (its own folders, Chrome profiles, Playwright artifacts, child
 // processes) goes into one folder of its own, removed when the process ends. Otherwise every run leaves hundreds behind.
