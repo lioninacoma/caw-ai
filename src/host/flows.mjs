@@ -10,7 +10,6 @@ import { LEARN_RUNS, isEffectCause } from './effects.mjs';
 import { locatorLabel, locatorText } from './locator.mjs';
 import { redStep, staleSteps } from './test-file.mjs';
 import { redOf } from './bugfix.mjs';
-import { LOOK_LEARN_RUNS, withAdoptedLooks, withLooks } from './visual.mjs';
 import { decide as decideOn } from './decisions.mjs';
 import { samePlanStep } from './test-plan.mjs';
 
@@ -27,10 +26,6 @@ const RERUN = button('rerun', 'run.button.rerun', { primary: true });
 // Ends regularly with the result of the run. Cancel in the chat header ends immediately, as an error without a result.
 const CLOSE = button('close', 'run.button.close');
 const ASK = button('ask', 'run.button.ask', { primary: true });
-// A target design not met: asking means having the screen built, the app's code changes, not the test.
-const BUILD_DESIGN = button('ask', 'run.button.buildDesign', { primary: true });
-// The learned look changed: if the new one is right, adopting it is the human's decision, without Claude and tokens.
-const ADOPT_LOOK = button('adopt-look', 'run.button.adoptLook', { primary: true });
 // Only the effects deviate, the check is met: forget the learned effects, without Claude and without tokens.
 const FORGET_EFFECT = button('forget-effect', 'run.button.forgetEffect');
 // Only script errors, e.g. from third-party code: add them to consoleIgnore and re-check right away, without Claude and tokens.
@@ -77,9 +72,7 @@ const samePlan = (previous, current) => previous !== undefined && previous.write
     && previous.steps.length === current.steps.length && current.steps.every((step, index) => samePlanStep(step, previous.steps[index]));
 
 /** Which decision a failed step is: its kind and what the card offers first decide. */
-const failureId = ({ design, look, useTarget, effectOnly }) => {
-    if (design) return 'design.unmet';
-    if (look) return 'look.adopt';
+const failureId = ({ useTarget, effectOnly }) => {
     if (useTarget !== null) return 'target.use';
     return effectOnly ? 'effect.accept' : 'step.failed';
 };
@@ -203,13 +196,7 @@ const createFixer = ({ sandbox, openSandbox }) => {
                 const warn = app ? ` ${t('run.flow.hideWarn')}` : '';
                 hint = ` ${diagnosis.text} ${diagnosis.findings.join(' ')}${warn}`;
             }
-            // A design not met: the step works, its screen is not built yet. Fixing the step or forgetting its effects would hide
-            // that, so only asking (the app's code changes, not the test) and closing remain.
-            const design = failed.kind === 'design';
-            // A changed look: the step works, it only looks different than learned. Adopt the new look, ask, or close.
-            const look = failed.kind === 'visual';
-            if (design || look) hint = '';
-            const where = design || look ? ` ${t(look ? 'run.flow.lookNext' : 'run.flow.designNext', { ids: [...(failed.looks?.keys() ?? [])].join(', ') || failed.id })}` : t(repairHere === undefined ? 'run.flow.whereFresh' : 'run.flow.whereHere');
+            const where = t(repairHere === undefined ? 'run.flow.whereFresh' : 'run.flow.whereHere');
             // The status line below says that Claude can be asked.
             // Same failure after a fix: fixing the same step again changes nothing, the cause lies elsewhere.
             const again = repeated ? t('run.flow.again', { config: CONFIG_FILE }) : '';
@@ -240,14 +227,9 @@ const createFixer = ({ sandbox, openSandbox }) => {
             const proposal = proposals ? failed.proposal : undefined;
             const useTarget = proposal === undefined ? null : { id: 'use-target', primary: true, label: t('run.button.useTarget', { name: locatorText(proposal.to) ?? locatorLabel(proposal.to) }) };
             if (useTarget !== null) options = [useTarget, ...options.map(secondary)];
-            if (design) {
-                options = canAsk ? [BUILD_DESIGN, CLOSE] : [ONLY_CLOSE];
-            }
-            const adoptable = (failed.looks?.size ?? 0) > 0;
-            if (look) options = [...(adoptable ? [ADOPT_LOOK] : []), ...(canAsk ? [adoptable ? secondary(ASK) : ASK] : []), !adoptable && !canAsk ? ONLY_CLOSE : CLOSE];
             // The same failure as data: the session reads it from caw_status and answers with caw_decide.
             const decision = {
-                id: failureId({ design, look, useTarget, effectOnly }),
+                id: failureId({ useTarget, effectOnly }),
                 context: {
                     test: spec.id,
                     step: failed.id,
@@ -255,7 +237,6 @@ const createFixer = ({ sandbox, openSandbox }) => {
                     kind: failed.kind ?? 'check',
                     ...(diagnosis === undefined ? {} : { diagnosis: { side: diagnosis.side, strength: diagnosis.strength } }),
                     ...(proposal === undefined ? {} : { proposal: { action: proposal.action, from: proposal.from, to: proposal.to } }),
-                    ...(adoptable ? { looks: [...failed.looks.keys()] } : {}),
                     ...(repeated ? { repeated: true } : {}),
                     failures: hardFailures(verdict).length,
                 },
@@ -292,7 +273,6 @@ const createFixer = ({ sandbox, openSandbox }) => {
                     return recheck(advice);
                 }
                 if (answer?.choice === FORGET_EFFECT.id) return { advice, target: null, forget: failed.id };
-                if (answer?.choice === ADOPT_LOOK.id) return { advice, target: null, adoptLooks: failed.looks };
                 if (useTarget !== null && answer?.choice === useTarget.id) return { advice, target: null, adoptTarget: proposal };
                 if (answer?.choice === ASK.id) return { advice, target: null, ask: true };
                 if (answer?.choice !== FIX.id) return { advice, target: null };
@@ -484,7 +464,7 @@ const adoptedText = (current, changes, whole) => {
     });
 };
 
-const decisionText = (current, changes, seen, warnings = [], { fresh = [], whole = false, expectChange = [], looks = [] } = {}) => [
+const decisionText = (current, changes, seen, warnings = [], { fresh = [], whole = false, expectChange = [] } = {}) => [
     t('run.flow.checkPassed'),
     ...(adoptedText(current, changes, whole) === '' ? [] : [adoptedText(current, changes, whole)]),
     ...(warnings.length === 0 ? [] : [t('run.flow.decisionWarnings', { list: warnings.map(({ text }) => withoutDot(text)).join('; ') })]),
@@ -499,7 +479,6 @@ const decisionText = (current, changes, seen, warnings = [], { fresh = [], whole
     })(),
     ...expectTexts([...changes, { expectChange }]),
     ...(staleSteps(current).length === 0 ? [] : [t('run.flow.decisionStale', { ids: staleSteps(current).map(({ id }) => id).join(', ') })]),
-    ...(looks.length === 0 ? [] : [t('run.flow.decisionLooks', { ids: looks.join(', ') })]),
     t('run.flow.decisionQuestion'),
 ].join(' ');
 
@@ -532,7 +511,7 @@ const decisionCard = (current, changes, seen, warnings = [], { fresh = [], whole
  * The same decision as data for the session and a run without a window: what would be adopted and everything that makes it
  * more than recording the plan already in the file (decisions.mjs harmlessAdopt).
  */
-const adoptContext = (current, changes, seen, warnings = [], { fresh = [], baseline = [], whole = false, expectChange = [], looks = [], previous } = {}) => ({
+const adoptContext = (current, changes, seen, warnings = [], { fresh = [], baseline = [], whole = false, expectChange = [], previous } = {}) => ({
     test: current.id,
     whole,
     steps: current.steps.length,
@@ -547,17 +526,6 @@ const adoptContext = (current, changes, seen, warnings = [], { fresh = [], basel
     stale: staleSteps(current).map(({ id }) => id),
     seen: [...new Set(seen)],
     warnings: warnings.length,
-    looks,
-});
-
-/**
- * The steps a recording's check run offers for `look: true` (look-hints.mjs), as the card's checkboxes: none ticked, the human
- * ticks what really shows fixed data.
- */
-const lookPicks = (current, ids) => ({
-    title: t('run.flow.lookPicksTitle'),
-    text: t('run.flow.lookPicksText'),
-    items: ids.map((id) => ({ id, label: current.steps.find((step) => step.id === id)?.name ?? '' })),
 });
 
 const changeNote = (changes) => {
@@ -582,14 +550,12 @@ const changeNote = (changes) => {
  * @param log          message in the terminal
  * @param head         () => the checked-out commit's short hash or undefined, or { head, dirty } with the files modified in the
  *                     working tree (git.mjs dirtyFiles): a draft's red proof records it
- * @param markLooks    (test, step ids) => the file: writes `look: true` on the steps the human ticked when adopting a whole
- *                     recording; without it nothing is suggested
  * @param guide        a draft with a window (the guided bug fix): { env, cause, rerun, fixNow? }; once its red proof is saved the card offers the
  *                     fix, and testing again is `rerun()`, a run of the draft in a new window of this process (its exit code)
  * @param previous     the test file as it was before: adopting a recording of the same plan that changes nothing it checks is
  *                     harmless (decisions.mjs harmlessAdopt), which a run without a window may do on its own
  */
-export const fixFlow = async ({ draft, target = null, changes: done = [], whole = false, expectChange = [], fresh = [], baseline = [], discardCode, seenFailures = [], sandbox, openSandbox, execute, adopt, markLooks, log, head = () => undefined, advising: advisingFirst = true, guide, previous, env = guide?.env, server }) => {
+export const fixFlow = async ({ draft, target = null, changes: done = [], whole = false, expectChange = [], fresh = [], baseline = [], discardCode, seenFailures = [], sandbox, openSandbox, execute, adopt, log, head = () => undefined, advising: advisingFirst = true, guide, previous, env = guide?.env, server }) => {
     const fixer = createFixer({ sandbox, openSandbox });
     const changes = [...done];
     const seen = [...seenFailures];
@@ -676,13 +642,10 @@ export const fixFlow = async ({ draft, target = null, changes: done = [], whole 
         let red = false;
         // Guided: after the fix, the draft runs again in a new window.
         let retest = false;
-        // A new recording: its check run measures which steps could get look: true, the card offers them.
-        const suggesting = whole && markLooks !== undefined;
         const played = await execute({
             spec: current,
             replay: replayUpToStale(current),
             note: changeNote(changes),
-            ...(suggesting ? { suggestLooks: true } : {}),
             conclude: async (concluded) => {
                 const { verdict, failed, chat, runId } = concluded;
                 // Advice on the bug the draft catches would only cost tokens: fixing the app is the person's next step.
@@ -721,14 +684,10 @@ export const fixFlow = async ({ draft, target = null, changes: done = [], whole 
                     const again = stale === undefined ? null : { id: 'rerecord-next', label: t('run.button.rerecordStep', { id: stale.id }), primary: true };
                     const count = current.steps.length;
                     const options = again === null ? [adoptButton(count), DISCARD] : [again, adoptButton(count, { primary: false }), DISCARD];
-                    // Steps without data from the server or lists: the card offers them for look: true, none ticked.
-                    const looks = suggesting ? (concluded.lookCandidates ?? []).filter((id) => current.steps.some((step) => step.id === id && step.look !== true)) : [];
-                    const text = decisionText(current, changes, seen, verdict.warnings, { fresh, whole, expectChange, looks });
+                    const text = decisionText(current, changes, seen, verdict.warnings, { fresh, whole, expectChange });
                     const card = decisionCard(current, changes, seen, verdict.warnings, { fresh, whole, expectChange });
-                    const context = adoptContext(current, changes, seen, verdict.warnings, { fresh, baseline, whole, expectChange, looks, previous });
-                    let picked = [];
-                    if (looks.length === 0) choice = await decideOn(chat, { id: 'recording.adopt', context, question: text, options, card });
-                    else ({ choice, picked } = await decideOn(chat, { id: 'recording.adopt', context, question: text, options, card: { ...card, picks: lookPicks(current, looks) }, via: 'picks' }));
+                    const context = adoptContext(current, changes, seen, verdict.warnings, { fresh, baseline, whole, expectChange, previous });
+                    choice = await decideOn(chat, { id: 'recording.adopt', context, question: text, options, card });
                     if (choice === 'rerecord-next' && await fixer.open(chat, (message) => decide(chat, 'agent.unavailable', {}, resultCard('warn', t('run.flow.cannotFix'), `${withoutDot(message)}.`), [ONLY_CLOSE])) !== null) {
                         offered = { id: stale.id, reason: t('run.flow.stillStale'), rerecord: true };
                         return { next: 'claude' };
@@ -738,13 +697,6 @@ export const fixFlow = async ({ draft, target = null, changes: done = [], whole 
                         // Re-recorded from a step on: steps no longer in the plan go, the steps before stay as they are.
                         const prune = changes.some(({ ids }) => ids !== undefined);
                         saved = adopt(current, only, { withNotes: advisedNotes, ...(prune ? { prune } : {}) });
-                        // The human's ticks: only steps the card offered.
-                        const marked = picked.filter((id) => looks.includes(id));
-                        if (marked.length > 0) {
-                            const line = t('run.flow.looksMarked', { ids: marked.join(', '), file: markLooks(current, marked) });
-                            log(line);
-                            chat.notice(line);
-                        }
                         return { outcome: t('run.flow.saved', { file: saved }) };
                     }
                     return { outcome: t('run.flow.discarded') };
@@ -812,7 +764,7 @@ export const fixFlow = async ({ draft, target = null, changes: done = [], whole 
  * @param guide    a draft: the guided bug fix after its red proof (fixFlow)
  * @param previous the test file being recorded again, if there is one (fixFlow)
  */
-export const recordFlow = async ({ sandbox, execute, adopt, markLooks, log, head, guide, previous, env, server }) => {
+export const recordFlow = async ({ sandbox, execute, adopt, log, head, guide, previous, env, server }) => {
     const recorded = await execute({
         sandbox,
         conclude: async ({ verdict, candidate, chat }) => {
@@ -824,7 +776,7 @@ export const recordFlow = async ({ sandbox, execute, adopt, markLooks, log, head
     });
     if (recorded.candidate === undefined) return recorded.exitCode;
     // The check run of a recording costs no further tokens unless asked: advice only comes once a step gets fixed.
-    return fixFlow({ draft: recorded.candidate, whole: true, expectChange: recorded.expectChange ?? [], fresh: recorded.fresh ?? [], baseline: recorded.baseline ?? [], seenFailures: hardFailures(recorded.verdict), sandbox, execute, adopt, markLooks, log, head, advising: false, guide, previous, env, server });
+    return fixFlow({ draft: recorded.candidate, whole: true, expectChange: recorded.expectChange ?? [], fresh: recorded.fresh ?? [], baseline: recorded.baseline ?? [], seenFailures: hardFailures(recorded.verdict), sandbox, execute, adopt, log, head, advising: false, guide, previous, env, server });
 };
 
 /**
@@ -847,7 +799,7 @@ export const recordFlow = async ({ sandbox, execute, adopt, markLooks, log, head
 export const runFlow = async (options) => {
     const { spec, entry, handover, canFix, advise = false, fillBaselines = false, sessionAgent = false, reads = [], openSandbox, execute, adopt, log, hint, head = () => undefined, guide, server, env = guide?.env } = options;
     const fixer = createFixer({ openSandbox });
-    // What the run learned (baselines, effects, looks) is written once: before promoting, which moves the draft, or afterwards.
+    // What the run learned (baselines, effects) is written once: before promoting, which moves the draft, or afterwards.
     let learned = false;
     const learnFrom = (played) => {
         if (learned || !fillBaselines) return;
@@ -860,10 +812,6 @@ export const runFlow = async (options) => {
         if (played.effects !== undefined) {
             current = withEffects(current, played.effects);
             settleLearned(played.effects, (effects) => effects.runs, LEARN_RUNS, 'effects');
-        }
-        if (played.looks !== undefined) {
-            current = withLooks(current, played.looks);
-            settleLearned(played.looks, ({ visual }) => visual.runs, LOOK_LEARN_RUNS, 'looks');
         }
     };
     /** Writes what a run learned and says so: the steps still learning with their count, the frozen ones with the file. */
@@ -1117,14 +1065,6 @@ export const runFlow = async (options) => {
                     log(text);
                     chat.notice(text);
                     rerun = true;
-                }
-                // The new look of every changed step becomes the learned one at once; audit lists it as adopted.
-                if (settled.adoptLooks !== undefined) {
-                    current = withAdoptedLooks(current, settled.adoptLooks);
-                    const ids = [...settled.adoptLooks.keys()];
-                    const text = t('run.flow.lookAdopted', { ids: ids.join(', '), file: adopt(current, new Set(ids), { learned: 'looks' }) });
-                    log(text);
-                    chat.notice(text);
                 }
                 if (settled.forget !== undefined) {
                     current = withoutEffects(current, settled.forget);

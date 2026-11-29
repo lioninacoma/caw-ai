@@ -30,7 +30,6 @@ export const GUIDE_TOPICS = [
     { name: 'talk', about: 'run agent: clarify a failure or help while the person develops' },
     { name: 'reproduce', about: 'reproduce a bug report: as run agent on your own, or start it for the person' },
     { name: 'delta', about: 'a test for a ticket or a delta (branch, commit): from a description to the proven test' },
-    { name: 'design', about: 'develop against a target design: draft from a snapshot of the app (caw_design snapshot) or fetch it, write it with caw_design, build until the step meets it' },
     { name: 'rules', about: 'run agent: the rules' },
     { name: 'overlay', about: 'local code on a deployed environment', extension: 'overlay' },
     { name: 'extjs', about: 'ExtJS applications: waiting, reading state, locators', extension: 'extjs' },

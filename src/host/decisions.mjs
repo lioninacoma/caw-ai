@@ -1,7 +1,7 @@
 // Every decision caw waits for has a stable id, a language-neutral context and options with stable ids. Each option has a
 // gate: `free` when answering it changes no standard (close, later, discard, test again, ask the agent), `human`
-// when it does (approve a changed or writing plan, adopt a recording that changes what the test checks, accept an effect or a
-// look, use a target, ignore errors, promote, apply app code, fix a step the app is blamed for). The window shows every
+// when it does (approve a changed or writing plan, adopt a recording that changes what the test checks, accept an effect,
+// use a target, ignore errors, promote, apply app code, fix a step the app is blamed for). The window shows every
 // decision as a card as before; the run folder holds the waiting one (decision-desk.mjs), caw_status shows it, caw_decide
 // answers it, and a run without a window takes only what is provably harmless (`autoOption`).
 
@@ -32,7 +32,7 @@ export const notedOf = (decision, option) => {
     return known.length === 0 ? {} : { known };
 };
 
-// A failed step: one table for its variants (design, look, target, effect); only what the card offers counts.
+// A failed step: one table for its variants (target, effect); only what the card offers counts.
 const STEP = {
     fix: (context) => (context.diagnosis?.side === 'app' ? HUMAN : FREE),
     ask: FREE,
@@ -40,7 +40,6 @@ const STEP = {
     'forget-effect': HUMAN,
     'ignore-errors': HUMAN,
     'use-target': HUMAN,
-    'adopt-look': HUMAN,
 };
 
 /**
@@ -62,8 +61,6 @@ export const DECISIONS = {
     'step.failed': STEP,
     'effect.accept': STEP,
     'target.use': STEP,
-    'look.adopt': STEP,
-    'design.unmet': STEP,
     // Advice, one card per item, and the run after advice changed files.
     'advice.item': { accept: HUMAN, apply: HUMAN, discard: FREE, next: FREE },
     'advice.rerun': { rerun: FREE, close: FREE },
@@ -144,16 +141,15 @@ export const contextSummary = (context = {}, { lists = false } = {}) => Object.e
 /**
  * Shows a decision in the chat and waits for its answer, from the window, the session (caw_decide) or a run without a window.
  * The chat gets the decision as its last argument; a chat that does not know it (a test's fake) shows the card as before.
- * @param via    how the chat shows it: choose (default), picks (a card with checkboxes), discuss (a failure the person can
+ * @param via    how the chat shows it: choose (default), discuss (a failure the person can
  *               talk about), advice (one advice item) or plan
- * @param card   the card (choose, picks, discuss), the advice view or the plan view
+ * @param card   the card (choose, discuss), the advice view or the plan view
  * @returns what the chat method returns
  */
 export const decide = (chat, { id, context = {}, options, card, question, kind = 'deciding', via = 'choose' }) => {
     // Its title, for a person asked outside the window (the terminal of a run without one).
     const title = [card?.title, question].find((text) => typeof text === 'string' && text.trim() !== '');
     const decision = { ...decisionOf(id, options, context), ...(title === undefined ? {} : { title: title.slice(0, 300) }) };
-    if (via === 'picks') return chat.choosePicks(kind, question ?? card.title, options, card, decision);
     if (via === 'discuss') return chat.discuss(question, options, card, decision);
     if (via === 'advice') return chat.advice(card, options, decision);
     if (via === 'plan') return chat.plan(card, decision);
@@ -162,7 +158,7 @@ export const decide = (chat, { id, context = {}, options, card, question, kind =
 
 /**
  * An answer as the decision log keeps it: the option id, 'message' for a written answer, null for none (the window closed).
- * @param answer what the chat resolved with: an id, { choice, picked }, { message }, { approved, feedback } or null
+ * @param answer what the chat resolved with: an id, { message }, { approved, feedback } or null
  */
 export const answerOption = (answer) => {
     if (typeof answer === 'string') return answer;

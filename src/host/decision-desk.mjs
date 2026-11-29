@@ -38,7 +38,7 @@ const writeJson = (file, value) => {
 
 /** The decision file of a run folder: { state: 'waiting', seq, id, context, options, gate, since } or { state: 'answered' | 'closed', … }. */
 export const readDecision = (dir) => readJson(join(dir, DECISION_FILE));
-/** An answer for the waiting decision: { seq, id, option, message?, picked?, by }. */
+/** An answer for the waiting decision: { seq, id, option, message?, by }. */
 export const writeAnswer = (dir, answer) => writeJson(join(dir, ANSWER_FILE), answer);
 
 /**
@@ -79,7 +79,7 @@ const ignoredOf = (answer) => {
  * @param ask       without a window: (entry, signal) -> { option, message? } or undefined, asks a person in the terminal for a
  *                  decision that needs one (decision-prompt.mjs); the first answer wins, the session's too, and `signal` then
  *                  withdraws the question. Undefined (no terminal, CI, started by a session): the decision waits `waitMs`
- * @returns { open(decision, inject), settle(decision, answer, by), close() }; `inject({ option, message?, picked?, by })`
+ * @returns { open(decision, inject), settle(decision, answer, by), close() }; `inject({ option, message?, by })`
  *          answers the decision in the chat and says whether it was still waiting
  */
 export const createDesk = ({ dir, onSettled = () => {}, auto = false, autoIds = [], waitMs = 0, onStop = () => {}, onStuck = () => {}, pollMs = 250, trusted = () => [], starter, onIgnored = () => {}, keys = newKeyPair(), ask }) => {
@@ -116,7 +116,7 @@ export const createDesk = ({ dir, onSettled = () => {}, auto = false, autoIds = 
         }
         if (answer?.seq !== top.entry.seq || answer.id !== top.entry.id || !['session', 'elicitation'].includes(answer.by)) return;
         if (answerRefusal(top.entry, answer) !== undefined) return;
-        top.inject({ option: answer.option, by: answer.by, ...(answer.message === undefined ? {} : { message: answer.message }), ...(answer.picked === undefined ? {} : { picked: answer.picked }) });
+        top.inject({ option: answer.option, by: answer.by, ...(answer.message === undefined ? {} : { message: answer.message }) });
     };
     /**
      * Without a window: nobody answered what needs a person. The ending answer if there is one, otherwise the run ends. The

@@ -35,7 +35,7 @@ export const isPublicKey = (text) => publicKeyOf(text) !== undefined;
 export const fingerprint = (text) => createHash('sha256').update(String(text)).digest('hex').slice(0, 16);
 
 /** What the proof covers: the run (its key), the decision (seq, id) and the whole answer. */
-const signed = (runKey, { seq, id, option, message, picked, by }) => JSON.stringify([runKey, seq, id, option, message ?? null, picked ?? null, by]);
+const signed = (runKey, { seq, id, option, message, by }) => JSON.stringify([runKey, seq, id, option, message ?? null, by]);
 
 const macOf = (privateKey, peer, runKey, answer) => {
     const other = publicKeyOf(peer);

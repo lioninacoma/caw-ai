@@ -60,7 +60,7 @@ export const todoFields = (config) => signInPlaces(config).flatMap(([at, signIn]
 export const sessionPath = (env, role) => posix.join(AUTH_DIR, String(env), `${role}.json`);
 
 const TOP_FIELDS = ['framework', 'start', 'source', 'environments', 'signIn', 'roles', 'messageSelectors', 'requestKeys', 'reads',
-    'consoleIgnore', 'foreignCode', 'allowHosts', 'thirdPartyHosts', 'overlay', 'effects', 'design', 'visual', 'visualIgnore', 'maxActions', 'keepRuns', 'sandboxImage', 'sandboxUser', 'lintCommand', 'readyTimeoutMs',
+    'consoleIgnore', 'foreignCode', 'allowHosts', 'thirdPartyHosts', 'overlay', 'effects', 'maxActions', 'keepRuns', 'sandboxImage', 'sandboxUser', 'lintCommand', 'readyTimeoutMs',
     'browser', 'agent', 'language', 'readyIgnore'];
 const BROWSER_FIELDS = ['channel', 'executablePath', 'locale', 'timezone', 'viewport', 'noSandbox'];
 /** A CSS viewport { width, height } in whole pixels, as a recording stores it and browser.viewport sets it. */
@@ -448,24 +448,6 @@ export const validateConfig = (given) => {
     if (config.effects !== undefined && !(isObject(config.effects) && Object.keys(config.effects).every((key) => key === 'fail')
         && (config.effects.fail === undefined || (Array.isArray(config.effects.fail) && config.effects.fail.every((list) => effectLists.includes(list)))))) {
         issues.push(t('config.effects', { lists: effectLists.join(', ') }));
-    }
-    // A target design that is not met fails its step (target), so does a changed learned look (visual);
-    // `[]` only warns. Kept here, not imported
-    // from host/design.mjs: the config is shared code.
-    const designKinds = ['target', 'visual'];
-    if (config.design !== undefined && !(isObject(config.design) && Object.keys(config.design).every((key) => key === 'fail')
-        && (config.design.fail === undefined || (Array.isArray(config.design.fail) && config.design.fail.every((kind) => designKinds.includes(kind)))))) {
-        issues.push(t('config.design', { kinds: designKinds.join(', ') }));
-    }
-    // The visual layer: screenshots per step are opt-in (a learned look is per step, look: true in the test file).
-    // A key it does not take (removed ones like tolerance, a typo) is named itself.
-    const visualUnknown = isObject(config.visual) ? Object.keys(config.visual).find((key) => key !== 'screenshots') : undefined;
-    if (visualUnknown !== undefined) issues.push(t('config.visual.unknown', { key: visualUnknown, fields: 'screenshots', hint: hintFor(visualUnknown, ['screenshots']) }));
-    else if (config.visual !== undefined && !(isObject(config.visual) && Object.values(config.visual).every((value) => typeof value === 'boolean'))) {
-        issues.push(t('config.visual'));
-    }
-    if (config.visualIgnore !== undefined && !(Array.isArray(config.visualIgnore) && config.visualIgnore.every((selector) => typeof selector === 'string' && selector.trim() !== ''))) {
-        issues.push(t('config.visualIgnore'));
     }
     if (config.overlay !== undefined) checkOverlay(config, issues);
     // Gaps from init: not wrong, but nothing that signs in can run until they are filled in.

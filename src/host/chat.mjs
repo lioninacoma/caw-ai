@@ -221,11 +221,10 @@ export const createChat = ({ show: shown = () => {}, status = () => {}, onAbort 
         resolve(line);
     };
     /**
-     * Waits for a button under a card (choose, choosePicks).
-     * @param picks the ids of the card's checkboxes: the answer is then { choice, picked }
+     * Waits for a button under a card (choose).
      * @param decision the decision as data (decisions.mjs), for the desk
      */
-    const ask = (kind, question, options, card, picks, decision) => {
+    const ask = (kind, question, options, card, decision) => {
         if (ended) return Promise.resolve(null);
         // In the middle of a conversation (e.g. the token notice before Claude answers): the conversation reopens afterwards.
         const parked = TALK_KINDS.includes(choice?.kind) ? choice : null;
@@ -234,7 +233,6 @@ export const createChat = ({ show: shown = () => {}, status = () => {}, onAbort 
                 kind,
                 options,
                 decision,
-                ...(picks === undefined ? {} : { picks }),
                 // What the human sees: a decision card asks its own question, a result card says what happened; `question`
                 // is then only for the log.
                 question: waitingText(question, card),
@@ -257,7 +255,7 @@ export const createChat = ({ show: shown = () => {}, status = () => {}, onAbort 
      * The chat shows who answered; the window's buttons give way to what comes next.
      * @returns whether `decision` was still the one waiting and the answer fits it
      */
-    const external = (decision, { option, message, picked, by }) => {
+    const external = (decision, { option, message, by }) => {
         if (ended) return false;
         // The card waiting for it closes with this answer: in the window one line in the history, with who answered.
         const said = (label) => show('notice', t({ elicitation: 'chat.answeredInSession', auto: 'chat.answeredAuto', terminal: 'chat.answeredInTerminal', stopped: 'chat.stoppedOpen' }[by] ?? 'chat.answeredBySession', { label }), { answer: label, by: ['elicitation', 'auto', 'terminal', 'stopped'].includes(by) ? by : 'session' });
@@ -280,11 +278,7 @@ export const createChat = ({ show: shown = () => {}, status = () => {}, onAbort 
         if (offered === undefined) return false;
         said(offered.label);
         answeredBy = by;
-        if (choice.picks === undefined) answerChoice(option);
-        else {
-            const ticked = new Set(Array.isArray(picked) ? picked : []);
-            answerChoice({ choice: option, picked: choice.picks.filter((pick) => ticked.has(pick)) });
-        }
+        answerChoice(option);
         publish();
         return true;
     };
@@ -337,22 +331,12 @@ export const createChat = ({ show: shown = () => {}, status = () => {}, onAbort 
                 } else paused = !paused;
                 publish();
             },
-            /**
-             * One of the offered options. Unknown values are ignored. A card with checkboxes (choosePicks) also gets the ticked
-             * ones; anything the card did not offer is dropped.
-             */
-            choose: (id, picked) => {
+            /** One of the offered options. Unknown values are ignored. */
+            choose: (id) => {
                 const option = choice?.options.find((candidate) => candidate.id === id);
                 if (option === undefined) return;
-                if (choice.picks === undefined) {
-                    show('human', option.label, { answer: true });
-                    answerChoice(id);
-                } else {
-                    const ticked = new Set(Array.isArray(picked) ? picked : []);
-                    const kept = choice.picks.filter((pick) => ticked.has(pick));
-                    show('human', kept.length === 0 ? option.label : `${option.label}: ${kept.join(', ')}`, { answer: true });
-                    answerChoice({ choice: id, picked: kept });
-                }
+                show('human', option.label, { answer: true });
+                answerChoice(id);
                 publish();
             },
             abort: () => {
@@ -406,15 +390,7 @@ export const createChat = ({ show: shown = () => {}, status = () => {}, onAbort 
          *             title is `question`; otherwise `question` then only goes to the log
          * @returns the option id, null if the window closes or the human aborts
          */
-        choose: (kind, question, options, card, decision) => ask(kind, question, options, card, undefined, decision),
-        /**
-         * Like choose, with checkboxes in a decision card: `card.picks` { title, text, items: [{ id, label }] }, none ticked.
-         * @returns { choice, picked: [id] } in the card's order; choice null if the window closes or the human aborts
-         */
-        choosePicks: async (kind, question, options, card, decision) => {
-            const answer = await ask(kind, question, options, card, card.picks.items.map(({ id }) => id), decision);
-            return answer !== null && typeof answer === 'object' ? answer : { choice: answer ?? null, picked: [] };
-        },
+        choose: (kind, question, options, card, decision) => ask(kind, question, options, card, decision),
         /**
          * An advice as a card; the human decides by button.
          * @param view from adviceView; logged as its title
@@ -671,12 +647,6 @@ body:has(#card:not(:empty)) #work,[data-state=closed] #work{display:none}
 .flow #card>.card>strong{font-size:20px}.flow #card>:is(.r-next,.r-info)>strong .i{display:none}
 .kv .it code{margin-right:6px}
 /* Checkboxes in a card (choosePicks): one row per item, locked after the choice. */
-.picks{margin:0;padding:8px 10px 10px;border:1px solid var(--line);border-radius:var(--r1);display:flex;flex-direction:column;gap:6px;min-width:0}
-.picks legend{padding:0 4px;font:600 11px/1.4 var(--font);letter-spacing:.04em;text-transform:uppercase;color:var(--faint)}
-.picks .pick{display:flex;align-items:baseline;gap:8px;font-size:12.5px;cursor:pointer;overflow-wrap:anywhere}
-.picks .pick input{margin:0;flex:none;accent-color:var(--accent);transform:translateY(2px)}.picks .pick input:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
-.picks .sid{font:500 11.5px/1.6 var(--font-mono);color:var(--accent-text)}
-.picks:disabled .pick{cursor:default;opacity:.6}
 .advice h2{margin:0;font:600 14px/1.3 var(--font)}.advice .target{font:400 11.5px/1.4 var(--font-mono);color:var(--muted);overflow-wrap:anywhere}
 .diff-h{display:flex;align-items:center;gap:8px;padding:6px 10px;border-bottom:1px solid var(--line);color:var(--muted);font:400 11px/1.3 var(--font);background:var(--panel2)}
 .diff-h b{color:var(--text);font:500 11px/1.3 var(--font-mono)}.diff-h .i{width:13px;height:13px}.diff-h span{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
@@ -797,10 +767,8 @@ const el=(tag,cls,text)=>{const node=document.createElement(tag);if(cls)node.cla
 // The icons are static SVG from the host, never page content.
 const ic=(name,cls)=>{const box=document.createElement('template');box.innerHTML=ICON[name]??'';const svg=box.content.firstChild;if(cls)svg.classList.add(cls);return svg;};
 const fill=(key,vars)=>Object.entries(vars).reduce((text,[name,value])=>text.split('{'+name+'}').join(String(value)),T[key]);
-const send=(type,text,checkpoint,picked)=>window.${BINDING}({type,text,checkpoint,picked,nonce:${JSON.stringify(nonce)}});
+const send=(type,text,checkpoint)=>window.${BINDING}({type,text,checkpoint,nonce:${JSON.stringify(nonce)}});
 // The checkboxes of the card that waits for a button; after the choice they are locked.
-let openPicks=null;
-const takePicks=()=>{if(openPicks===null)return undefined;const ticked=[...openPicks.querySelectorAll('input:checked')].map((box)=>box.value);openPicks.disabled=true;openPicks=null;return ticked;};
 const toBench=(key)=>parent.postMessage({caw:'key',key},'*');
 const input=$('input'),now=$('now'),abort=$('abort'),sendButton=$('send'),toggleButton=$('toggle'),statusBox=$('status');
 const KEY=/Mac|iPhone|iPad/.test(navigator.platform)?'⌘ ↵':T['chat.page.ctrlEnter'];
@@ -900,10 +868,6 @@ const build=(who,text,about,copy)=>{
     if(about.facts&&about.facts.length>0){const ul=el('ul');for(const fact of about.facts){const li=el('li');li.append(ic('dot'),el('span','',fact));ul.append(li);}box.append(ul);}
     if(about.warn){const warn=el('div','warnbox warn');warn.append(ic('alert'),el('span','',about.warn));box.append(warn);}
     for(const section of about.details??[]){const part=list(section.title,section.items,'w');if(part)box.append(part);}
-    // Checkboxes the human ticks before choosing, none ticked: they go along with the button they click (choosePicks).
-    if(about.picks){const set=el('fieldset','picks');set.append(el('legend','',about.picks.title));if(about.picks.text)set.append(el('p','muted',about.picks.text));
-      for(const item of about.picks.items){const label=el('label','pick');const tick=el('input');tick.type='checkbox';tick.value=item.id;label.append(tick,el('span','sid',item.id),el('span','nm',item.label));set.append(label);}
-      box.append(set);if(copy)set.disabled=true;else openPicks=set;}
     if(about.question)box.append(el('p','next',about.question));
     return box;
   }
@@ -947,7 +911,7 @@ const endGroup=()=>{group?.details.classList.remove('live');group=null;};
 // The panel: the card that waits (current), the messages after it, the block with the last lines while something runs.
 let current=null;
 const thread=$('thread'),lines=$('lines'),MAX_LINES=4,MAX_THREAD=6;
-const clearNow=()=>{$('card').replaceChildren();thread.replaceChildren();current=null;openPicks=null;};
+const clearNow=()=>{$('card').replaceChildren();thread.replaceChildren();current=null;};
 const answer=(label,by)=>{const line=current?.line??[...hist.querySelectorAll('.h-card')].at(-1);
   if(line&&!line.answered){line.answered=true;line.mark.className='mk '+(by==='stopped'?'off':'ok');line.mark.textContent=by==='stopped'?'○':'✓';line.by.textContent=[by?T['chat.page.by.'+by]:'',line.what.textContent].filter(Boolean).join(' · ');line.what.textContent=label;done+=1;}else{toHist(histLine('answer','check',[label,by?T['chat.page.by.'+by]:''].filter(Boolean).join(' · ')));total+=1;}count();
   if(current)clearNow();};
@@ -1107,9 +1071,8 @@ window.setStatus=(state,text,label,button,options)=>{if(state==='closed')documen
   closeMenus();
   const all=state==='planning'&&!(options?.length)?[{id:'approve',label:T['chat.page.approvePlan'],primary:true,big:true}]:options??[];
   const buttons=all.map((option)=>{const choice=el('button','',option.label);choice.type='button';if(option.primary)choice.classList.add('primary');if(option.beside)choice.classList.add('beside');if(option.big){choice.classList.add('big');choice.id='approve';const key=el('kbd','',KEY);key.setAttribute('aria-hidden','true');choice.append(key);}
-    choice.addEventListener('click',()=>{if(choice.disabled)return;if(option.confirm&&confirmFirst(choice,option))return;choice.disarm?.();closeMenus();lockChoices(choice);if(option.id==='approve'&&state==='planning')send('toggle');else send('choose',option.id,undefined,takePicks());});return choice;});
+    choice.addEventListener('click',()=>{if(choice.disabled)return;if(option.confirm&&confirmFirst(choice,option))return;choice.disarm?.();closeMenus();lockChoices(choice);if(option.id==='approve'&&state==='planning')send('toggle');else send('choose',option.id);});return choice;});
   // No button waits any more: the checkboxes of an earlier card stay as they were.
-  if(all.length===0&&openPicks!==null){openPicks.disabled=true;openPicks=null;}
   const primary=buttons.filter((b)=>b.classList.contains('primary')),rest=buttons.filter((b)=>!b.classList.contains('primary'));
   const row=el('div','acts rest');arrange(row,'choicesMore',primary,rest);choices.replaceChildren(...(buttons.length>0?[row]:[]));
   // New buttons get focus so keyboard and screen reader continue there; someone typing keeps the field.
@@ -1332,7 +1295,7 @@ export const openChat = async ({ session, logPath, onAbort, onOpen, onWaiting, o
         } else if (event?.type === 'pick') quiet(pick());
         else if (event?.type === 'unpick') chat.detach();
         else if (event?.type === 'toggle') chat.human.toggle();
-        else if (event?.type === 'choose') chat.human.choose(event.text, event.picked);
+        else if (event?.type === 'choose') chat.human.choose(event.text);
         else if (event?.type === 'abort') chat.human.abort();
         else if (event?.type === 'report' && next !== null) quiet(openReport());
         else if (event?.type === 'close') closeWanted?.();

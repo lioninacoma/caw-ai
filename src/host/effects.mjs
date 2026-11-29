@@ -25,17 +25,8 @@ const shortHash = (value) => createHash('sha256').update(JSON.stringify(value)).
 // Numbers change from run to run (order numbers, dates, counters).
 const neutral = (text) => text.replace(/\d+/g, '#');
 
-/**
- * Runs in the browser: state of the visible controls, without values.
- * @param style also a few computed styles per control, for comparing against a target design (design.mjs): then each entry
- *              is { line, style?, at? } instead of the line; without `look` also where the control is (`at`: its number in
- *              document order, box, font-family) and controls inside an area marked data-caw-data are left out
- * @param look  for a learned look (visual.mjs): { ignore } with the config's visualIgnore selectors. Then exactly the controls
- *              in what maskProbe (visual.mjs) counts as changing data are left out: rows except header rows, list entries except those of
- *              navigation, menus, tab lists and toolbars, articles and cards, and what `ignore` finds. A list with one entry more
- *              then has the same style lines.
- */
-export function controlsProbe({ style: withStyle = false, look = null } = {}) {
+/** Runs in the browser: state of the visible controls, without values. */
+export function controlsProbe() {
     const seen = (node) => node.getClientRects().length > 0 && getComputedStyle(node).visibility !== 'hidden';
     const short = (text) => (text ?? '').replace(/\s+/g, ' ').trim().slice(0, 80);
     // Without its own label: the first text line of the nearest enclosing area, e.g. the heading of a card. Otherwise
@@ -76,47 +67,14 @@ export function controlsProbe({ style: withStyle = false, look = null } = {}) {
     // Rows of lists and tables are data, often of other records: their controls do not count. Of a list, only whether it
     // has rows counts.
     const ROW = '[role=row], [role=gridcell], [role=listitem], [role=option], [role=treeitem], tr, li';
-    // What visual.mjs maskProbe counts as changing data (the same selectors): the probe runs in the page, it cannot share them.
-    const MASKED_ROW = '[role=row], [role=option], [role=treeitem], tr';
-    const ENTRY = 'li:not([role]), [role=listitem]';
-    const NAVIGATION = 'nav, [role=navigation], [role=menu], [role=menubar], [role=tablist], [role=toolbar]';
-    const ignored = look === null ? [] : look.ignore.flatMap((selector) => {
-        try {
-            return [...document.querySelectorAll(selector)];
-        } catch {
-            return [];
-        }
-    });
-    const up = (node, selector) => node.parentElement?.closest(selector) ?? null;
-    const masked = (node) => {
-        if (node.closest('article, [role=article]') !== null || ignored.some((area) => area.contains(node))) return true;
-        for (let row = node.closest(MASKED_ROW); row !== null; row = up(row, MASKED_ROW)) if (row.querySelector('th, [role=columnheader]') === null) return true;
-        for (let entry = node.closest(ENTRY); entry !== null; entry = up(entry, ENTRY)) if (entry.closest(NAVIGATION) === null) return true;
-        return false;
-    };
-    // For a target design (style without look), an area the design or the app marks as data (data-caw-data) is data too.
-    const counted = (node) => (look === null ? node.closest(ROW) === null && !(withStyle && node.closest('[data-caw-data]') !== null) : !masked(node));
-    // Where a control is, for the layout of a target design (design.mjs layoutProbe numbers the elements the same way).
-    const order = new Map(withStyle && look === null ? [...document.body.querySelectorAll('*')].map((node, index) => [node, index]) : []);
-    const round = (value) => Math.round(value * 100) / 100;
-    const placeOf = (node, style) => {
-        const rect = node.getBoundingClientRect();
-        return { order: order.get(node), x: round(rect.left + scrollX), y: round(rect.top + scrollY), width: round(rect.width), height: round(rect.height), fontFamily: style.fontFamily, select: node.tagName === 'SELECT' || node.getAttribute('role') === 'combobox' };
-    };
     const controls = [...document.querySelectorAll('input, select, textarea, button, [role=button], [role=tab], [role=checkbox], [role=combobox], [role=textbox]')]
-        .filter((node) => node.type !== 'hidden' && seen(node) && counted(node))
-        .map((node) => {
-            const line = `${node.getAttribute('role') ?? node.tagName.toLowerCase()} "${labelOf(node)}" ${flags(node).join(',')}`.trim();
-            if (!withStyle) return line;
-            const style = getComputedStyle(node);
-            return { line, style: { fontSize: style.fontSize, fontWeight: style.fontWeight, color: style.color, backgroundColor: style.backgroundColor, borderRadius: style.borderRadius, padding: style.padding }, ...(order.has(node) ? { at: placeOf(node, style) } : {}) };
-        });
+        .filter((node) => node.type !== 'hidden' && seen(node) && node.closest(ROW) === null)
+        .map((node) => `${node.getAttribute('role') ?? node.tagName.toLowerCase()} "${labelOf(node)}" ${flags(node).join(',')}`.trim());
     const lists = [...document.querySelectorAll('[role=grid], [role=treegrid], [role=listbox], [role=tree], [role=table], table')]
         .filter((node) => seen(node) && (node.parentElement?.closest('[role=grid], [role=treegrid], [role=listbox], [role=tree], [role=table], table') ?? null) === null)
         .map((node) => {
             const rows = [...node.querySelectorAll('[role=row], [role=option], [role=treeitem], tr')].filter((row) => seen(row) && row.querySelector('[role=columnheader], th') === null);
-            const line = `list "${short(node.getAttribute('aria-label') || contextOf(node))}" ${rows.length === 0 ? 'empty' : 'rows'}`;
-            return withStyle ? { line } : line;
+            return `list "${short(node.getAttribute('aria-label') || contextOf(node))}" ${rows.length === 0 ? 'empty' : 'rows'}`;
         });
     return [...controls, ...lists];
 }

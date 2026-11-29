@@ -197,30 +197,6 @@ test('renderAudit: Markdown for the PR, weakenings first, checks as code', () =>
     assert.match(renderAudit({ ref: 'main', base: 'abc', findings: [] }), /Kein Test, keine Aufnahme und keine Config geändert\./);
 });
 
-test('auditChanges: an adopted look is listed with its day; a look learned over runs is not', () => {
-    const look = (extra) => ({ runs: 2, styles: ['button "Speichern": color #ffffff'], ...extra });
-    const before = spec([BASE[0], step('S2', BASE[1].expect, { check: 'rows() === 1', recording: { visual: look() } })]);
-    const adopted = spec([BASE[0], step('S2', BASE[1].expect, { check: 'rows() === 1', recording: { visual: look({ styles: ['button "Speichern": color #000000'], adopted: '2026-11-21' }) } })]);
-    const findings = audit(adopted, { before });
-    assert.deepEqual(kinds(findings), ['listed:look-adopted']);
-    assert.equal(findings[0].text, 'Für S2 wurde am 2026-11-21 ein neuer Look übernommen: seine Stile gelten ab jetzt.');
-    assert.deepEqual(findings[0].after, ['button "Speichern": color #000000']);
-    const learnedLook = spec([BASE[0], step('S2', BASE[1].expect, { check: 'rows() === 1', recording: { visual: look({ basis: 'r2' }) } })]);
-    assert.deepEqual(audit(learnedLook, { before }), []);
-    assert.deepEqual(audit(adopted, { before: adopted }), [], 'the same adoption is not listed again');
-});
-
-test('auditChanges: look: true taken off a step with a learned look weakens it; put on, it is listed', () => {
-    const learnedLook = { runs: 2, styles: ['button ×1: color #ffffff'] };
-    const withLook = (look, visual = learnedLook) => spec([BASE[0], step('S2', BASE[1].expect, { check: 'rows() === 1', ...(look ? { look: true } : {}), recording: { visual } })]);
-    const off = audit(withLook(false), { before: withLook(true) });
-    assert.deepEqual(kinds(off), ['weakening:look-off']);
-    assert.match(off[0].text, /^S2 vergleicht sein gelerntes Aussehen nicht mehr/);
-    assert.deepEqual(audit(withLook(false, { ...learnedLook, runs: 1 }), { before: withLook(true, { ...learnedLook, runs: 1 }) }), [], 'still learning: nothing was compared yet');
-    assert.deepEqual(kinds(audit(withLook(true), { before: withLook(false) })), ['listed:look-on']);
-    assert.deepEqual(audit(withLook(true), { before: withLook(true) }), []);
-});
-
 test('auditChanges: an adopted proposal (only a target swapped) is listed with both locators, not a weakening', () => {
     const SICHERN = "getByRole('button', { name: 'Sichern', exact: true })";
     const effects = learned([{ action: 2, controls: ['+ button "Rückgängig"'] }]);
@@ -237,53 +213,10 @@ test('auditChanges: an adopted proposal (only a target swapped) is listed with b
     assert.equal(kinds(audit(rerecorded, { before })).includes('listed:locator-changed'), false);
 });
 
-test('auditChanges: a target design taken off a step, swapped for another or its file changed weakens the step', () => {
-    const FORM = 'design/form.html';
-    const designed = (design) => spec([BASE[0], step('S2', BASE[1].expect, { check: 'rows() === 1', ...(design === undefined ? {} : { design }) })]);
-    const withDesigns = (tests, designs) => ({ ...side(tests), designs: new Map(Object.entries(designs)) });
-    const off = audit(designed(undefined), { before: designed(FORM) });
-    assert.deepEqual(kinds(off), ['weakening:design-removed']);
-    assert.equal(off[0].step, 'S2');
-    assert.match(off[0].text, /design\/form\.html/);
-    assert.deepEqual(kinds(audit(designed('design/other.html'), { before: designed(FORM) })), ['weakening:design-changed']);
-    assert.deepEqual(audit(designed(FORM), { before: designed(undefined) }), [], 'a new target design only adds a judgement');
-    // The linked file itself replaced or gone: the step is judged against something else (or nothing) from now on.
-    const changed = auditChanges(withDesigns([designed(FORM)], { [FORM]: 'aaa' }), withDesigns([designed(FORM)], { [FORM]: 'bbb' }));
-    assert.deepEqual(kinds(changed), ['weakening:design-file-changed']);
-    assert.match(changed[0].text, /design\/form\.html/);
-    assert.deepEqual(kinds(auditChanges(withDesigns([designed(FORM)], { [FORM]: 'aaa' }), withDesigns([designed(FORM)], {}))), ['weakening:design-file-changed']);
-    assert.deepEqual(auditChanges(withDesigns([designed(FORM)], { [FORM]: 'aaa' }), withDesigns([designed(FORM)], { [FORM]: 'aaa' })), []);
-    assert.deepEqual(auditChanges(withDesigns([designed(FORM)], {}), withDesigns([designed(FORM)], { [FORM]: 'bbb' })), [], 'a file that was missing before judged nothing');
-});
-
-test('auditChanges: a linked design that gained data-caw-match="structure" areas says so in its line', () => {
-    const FORM = 'design/form.html';
-    const designed = spec([BASE[0], step('S2', BASE[1].expect, { check: 'rows() === 1', design: FORM })]);
-    const withAreas = (blob, areas) => ({ ...side([designed]), designs: new Map([[FORM, blob]]), designAreas: new Map([[FORM, areas]]) });
-    const loosened = auditChanges(withAreas('aaa', 0), withAreas('bbb', 1));
-    assert.deepEqual(kinds(loosened), ['weakening:design-file-changed']);
-    assert.match(loosened[0].text, /1 Bereich mehr mit data-caw-match="structure": darin werden Aussehen, Abstände und Größen nicht mehr beurteilt/);
-    const other = auditChanges(withAreas('aaa', 1), withAreas('bbb', 1));
-    assert.doesNotMatch(other[0].text, /data-caw-match/, 'another change to the file is named as before');
-});
-
-test('auditChanges: design.fail narrowed, visualIgnore and readyIgnore added weaken every test', () => {
-    const findings = audit(spec(BASE), { configAfter: { ...CONFIG, design: { fail: ['target'] }, visualIgnore: ['.chart'], readyIgnore: ['.spinner'] } });
-    assert.deepEqual(kinds(findings), ['weakening:config-visual-ignore', 'weakening:config-ready-ignore', 'weakening:config-design-fail']);
-    assert.match(findings[0].text, /\.chart/);
-    assert.match(findings[1].text, /\.spinner/);
-    assert.match(findings[2].text, /visual/);
-    assert.deepEqual(audit(spec(BASE), { configAfter: { ...CONFIG, design: { fail: ['target', 'visual'] } } }), [], 'failing on more is fine');
-});
-
-test('auditChanges: a learned look removed from the recording while look: true stays weakens the step', () => {
-    const look = { runs: 2, styles: ['button ×1: color #ffffff'] };
-    const withLook = (visual) => spec([BASE[0], step('S2', BASE[1].expect, { check: 'rows() === 1', look: true, recording: visual === undefined ? {} : { visual } })]);
-    const findings = audit(withLook(undefined), { before: withLook(look) });
-    assert.deepEqual(kinds(findings), ['weakening:look-forgotten']);
-    assert.equal(findings[0].step, 'S2');
-    assert.deepEqual(kinds(audit(withLook({ ...look, runs: 1 }), { before: withLook(look) })), ['weakening:look-forgotten']);
-    assert.deepEqual(audit(withLook(undefined), { before: withLook({ ...look, runs: 1 }) }), [], 'still learning: nothing was compared yet');
+test('auditChanges: readyIgnore added weakens every test', () => {
+    const findings = audit(spec(BASE), { configAfter: { ...CONFIG, readyIgnore: ['.spinner'] } });
+    assert.deepEqual(kinds(findings), ['weakening:config-ready-ignore']);
+    assert.match(findings[0].text, /\.spinner/);
 });
 
 const TWO = [{ action: 'fill', target: NAME, value: 'x' }, { action: 'click', target: SAVE }];

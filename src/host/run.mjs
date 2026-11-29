@@ -7,13 +7,12 @@ import { request as httpRequest } from 'node:http';
 import { request as httpsRequest } from 'node:https';
 import { pathToFileURL } from 'node:url';
 
-import { chromium } from 'playwright-core';
 
 import { colorEnabled } from '../shared/color.mjs';
 import { createUi } from '../shared/ui.mjs';
 import { resolveCredentials } from '../shared/credentials.mjs';
 import { agentHosts, effectiveEnvironment, startPath, usesTotp } from '../shared/environments.mjs';
-import { browserLaunch, buildDevlinkConfig, todoFields, claudeLimits, isLoopback, navigationHosts, sessionPath } from '../shared/config.mjs';
+import { buildDevlinkConfig, todoFields, claudeLimits, isLoopback, navigationHosts, sessionPath } from '../shared/config.mjs';
 import { CawError, EXIT } from '../shared/errors.mjs';
 import { actionOf, actionText, foldAction, sessionLine } from './activity.mjs';
 import { DEFAULT_KEEP_RUNS, REPRODUCE_RUN, markRunAlive, pruneRuns } from './runs.mjs';
@@ -32,7 +31,7 @@ import { isPublicKey, spawnerKey } from './decision-proof.mjs';
 import { liveListeners } from '../shared/attach.mjs';
 import { describeCode } from './code-source.mjs';
 import { CONFIG_FILE, CONTEXT_FILE, DRAFT_DIR, ENV_FILE, PROJECT_DIR, RUN_DIR, TEST_DIR } from '../shared/names.mjs';
-import { humanFields, redStep, renderPlan, renderTest, retryProblems, writeTest } from './test-file.mjs';
+import { redStep, renderPlan, renderTest, retryProblems, writeTest } from './test-file.mjs';
 import { PLAN_FILE, composeTest, heardOf, heardProblems, planView, readPlan, replaceStep, samePlanStep, sessionFollowsOwnPlan, withNoteIds } from './test-plan.mjs';
 import { codeText, createAgentHandler, hiddenAnswer, hiddenError, locatorFor } from './agent-commands.mjs';
 import { locatorLabel } from './locator.mjs';
@@ -40,12 +39,11 @@ import { recordLocator } from './record-locator.mjs';
 import { adviceView, applyEdits, applyToFiles, applyToSpec, adviceReader, changesFiles, configValue } from './advice.mjs';
 import { diagnose } from './diagnose.mjs';
 import { keptForms } from './effects.mjs';
-import { DEFAULT_DESIGN_FAIL, createDesignJudge, missingNeeds, needLine } from './design.mjs';
 import { frameworkOf } from './framework/index.mjs';
 import { demonstrate, feedLabel, itemLabel, recordableSteps } from './demonstrate.mjs';
 import { CLAUDE_TIMEOUT_MIN, claudeFailureReason, parseEnvFile } from './linux.mjs';
 import { fillDates, zonedNow } from './dates.mjs';
-import { LOOK_KINDS, buildReplay, createRecorder, cutReplay, dropNumbers, droppedWhileLearning, failedStep, fillRun, groupSteps, learnedEffects, missingBaselines, missingRemembered, newRunTag, playReplay, recordedBrowser, replayBefore, replayToEntry, replayVerdict, stepGroups, stepLabel, stepRecords, tidyNumbers, trailingNumbers } from './replay.mjs';
+import { buildReplay, createRecorder, cutReplay, dropNumbers, droppedWhileLearning, failedStep, fillRun, groupSteps, learnedEffects, missingBaselines, missingRemembered, newRunTag, playReplay, recordedBrowser, replayBefore, replayToEntry, replayVerdict, stepGroups, stepLabel, stepRecords, tidyNumbers, trailingNumbers } from './replay.mjs';
 import { canRestore, loadStateTest, stateCatalog } from './states.mjs';
 import { IDLE_AGENT, createTokenGate } from './token-gate.mjs';
 import { sandboxRunArgs } from './sandbox-config.mjs';
@@ -57,8 +55,6 @@ import { agentGuide, runTopics } from './guide.mjs';
 import { SELECTION_FILE } from '../shared/names.mjs';
 import { withStepBudget } from './step-budget.mjs';
 import { redactDeep } from './secrets.mjs';
-import { captureStep, createLook, learnedLooks, maskProbe, visualSettings } from './visual.mjs';
-import { MAX_TEXTS, lookCandidates, showsServed, textProbe } from './look-hints.mjs';
 
 const DEFAULT_READY_TIMEOUT_MS = 60_000;
 const POLL_MS = 50;
@@ -69,8 +65,6 @@ const CLAUDE_LOG = 'claude.log';
 const LINGER_MS = 15000;
 // Without a window: how long an attached session may still bring the person's consent to a decision (caw_decide).
 const DECISION_WAIT_MS = 10 * 60 * 1000;
-// The look suggestion reads a quiet page after a passed check: it only has to measure.
-const HINT_TIMEOUT_MS = 5000;
 const ADVICE_LOG = 'claude-advice.log';
 const DRAFT_FILE = 'test-draft.yaml';
 // Changes the page state or proves a step: only allowed once the plan is approved.
@@ -240,7 +234,7 @@ export const certificateError = (error, checked) => {
  * Opens Chrome signed in and with local code. Environment errors are thrown as CawError.
  * @param interactive with a chat, i.e. with a human in front of it
  */
-export const openRunSession = async ({ root, config, spec, checked, runDir, headless = false, interactive = false, agent = false, recorded = recordedBrowser(spec.steps ?? []), strict = true, servedTexts = false, flow, info = (text) => ui.info(text) }) => {
+export const openRunSession = async ({ root, config, spec, checked, runDir, headless = false, interactive = false, agent = false, recorded = recordedBrowser(spec.steps ?? []), strict = true, flow, info = (text) => ui.info(text) }) => {
     // What explore did not find and nobody filled in yet: sign-in would fail, so stop before Chrome and Claude.
     const todo = todoFields(config);
     if (todo.length > 0) throw new CawError('config-invalid', t('run.error.todo', { keys: todo.join(', ') }));
@@ -288,8 +282,6 @@ export const openRunSession = async ({ root, config, spec, checked, runDir, head
             overlay,
             // strict false: a mixed or unused overlay is reported via diagnose instead of ending the session (overlay check).
             overlayStrict: strict,
-            // The values the app's reads answer, for the look suggestion after a recording; in memory only.
-            servedTexts,
         });
     } catch (error) {
         overlay?.stop();
@@ -500,8 +492,8 @@ export const sessionHint = (mode, runId, { creating = false } = {}) => {
     return `${task} ${asked}`;
 };
 
-export const executeRun = async (root, config, sandbox, { spec: givenSpec, checked, target, handover, timeoutMin, containerCommand, adviseCommand, talkCommand, repair, replay, stepTimeoutMs, note, maxActions, demonstration, previous, conversation, conclude, develop, command: runAs, headless = false, learns = true, reproduce, suggestLooks = false, terminal, autoDecide = [], flow, about = {}, seams = {} }) => {
-    // Tests only: the browser session, the chat, the playback and the design comparison without Chrome (test/run-seam.test.mjs).
+export const executeRun = async (root, config, sandbox, { spec: givenSpec, checked, target, handover, timeoutMin, containerCommand, adviseCommand, talkCommand, repair, replay, stepTimeoutMs, note, maxActions, demonstration, previous, conversation, conclude, develop, command: runAs, headless = false, learns = true, reproduce, terminal, autoDecide = [], flow, about = {}, seams = {} }) => {
+    // Tests only: the browser session, the chat and the playback without Chrome (test/run-seam.test.mjs).
     const { openRunSession: openSession = openRunSession, openChat: openWindowChat = openChat, playReplay: replayWith = playReplay } = seams;
     // Mutable: repairing in the same browser turns the test run into a run that fixes exactly this step.
     let repairing = repair === undefined ? undefined : givenSpec.steps.find(({ id }) => id === repair.id);
@@ -510,9 +502,6 @@ export const executeRun = async (root, config, sandbox, { spec: givenSpec, check
     // Up to a state only the steps on the way there count (at the entry of a step not that step), when repairing only the steps
     // being repaired, and a plan being created has none yet.
     const reached = replay?.until === undefined && replay?.entry === undefined ? null : new Set(replay.steps.filter(({ action }) => action === 'check').map(({ id }) => id));
-    // The check run after a recording suggests steps for `look: true` in its chat (look-hints.mjs). Without a chat window
-    // nobody would see the suggestion: nothing is measured then.
-    const hinting = suggestLooks === true && replay !== undefined && conversation !== undefined && conversation.lazy !== true && !headless && runAs !== 'open';
     let spec = givenSpec;
     if (reached !== null) spec = { ...givenSpec, expectations: givenSpec.expectations.filter(({ id }) => reached.has(id)) };
     if (repairing !== undefined) {
@@ -552,20 +541,6 @@ export const executeRun = async (root, config, sandbox, { spec: givenSpec, check
     const relativeRun = posix.join(RUN_DIR, 'runs', runId);
     const runDir = join(root, relativeRun);
     const agentDir = join(runDir, AGENT_DIR);
-    /**
-     * An image the host takes of the run (step screen, diff) into the agent folder, like failure-step-N.png. The folder is the
-     * container's too: a link planted there is removed, not written through, and the file is created anew.
-     * @returns the file name, or undefined when it could not be written
-     */
-    const saveImage = (name, png) => {
-        try {
-            rmSync(join(agentDir, name), { force: true });
-            writeFileSync(join(agentDir, name), png, { flag: 'wx' });
-            return name;
-        } catch {
-            return undefined;
-        }
-    };
     const channel = join(agentDir, CHANNEL_DIR);
     mkdirSync(channel, { recursive: true });
     // Old runs go (the newest keepRuns stay, open ones always); this one is open now.
@@ -701,7 +676,7 @@ ${text}`) ?? 0;
     const stopSignals = onAbortSignals(abortSignal);
     try {
         // Without a window (record --headless) nobody is in front of it, but the agent works all the same: the host lock applies.
-        session = await openSession({ root, config, spec, checked, runDir, headless, interactive: conversation !== undefined && !headless, agent: reproduce !== undefined || (headless && conversation !== undefined), recorded: recordedBrowser(givenSpec.steps), servedTexts: hinting, ...(flow === undefined ? {} : { flow: { ...flow, at: flowAt() } }) });
+        session = await openSession({ root, config, spec, checked, runDir, headless, interactive: conversation !== undefined && !headless, agent: reproduce !== undefined || (headless && conversation !== undefined), recorded: recordedBrowser(givenSpec.steps), ...(flow === undefined ? {} : { flow: { ...flow, at: flowAt() } }) });
         // Distinct fact names: otherwise "target" could mean a step's element and "version" the recording.
         // --attach: the person's own session answers. The header says whether it is there, the chat when that changes. Linked
         // when the session box is first used: at the start, or only after the handover (open, develop).
@@ -1438,9 +1413,9 @@ ${text}`) ?? 0;
             let command = `${cawCommand()} run ${spec.id}`;
             if (reproduce !== undefined) command = draft === undefined ? `${cawCommand()} reproduce` : draft.record;
             // A run that learns says in the chat which steps get baselines: written once the window has closed.
-            if (learns && (found.baselines !== undefined || found.effects !== undefined || found.looks !== undefined)) {
+            if (learns && (found.baselines !== undefined || found.effects !== undefined)) {
                 // Steps without any baselines yet, and steps whose effects a second healthy run confirms (effects learn over two runs).
-                const ids = [...new Set([...(found.baselines?.keys() ?? []), ...(found.effects?.keys() ?? []), ...(found.looks?.keys() ?? [])])];
+                const ids = [...new Set([...(found.baselines?.keys() ?? []), ...(found.effects?.keys() ?? [])])];
                 const has = (id) => spec.steps.find((step) => step.id === id)?.recording?.effects !== undefined && !found.baselines?.has(id);
                 const fresh = ids.filter((id) => !has(id));
                 const confirmed = ids.filter(has);
@@ -1633,11 +1608,9 @@ ${text}`, count])), failures: (session.failures?.() ?? []).length };
             } else if (repairing !== undefined && (parsed.steps.length !== 1 || parsed.steps[0].id !== repair.id)) {
                 throw new CawError('plan-invalid', `When repairing, the plan contains exactly step ${repair.id}.`);
             }
-            // What the human wrote survives Claude's plan, per step: a manually set retry the repair even if Claude does not repeat
-            // it; design, needs and look always, also on a whole re-record, since Claude's plan may not carry them at all.
+            // What the human wrote survives Claude's plan, per step: a manually set retry the repair even if Claude does not repeat it.
             const retryOf = (id) => (range ?? (repairing === undefined ? [] : [repairing])).find((step) => step.id === id)?.retry;
-            const humanOf = (id) => humanFields((givenSpec?.steps ?? []).find((step) => step.id === id));
-            const steps = parsed.steps.map((step) => ({ ...(retryOf(step.id) === undefined ? {} : { retry: retryOf(step.id) }), ...step, ...humanOf(step.id) }));
+            const steps = parsed.steps.map((step) => ({ ...(retryOf(step.id) === undefined ? {} : { retry: retryOf(step.id) }), ...step }));
             let whole = steps;
             if (range !== undefined) whole = [...fixed, ...steps];
             else if (repairing !== undefined) whole = replaceStep(givenSpec, steps[0]).steps;
@@ -1949,50 +1922,11 @@ ${text}`, count])), failures: (session.failures?.() ?? []).length };
             else seen.end = undefined;
             timedOwner = owner;
         };
-        // Target designs are rendered in a browser of their own, started only when a step needs it. Not
-        // while reaching a state to develop in (open): there the screen is still being built, and a run judges it.
-        // Only open: a run with chat gets `develop` too, for developing after it ended, and judges its steps like any run.
-        const opening = runAs === 'open';
-        const cawDir = join(root, PROJECT_DIR);
-        const visual = visualSettings(config);
-        const looking = !opening && (visual.screenshots || givenSpec.steps.some(({ look: on }) => on === true));
-        const designJudge = (Object.keys(replay.designs ?? {}).length === 0 && replay.pendingDesign === undefined) || opening ? null : createDesignJudge({
-            cawDir,
-            launch: () => chromium.launch({ ...browserLaunch(config), headless: true }),
-            read: (path) => readFileSync(path, 'utf8'),
-            secrets: () => session.secrets?.() ?? [],
-        });
-        // The visual layer per passed check: a screenshot of the step at its recorded viewport (unscaled in the workbench).
-        const capture = looking ? () => captureStep(session.page(), { unscaled: session.workbench?.unscaled }) : undefined;
-        const look = looking ? createLook({
-            spec: givenSpec,
-            cawDir,
-            settings: visual,
-            save: saveImage,
-            designFail: config.design?.fail ?? DEFAULT_DESIGN_FAIL,
-            secrets: () => session.secrets?.() ?? [],
-        }) : undefined;
-        // After a recording, per passed step: text from the server on the screen, or masks (rows, list entries, cards, dates,
-        // remembered values, the run tag)? Neither makes the step a candidate for look: true. Only with the chat that shows it.
-        const served = hinting && chat !== null ? session.served : undefined;
-        const hintLook = served === undefined ? undefined : async (id, { page, texts }) => {
-            const frame = page.mainFrame();
-            const measured = Promise.all([
-                frame.evaluate(maskProbe, { texts, ignore: visual.ignore, max: 1 }),
-                frame.evaluate(textProbe, { max: MAX_TEXTS }),
-            ]).then(([masks, shown]) => ({ masks: masks.length, served: showsServed(shown, served()) }));
-            // A page that does not answer in time is no candidate.
-            return Promise.race([measured, new Promise((resolve) => { setTimeout(() => resolve(null), HINT_TIMEOUT_MS).unref?.(); })]);
-        };
         const play = replayWith({
             replay,
             handler: agentHandler,
             session,
             ...(config.effects?.fail === undefined ? {} : { effectFail: config.effects.fail }),
-            ...(designJudge === null ? {} : { judgeDesign: designJudge.judge }),
-            ...(config.design?.fail === undefined ? {} : { designFail: config.design.fail }),
-            ...(capture === undefined ? {} : { capture, look }),
-            ...(hintLook === undefined ? {} : { hintLook }),
             base: checked.url,
             authMarker: checked.signIn?.signedInSelector,
             stepTimeoutMs,
@@ -2015,37 +1949,9 @@ ${text}`, count])), failures: (session.failures?.() ?? []).length };
             aborted.then(() => 'aborted'),
         ]);
         if (timedOwner !== undefined) stepTimes.get(timedOwner).end ??= Date.now();
-        await designJudge?.close();
         if (typeof ended === 'string') {
             writeInterrupted(ended);
             return closeRun(ended);
-        }
-        // The run ended healthy before the pending steps: is the first one ready to record? Only its needs say so.
-        const healthy = ended.broken === null && [...ended.results.values()].every(({ status, kind }) => status === 'pass' || LOOK_KINDS.has(kind));
-        if (replay.needs !== undefined && healthy) {
-            const missing = await missingNeeds(session.framework ?? frameworkOf(config), () => session.page().mainFrame(), replay.needs.locators);
-            const { step } = replay.needs;
-            reportBase.needs = { step, ready: missing.length === 0, missing };
-            const text = missing.length === 0 ? t('run.needs.ready', { step, command: `${cawCommand()} record ${spec.id}@${step} --env ${target}` }) : t('run.needs.missing', { step, list: missing.map(needLine).join('; ') });
-            ui.info(text);
-            chat?.notice(text);
-        }
-        // Its target design at its entry (playReplay): are its controls there yet (with needs: are they), how far the screen is
-        // built before it can be recorded. A design shows the screen after its step: it is judged once the step is recorded.
-        if (ended.pendingDesign !== undefined) {
-            const { step, file, note: why } = ended.pendingDesign;
-            const byNeeds = reportBase.needs?.step === step ? reportBase.needs : undefined;
-            const entryVerdict = byNeeds === undefined ? ended.pendingDesign.verdict : byNeeds.ready ? 'ready' : 'not-ready';
-            // The needs' locators as the card and caw_status show what is missing: like a control line where they name one.
-            const missing = byNeeds === undefined ? ended.pendingDesign.missing ?? [] : byNeeds.missing.map(needLine);
-            const seen = entryVerdict === 'ready' || entryVerdict === 'not-ready';
-            reportBase.pendingDesign = { step, file, ...(entryVerdict === undefined ? {} : { verdict: entryVerdict }), ...(seen ? { missing } : why === undefined ? {} : { note: why }) };
-            // The needs said it already, in their own line.
-            const text = byNeeds !== undefined ? undefined : entryVerdict === 'ready' ? t('run.pendingDesign.ready', { step }) : entryVerdict === 'not-ready' ? t('run.pendingDesign.notReady', { step, list: missing.join('; ') }) : why;
-            if (text !== undefined) {
-                ui.info(text);
-                chat?.notice(text);
-            }
         }
         // Per step what it did: status, time, requests and effects. Redacted with the verdict in writeResult.
         reportBase.steps = [
@@ -2063,10 +1969,7 @@ ${text}`, count])), failures: (session.failures?.() ?? []).length };
         // The workbench knows no state of its own for them: skipped, with a note that says why.
         for (const id of replay.pending ?? []) await session.workbench?.step(id, 'skipped', t('run.pendingStep'));
         await markEntry(replay, failed);
-        // A design not met is no failure of test, app or environment: the step works, its screen is not built yet (or looks
-        // different than learned). Every look that changed in this run goes along, for the chat's "Adopt new look".
-        if (failed?.kind === 'visual') failed.looks = new Map([...(ended.seenLooks ?? new Map())].filter(([, seen]) => seen.changed));
-        if (failed !== null && !LOOK_KINDS.has(failed.kind)) {
+        if (failed !== null) {
             // Test, application or environment: evidence from the browser and the comparison with the step's recording.
             const requests = ended.requests?.get(failed.id) ?? [];
             const baseline = givenSpec.steps.find(({ id }) => id === failed.id)?.recording?.network;
@@ -2104,15 +2007,11 @@ ${text}`, count])), failures: (session.failures?.() ?? []).length };
                 writeFileSync(join(runDir, 'report.md'), inLanguage(teamLanguage(config), () => renderReport(verdict)));
             }
         }
-        // Looks learn like effects: passed steps, on the recording target; a changed look is the human's to adopt.
-        const looks = learnedLooks({ spec: givenSpec, results: ended.results, seen: ended.seenLooks, target });
         const deviating = ended.deviations?.size ?? 0;
         await session.workbench?.point(END, 'effects', 'pass', { label: deviating === 0 ? t('run.effects.asRecorded') : t('run.effects.deviations', { count: deviating }) });
         // Only a run that writes them shows learning (in CI only with --learn): other runs compute them but keep the file as it is.
-        if (learns && baselines.size + effects.size + looks.size > 0) await session.workbench?.point(END, 'learn', 'pass', { kind: t('run.learn.kind'), label: t('run.learn.label') });
-        // Steps the chat offers for look: true (only step ids: what the screen showed stays in memory and goes nowhere).
-        const offered = hintLook === undefined ? [] : lookCandidates({ spec: givenSpec, results: ended.results, hints: ended.lookHints });
-        return closeRun('verdict', { failed, ...(baselines.size === 0 ? {} : { baselines }), ...(effects.size === 0 ? {} : { effects }), ...(looks.size === 0 ? {} : { looks }), ...(offered.length === 0 ? {} : { lookCandidates: offered }) });
+        if (learns && baselines.size + effects.size > 0) await session.workbench?.point(END, 'learn', 'pass', { kind: t('run.learn.kind'), label: t('run.learn.label') });
+        return closeRun('verdict', { failed, ...(baselines.size === 0 ? {} : { baselines }), ...(effects.size === 0 ? {} : { effects }) });
     }
 
     // Repair starts before the step: a half-executed step would yield an incomplete recording.

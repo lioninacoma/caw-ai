@@ -10,14 +10,12 @@ import { DEFAULT_MESSAGE_SELECTORS, guardedChanges } from '../shared/config.mjs'
 import { testEnvironments } from '../shared/environments.mjs';
 import { CawError, EXIT } from '../shared/errors.mjs';
 import { inLanguage, t, teamLanguage } from '../shared/i18n.mjs';
-import { CONFIG_FILE, PROJECT_DIR, RECORDING_DIR, TEST_DIR } from '../shared/names.mjs';
-import { DEFAULT_DESIGN_FAIL, designPath, isDesignName } from './design.mjs';
+import { CONFIG_FILE, RECORDING_DIR, TEST_DIR } from '../shared/names.mjs';
 import { DEFAULT_EFFECT_FAIL, EFFECT_LISTS, LEARN_RUNS } from './effects.mjs';
 import { frameworkOf } from './framework/index.mjs';
-import { auditFiles, blobIdsAtCommit, commitDate, isAuditFile, mergeBase, readAtCommit, workingBlobIds } from './git.mjs';
+import { auditFiles, commitDate, isAuditFile, mergeBase, readAtCommit } from './git.mjs';
 import { decisionsOutsideWindow } from './runs.mjs';
 import { mergeRecordings, parseRecordings, parseTest } from './test-file.mjs';
-import { LOOK_LEARN_RUNS } from './visual.mjs';
 
 // What a step or action waits without its own timeoutMs (browser-session.mjs STEP_TIMEOUT_MS; --step-timeout can change it per
 // run, which a file comparison cannot see).
@@ -166,20 +164,9 @@ const pairSteps = (beforeSteps, afterSteps) => {
 };
 
 /** The findings of one pair of steps besides check and expected result. */
-const stepChanges = (finding, { before, after, sameExpect }, failLists, designs) => {
+const stepChanges = (finding, { before, after, sameExpect }, failLists) => {
     const out = [];
     const at = { step: after.id, expect: after.expect };
-    // The target design (a person's, never caw's): taken off, swapped or its file changed, the step is judged against less or
-    // something else. A design newly linked only adds a judgement. The file is compared only when both sides were read.
-    if (before.design !== undefined) {
-        if (after.design === undefined) out.push(finding('design-removed', 'weakening', { ...at, before: before.design, vars: { file: before.design } }));
-        else if (after.design !== before.design) out.push(finding('design-changed', 'weakening', { ...at, before: before.design, after: after.design, vars: { was: before.design, now: after.design } }));
-        else if (designs.before?.has(before.design) && designs.after !== undefined && designs.before.get(before.design) !== designs.after.get(before.design)) {
-            // Structure areas added to the file: inside them looks, gaps and sizes are no longer judged.
-            const areasAdded = (designs.areasAfter?.get(before.design) ?? 0) - (designs.areasBefore?.get(before.design) ?? 0);
-            out.push(finding('design-file-changed', 'weakening', { ...at, vars: { file: before.design, structure: Math.max(0, areasAdded) } }));
-        }
-    }
     const triesBefore = before.retry?.times ?? 0;
     const triesAfter = after.retry?.times ?? 0;
     if (triesAfter > triesBefore) {
@@ -187,20 +174,9 @@ const stepChanges = (finding, { before, after, sameExpect }, failLists, designs)
             ...at, before: before.retry, after: after.retry, vars: { times: triesAfter, was: triesBefore },
         }));
     }
-    // `look: true` off a step whose look was learned: a step that looks different passes from now on. On: only listed.
-    if (before.look === true && after.look !== true && (before.recording?.visual?.runs ?? 0) >= LOOK_LEARN_RUNS) {
-        out.push(finding('look-off', 'weakening', { ...at, before: true, after: after.look ?? null }));
-    }
-    if (before.look !== true && after.look === true) out.push(finding('look-on', 'listed', { ...at, before: before.look ?? null, after: true }));
     const was = before.recording;
     const now = after.recording;
     if (was === undefined || now === undefined) return out;
-    // A learned look gone from the recording while the step still asks for it: like forgotten effects, nothing is compared until
-    // it is learned again. Only while the actions are the same: a step recorded anew learns its look anew.
-    if (before.look === true && after.look === true && (was.visual?.runs ?? 0) >= LOOK_LEARN_RUNS && !((now.visual?.runs ?? 0) >= LOOK_LEARN_RUNS)
-        && sameActions(was.actions, now.actions) !== null) {
-        out.push(finding('look-forgotten', 'weakening', { ...at, before: was.visual, after: now.visual }));
-    }
     for (const { action, number } of removedActions(was.actions, now.actions)) {
         out.push(finding('action-removed', 'weakening', { ...at, before: action, number, vars: { number, action: actionLabel(action) } }));
     }
@@ -234,11 +210,6 @@ const stepChanges = (finding, { before, after, sameExpect }, failLists, designs)
         }
     });
     if (was.network !== undefined && !same(was.network, now.network)) out.push(finding('baselines-changed', 'info', { ...at, before: was.network, after: now.network }));
-    // A look a person adopted ("Adopt new look"): the step is compared against the adopted styles from now on. Listed, so the reviewer looks at the styles in the diff; a look learned over runs is not listed, it only
-    // confirms what was there.
-    if (now.visual?.adopted !== undefined && now.visual.adopted !== was.visual?.adopted) {
-        out.push(finding('look-adopted', 'listed', { ...at, before: was.visual?.styles, after: now.visual.styles, vars: { day: now.visual.adopted } }));
-    }
     out.push(...effectChanges(finding, at, was, now, failLists, sameExpect));
     return out;
 };
@@ -287,14 +258,13 @@ const effectChanges = (finding, at, was, now, failLists, sameExpect) => {
 /** The page messages a run watches: the config's, else the framework's, else the default. */
 const messageSelectors = (config) => config?.messageSelectors ?? frameworkOf(config ?? {}).messageSelectors ?? DEFAULT_MESSAGE_SELECTORS;
 const effectFail = (config) => config?.effects?.fail ?? DEFAULT_EFFECT_FAIL;
-const designFail = (config) => config?.design?.fail ?? DEFAULT_DESIGN_FAIL;
 
 const configChanges = (finding, before, after) => {
     if (before === null || after === null) return [];
     const out = [];
     const at = { test: null };
-    // visualIgnore leaves areas out of every look's style lines, readyIgnore lets a step go on while they still load.
-    const lists = [['consoleIgnore', 'config-console-ignore'], ['foreignCode', 'config-foreign-code'], ['reads', 'config-reads'], ['visualIgnore', 'config-visual-ignore'], ['readyIgnore', 'config-ready-ignore']];
+    // readyIgnore lets a step go on while its areas still load.
+    const lists = [['consoleIgnore', 'config-console-ignore'], ['foreignCode', 'config-foreign-code'], ['reads', 'config-reads'], ['readyIgnore', 'config-ready-ignore']];
     for (const [key, kind] of lists) {
         const more = added(before[key], after[key]);
         if (more.length > 0) out.push(finding(kind, 'weakening', { ...at, before: before[key], after: after[key], vars: { list: listed(more) } }));
@@ -305,9 +275,6 @@ const configChanges = (finding, before, after) => {
     const failing = effectFail(after);
     const notFailing = effectFail(before).filter((list) => !failing.includes(list));
     if (notFailing.length > 0) out.push(finding('config-effects-fail', 'weakening', { ...at, before: effectFail(before), after: failing, vars: { list: listed(notFailing) } }));
-    const designFailing = designFail(after);
-    const designWarning = designFail(before).filter((kind) => !designFailing.includes(kind));
-    if (designWarning.length > 0) out.push(finding('config-design-fail', 'weakening', { ...at, before: designFail(before), after: designFailing, vars: { list: listed(designWarning) } }));
     const guarded = guardedChanges(before, after);
     if (guarded.length > 0) out.push(finding('config-guarded', 'weakening', { ...at, after: guarded, vars: { list: listed(guarded) } }));
     return out;
@@ -370,7 +337,7 @@ export const auditChanges = (before, after) => {
                     vars: { was: pair.before.expect },
                 })));
             }
-            findings.push(...stepChanges((kind, severity, fields) => finding(kind, severity, { test, ...fields }), pair, failLists, { before: before.designs, after: after.designs, areasBefore: before.designAreas, areasAfter: after.designAreas }));
+            findings.push(...stepChanges((kind, severity, fields) => finding(kind, severity, { test, ...fields }), pair, failLists));
         }
     }
     for (const test of after.tests.keys()) if (!before.tests.has(test)) findings.push(finding('test-added', 'listed', { test }));
@@ -378,36 +345,14 @@ export const auditChanges = (before, after) => {
     return findings.sort((a, b) => SEVERITIES.indexOf(a.severity) - SEVERITIES.indexOf(b.severity));
 };
 
-/** How many elements of a design are marked data-caw-match="structure". */
-const structureAreas = (html) => (String(html).match(/\bdata-caw-match\s*=\s*["']?structure\b/gi) ?? []).length;
-
-/** The design files the steps of these tests link, as the steps name them (relative to the caw folder). */
-const linkedDesigns = (tests) => [...tests.values()].flatMap(({ steps }) => steps.map(({ design }) => design)).filter(isDesignName);
-
 /**
- * Reads both sides and compares them. Besides the test data, the design files a step links on either side, as git blob ids
- * (`designs`: Map name -> blob id, a missing file left out): a replaced design changes what its step is judged against.
+ * Reads both sides and compares them.
  * @returns { base, before, after }
  */
 export const auditProject = (root, ref) => {
     const base = mergeBase(root, ref);
     const before = readProjectData(readAtCommit(root, base, auditFiles(root, base)));
     const after = readProjectData(workingTreeFiles(root));
-    const names = [...new Set([...linkedDesigns(before.tests), ...linkedDesigns(after.tests)])];
-    // Blob ids on both sides, as git compares: the working file goes through git's filters (core.autocrlf, .gitattributes),
-    // so a design checked out with CRLF is the same as its LF blob.
-    const atBase = blobIdsAtCommit(root, base, names.map((name) => `${PROJECT_DIR}/${name}`));
-    before.designs = new Map(names.filter((name) => atBase.has(`${PROJECT_DIR}/${name}`)).map((name) => [name, atBase.get(`${PROJECT_DIR}/${name}`)]));
-    const present = names.flatMap((name) => {
-        const path = designPath(join(root, PROJECT_DIR), name);
-        return path === null ? [] : [[name, path]];
-    });
-    const inTree = workingBlobIds(root, present.map(([, path]) => path));
-    after.designs = new Map(present.map(([name, path]) => [name, inTree.get(path)]));
-    // How many structure areas (data-caw-match="structure") each linked design has on either side.
-    const atBaseText = readAtCommit(root, base, names.filter((name) => atBase.has(`${PROJECT_DIR}/${name}`)).map((name) => `${PROJECT_DIR}/${name}`));
-    before.designAreas = new Map([...atBaseText].map(([file, text]) => [file.slice(PROJECT_DIR.length + 1), structureAreas(text)]));
-    after.designAreas = new Map(present.map(([name, path]) => [name, structureAreas(readFileSync(path, 'utf8'))]));
     return { base, before, after };
 };
 

@@ -117,7 +117,7 @@ export const runsWithResult = (root, name) => {
 };
 
 // Answers that change a test, a recording, the config or the app's code, as a person clicks them in the window.
-const CHANGING = new Set(['adopt', 'accept', 'apply', 'use-target', 'adopt-look', 'forget-effect', 'ignore-errors', 'promote']);
+const CHANGING = new Set(['adopt', 'accept', 'apply', 'use-target', 'forget-effect', 'ignore-errors', 'promote']);
 const OUTSIDE_WINDOW = new Set(['auto', 'session', 'elicitation', 'terminal']);
 
 /**

@@ -2,7 +2,7 @@ import { CawError } from './errors.mjs';
 import { t } from './i18n.mjs';
 
 /** Warning type as the human reads it (text under config.report.warning.<type>). Unknown types are shown by their key. */
-const WARNING_TYPES = ['console', 'pageerror', 'requestfailed', 'http', 'retry', 'effect', 'note', 'design', 'visual', 'overlay'];
+const WARNING_TYPES = ['console', 'pageerror', 'requestfailed', 'http', 'retry', 'effect', 'note', 'overlay'];
 const warningLabel = (type) => (WARNING_TYPES.includes(type) ? t(`config.report.warning.${type}`) : type);
 
 const rejected = (message) => new CawError('finish-rejected', message);
@@ -94,13 +94,11 @@ const cell = (text) => String(text ?? '').replaceAll('|', '\\|').replaceAll('\n'
 
 /** Screenshots are in the run's agent/ folder, next to report.md: as a link that opens from the report. */
 export const SCREENSHOT_DIR = 'agent';
-// A step failed on its target design or its learned look: that judgement is its evidence, not a check's eval.
-const JUDGED_KINDS = ['design', 'visual'];
-const evidenceCell = (evidence, kind) => {
+const evidenceCell = (evidence) => {
     if (evidence?.type === 'screenshot' && typeof evidence.value === 'string' && evidence.value !== '') {
         return `screenshot: [${cell(evidence.value)}](${encodeURI(`${SCREENSHOT_DIR}/${evidence.value}`)})`;
     }
-    return `${cell(JUDGED_KINDS.includes(kind) ? kind : evidence?.type)}: ${cell(evidence?.value)}`;
+    return `${cell(evidence?.type)}: ${cell(evidence?.value)}`;
 };
 
 /**
@@ -209,10 +207,7 @@ export const renderReport = ({ status, reason, note, testId, target, testedCode,
         for (const { id, text } of expectations) {
             const item = results.find((candidate) => candidate.id === id);
             const skipped = item !== undefined && isSkipped(item, results);
-            // A passed step whose screen met its target design says so in its note.
-            const design = steps.find((step) => step.id === id)?.design;
-            const met = item?.status === 'pass' && design?.verdict === 'met' ? t('config.report.designMet', { file: String(design.file) }) : undefined;
-            lines.push(`| ${id} | ${cell(text)} | ${skipped ? 'skipped' : item?.status ?? '-'} | ${skipped ? '-' : evidenceCell(item?.evidence, item?.kind)} | ${cell([item?.note, met].filter(Boolean).join(' · '))} |`);
+            lines.push(`| ${id} | ${cell(text)} | ${skipped ? 'skipped' : item?.status ?? '-'} | ${skipped ? '-' : evidenceCell(item?.evidence)} | ${cell(item?.note ?? '')} |`);
         }
     }
     // What became of each part of the description.

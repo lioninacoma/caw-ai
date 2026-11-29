@@ -16,7 +16,6 @@ import { classifyRequest, compileReads } from '../shared/requests.mjs';
 import { selfAbort } from './diagnose.mjs';
 import { DATE_NAMES, fillDates, markDates, zonedNow } from './dates.mjs';
 import { dialogFindings, recordedDialog } from './dialogs.mjs';
-import { DEFAULT_DESIGN_FAIL, designText } from './design.mjs';
 import { DEFAULT_EFFECT_FAIL, LEARN_RUNS, createEffects, deviationText, droppedEffects, effectCause, effectChange, failsStep, isEffectCause, learnEffects, stepDeviation, withoutLate } from './effects.mjs';
 import { summarizeRequests } from './network-log.mjs';
 import { ambiguityText, elementHint, explainLocator, explainText, frameworkOf, readPageState, waitForLocator } from './framework/index.mjs';
@@ -655,8 +654,6 @@ const flatten = (spec, steps, until) => ({
     baselines: Object.fromEntries(steps.filter(({ recording }) => recording?.network !== undefined).map(({ id, recording }) => [id, recording.network])),
     // Effects per action from healthy runs: they show the first action after which the app behaves differently.
     effects: Object.fromEntries(steps.filter((step) => currentEffects(spec, step) !== undefined).map((step) => [step.id, currentEffects(spec, step)])),
-    // Target designs per step, judged once its check passed, at the viewport the step was recorded in.
-    designs: Object.fromEntries(steps.filter(({ design }) => design !== undefined).map(({ id, design, recording }) => [id, { file: design, ...(recording?.viewport === undefined ? {} : { viewport: recording.viewport }) }])),
     steps: steps.flatMap(({ id, expect, recording }) => [
         ...recording.actions,
         // The expectation goes along: a check that is not met names it, the code stays in the report's evidence.
@@ -672,16 +669,7 @@ export const replayOf = (spec) => {
     const pending = pendingSteps(spec);
     if (pending.length === 0) return flatten(spec, spec.steps);
     const recorded = spec.steps.slice(0, spec.steps.length - pending.length);
-    // What the first pending step needs on the page before it can be recorded: checked when the run ends there.
-    const { needs, design } = spec.steps[recorded.length];
-    // Its target design, judged at its entry when the run ends there: a preview while it is built (playReplay).
-    const viewport = recordedBrowser(recorded).viewport;
-    return {
-        ...flatten(spec, recorded, recorded.at(-1).id),
-        pending,
-        ...(needs === undefined ? {} : { needs: { step: pending[0], locators: needs } }),
-        ...(design === undefined ? {} : { pendingDesign: { step: pending[0], file: design, ...(viewport === undefined ? {} : { viewport }) } }),
-    };
+    return { ...flatten(spec, recorded, recorded.at(-1).id), pending };
 };
 
 /**
@@ -843,17 +831,9 @@ export const stepGroups = (steps, replay) => {
  * @param filesDir  the project's caw folder: files for upload live there, e.g. caw/fixtures/.
  */
 /**
- * @param judgeDesign (design, page) => judged design (design.mjs createDesignJudge); without it designs are not judged
- * @param designFail  config design.fail: with 'target' a design not met fails its step, otherwise it only warns
  * @param reads       the config's `reads` patterns: what they name is no write when a renamed target is proposed
- * @param capture     (id) => the step's screen (visual.mjs captureStep), taken at most once per passed check, for the
- *                    screenshot; without it nothing visual is captured
- * @param look        (id, { capture, page }) => { record?, observed?, fail?, warnings? } after the design: screenshot
- *                    and visual regression (run.mjs); `fail` { kind, text, evidence } fails the passed step without stopping
- * @param hintLook    (id, { page, texts }) => { served, masks } after a passed step, for the look suggestion after a recording
- *                    (look-hints.mjs); returned per step as `lookHints`, only in memory
  */
-export const playReplay = async ({ replay, handler, session, base, authMarker, stepTimeoutMs, runTag, filesDir, reads = [], log = () => {}, sleep = sleepMs, now = Date.now, effectFail = DEFAULT_EFFECT_FAIL, judgeDesign, designFail = DEFAULT_DESIGN_FAIL, capture, look, hintLook }) => {
+export const playReplay = async ({ replay, handler, session, base, authMarker, stepTimeoutMs, runTag, filesDir, reads = [], log = () => {}, sleep = sleepMs, now = Date.now, effectFail = DEFAULT_EFFECT_FAIL }) => {
     // Effects per action: what this run saw (last attempt) and the first deviation from the learned effects per step.
     const measure = session.trail === undefined ? null : createEffects({ session });
     const observed = new Map();
@@ -870,13 +850,6 @@ export const playReplay = async ({ replay, handler, session, base, authMarker, s
     // Steps whose check failed because it evaluated to something other than true, not because it threw: a draft's red step
     // counts as red only like that.
     const evaluated = new Set();
-    // The judged target design per step (design.mjs), for result.json.
-    const designs = new Map();
-    // Per step what the visual layer found (screenshot, look) for result.json, and the look it saw, for learning.
-    const looks = new Map();
-    const seenLooks = new Map();
-    // Per passed step whether its screen shows data that changes (hintLook), for the look suggestion.
-    const lookHints = new Map();
     // What stopped the earlier attempts, per step. It stays visible in the report even if a later attempt passes.
     const history = new Map();
     // Steps whose retry did not run because a new attempt cannot change anything, with the reason.
@@ -1159,51 +1132,6 @@ export const playReplay = async ({ replay, handler, session, base, authMarker, s
         await handler({ action: 'screenshot', name }).then(() => { broken.screenshot = name; }, () => {});
     };
 
-    /**
-     * The step's check passed: does its screen match the target design? Not met fails the step with kind 'design' (or only
-     * warns), but the replay goes on: the app works, it just does not look as designed yet. No new attempt, since waiting
-     * does not build a screen, and the failed result keeps its effects from being learned in this run.
-     */
-    const judge = async (id, result) => {
-        const design = replay.designs?.[id];
-        if (design === undefined || judgeDesign === undefined) return;
-        const judged = await judgeDesign({ ...design, step: id, texts: varying() }, session.page()).catch((error) => ({ file: design.file, verdict: 'error', note: t('session.design.error', { file: design.file, error: firstLine(error) }) }));
-        designs.set(id, judged);
-        if (judged.verdict === 'met') return;
-        const details = designText(judged);
-        const text = judged.verdict === 'not-met' ? t('session.design.notMet', { id, details }) : judged.note;
-        if (judged.verdict === 'error' || !designFail.includes('target')) {
-            session.warn?.({ type: 'design', step: id, text });
-            return;
-        }
-        results.set(id, { ...result, status: 'fail', kind: 'design', evidence: { type: 'eval', value: judged.verdict === 'not-met' ? details : judged.note }, note: text });
-    };
-
-    /**
-     * After the design: what the visual layer sees in this state. A finding that fails (design.fail with visual) fails the
-     * passed step like a design not met: the replay goes on, nothing is retried or learned in this step.
-     */
-    const inspect = async (id, shot) => {
-        if (look === undefined) return;
-        const seen = await look(id, { capture: shot, page: session.page() }).catch((error) => ({ warnings: [t('session.visual.error', { id, error: firstLine(error) })] }));
-        if (seen.record !== undefined && Object.keys(seen.record).length > 0) looks.set(id, seen.record);
-        if (seen.observed !== undefined) seenLooks.set(id, seen.observed);
-        for (const warning of seen.warnings ?? []) session.warn?.(typeof warning === 'string' ? { type: 'visual', step: id, text: warning } : { step: id, ...warning });
-        const result = results.get(id);
-        if (seen.fail === undefined || result?.status !== 'pass') return;
-        results.set(id, { ...result, status: 'fail', kind: seen.fail.kind, evidence: { type: 'eval', value: seen.fail.evidence }, note: seen.fail.text });
-    };
-    /** What varies from run to run on a screen: the run tag and the remembered values. */
-    const varying = () => [...(runTag === undefined ? [] : [runTag, runTag.toLowerCase()]), ...remembered.values()];
-    /** The step's screen, captured on first use: at most one capture per passed check. */
-    const shotOf = (id) => {
-        if (capture === undefined) return undefined;
-        let taken = null;
-        return () => {
-            taken ??= capture(id);
-            return taken;
-        };
-    };
 
     // Where each step starts in the flat list.
     const starts = new Map();
@@ -1340,10 +1268,6 @@ export const playReplay = async ({ replay, handler, session, base, authMarker, s
         ids.slice(0, ids.indexOf(owner) + 1).forEach((id) => {
             results.delete(id);
             evaluated.delete(id);
-            designs.delete(id);
-            looks.delete(id);
-            seenLooks.delete(id);
-            lookHints.delete(id);
             observed.delete(id);
             deviations.delete(id);
             proposals.delete(id);
@@ -1525,29 +1449,12 @@ export const playReplay = async ({ replay, handler, session, base, authMarker, s
                 await stop(position, stepLabel(step), 'check', result.note);
                 break;
             }
-            const shot = shotOf(step.id);
-            await judge(step.id, result);
-            await inspect(step.id, shot);
-            if (hintLook !== undefined && results.get(step.id)?.status === 'pass') lookHints.set(step.id, await hintLook(step.id, { page: session.page(), texts: varying() }).catch(() => null));
         }
         index += 1;
     }
     if (broken === null) {
         const problem = await externalProblem();
         if (problem !== null) await stop(replay.steps.length, t('session.replay.end'), 'external', problem);
-    }
-    // The first pending step's target design at its entry (the state the run ended in, healthy): a design shows the screen after
-    // its step, so only its controls are looked for here, how far the screen is built. It fails nothing; once recorded, the step
-    // is judged after its check like any other. A step with needs: they say it (run.mjs checks them), no design browser.
-    let pendingDesign;
-    const healthy = broken === null && [...results.values()].every(({ status, kind }) => status === 'pass' || LOOK_KINDS.has(kind));
-    if (replay.pendingDesign !== undefined && judgeDesign !== undefined && healthy) {
-        const { step, ...design } = replay.pendingDesign;
-        if (replay.needs?.step === step) pendingDesign = { step, file: design.file };
-        else {
-            const judged = await judgeDesign({ ...design, step, texts: varying(), entry: true }, session.page()).catch((error) => ({ file: design.file, verdict: 'error', note: t('session.design.error', { file: design.file, error: firstLine(error) }) }));
-            pendingDesign = { step, ...judged };
-        }
     }
     // Per step the requests of its last attempt, evidence for classifying a failure.
     const requests = new Map([...netMarks].map(([id, { from, end }]) => [id, session.network.since(from, end)]));
@@ -1561,7 +1468,7 @@ export const playReplay = async ({ replay, handler, session, base, authMarker, s
         if (results.get(id)?.status === 'pass' && deviation.learned) session.warn?.({ type: 'effect', step: id, text: deviationText(deviation) });
     }
     // Secret values stay in `remembered` for the run; in results and abort, i.e. in the report, they are redacted.
-    return { results: new Map([...results].map(([id, result]) => [id, mask(result)])), broken: mask(broken), remembered, requests, effects: observed, deviations, retried, evaluated, designs: new Map([...designs].map(([id, judged]) => [id, mask(judged)])), looks: new Map([...looks].map(([id, record]) => [id, mask(record)])), seenLooks, lookHints, shownMessages: new Map([...shownMessages].map(([id, seen]) => [id, mask([...seen])])), ...(pendingDesign === undefined ? {} : { pendingDesign: mask(pendingDesign) }) };
+    return { results: new Map([...results].map(([id, result]) => [id, mask(result)])), broken: mask(broken), remembered, requests, effects: observed, deviations, retried, evaluated, shownMessages: new Map([...shownMessages].map(([id, seen]) => [id, mask([...seen])])) };
 };
 
 /**
@@ -1658,9 +1565,6 @@ export const withBaselines = (spec, baselines) => ({
     steps: spec.steps.map((step) => (baselines.has(step.id) && step.recording !== undefined ? { ...step, recording: { ...step.recording, network: baselines.get(step.id) } } : step)),
 });
 
-/** Kinds of a failed step that works but does not look as it should (design, learned look): the replay went on past it. */
-export const LOOK_KINDS = new Set(['design', 'visual']);
-
 /**
  * The first failed step and why. Hard failures and unexpected messages look like the app, not like a stale step; the
  * human may still fix it, it is their call.
@@ -1668,11 +1572,8 @@ export const LOOK_KINDS = new Set(['design', 'visual']);
  *          fixing works there without a warm-up. After a failed check playback continued, so never then.
  */
 export const failedStep = ({ results, broken, expectations, failures = [], evaluated }) => {
-    // A design not met leaves the replay running: a later step that really failed, or the break, says more and comes first.
-    const fails = expectations.filter(({ id }) => results.get(id)?.status === 'fail');
-    const failed = fails.find(({ id }) => !LOOK_KINDS.has(results.get(id).kind)) ?? (broken === null ? fails[0] : undefined);
+    const failed = expectations.find(({ id }) => results.get(id)?.status === 'fail');
     const suspect = broken?.kind === 'external' || failures.length > 0;
-    if (failed !== undefined && LOOK_KINDS.has(results.get(failed.id).kind)) return { id: failed.id, reason: results.get(failed.id).note, kind: results.get(failed.id).kind, suspect: false, clean: false };
     // A proposed target (playReplay) goes along: the chat offers it as a button. evaluated: the check ran and answered "no"
     // (playReplay), which is what a draft's red step must do while the bug is there.
     const proposal = failed === undefined ? undefined : results.get(failed.id).proposal;
@@ -1687,18 +1588,14 @@ export const failedStep = ({ results, broken, expectations, failures = [], evalu
  * @param ids          the test's step ids in order
  * @param durations    seconds per step id, as measured by the run
  * @param withEffects  false on production: effect lines carry visible names, which may be personal data
- * @param designs      the judged target designs per step id (playReplay)
- * @param looks        what the visual layer recorded per step id (playReplay): screenshot, visual
- * @returns [{ id, status, kind?, seconds?, requests?, effects?, deviation?, design?, screenshot?, visual?, messages?, proposal? }];
- *          `kind` 'design': its screen does not match its target design, 'visual': its learned look
- *          changed; `proposal`: the proven replacement of a renamed target (without the effect on production)
+ * @returns [{ id, status, kind?, seconds?, requests?, effects?, deviation?, messages?, proposal? }]; `proposal`: the proven
+ *          replacement of a renamed target (without the effect on production)
  */
-export const stepRecords = ({ ids, results, broken = null, requests, effects, deviations, designs, looks, shownMessages, durations = {}, withEffects: effectsShown = true }) => ids.map((id) => {
+export const stepRecords = ({ ids, results, broken = null, requests, effects, deviations, shownMessages, durations = {}, withEffects: effectsShown = true }) => ids.map((id) => {
     // The step the playback broke at has no result yet (replayVerdict fills it in): it failed, the ones after it were not reached.
     const status = results?.get(id)?.status ?? (broken?.step === id ? 'fail' : 'skipped');
     const deviation = deviations?.get(id);
     const kind = status !== 'fail' ? undefined : results?.get(id)?.kind ?? (broken?.step === id ? broken.kind : deviation?.fails === true ? 'effect' : 'check');
-    const design = designs?.get(id);
     const proposal = results?.get(id)?.proposal;
     const seen = effects?.get(id);
     const shownDeviation = deviation === undefined ? undefined
@@ -1712,8 +1609,6 @@ export const stepRecords = ({ ids, results, broken = null, requests, effects, de
         ...(requests?.has(id) ? { requests: summarizeRequests(requests.get(id)) } : {}),
         ...(effectsShown && seen !== undefined ? { effects: [...seen].map(([action, effect]) => ({ action, ...effect })) } : {}),
         ...(shownDeviation === undefined ? {} : { deviation: shownDeviation }),
-        ...(design === undefined ? {} : { design: { file: design.file, verdict: design.verdict, missing: design.missing ?? [], extra: design.extra ?? [], styleDiffs: design.styleDiffs ?? [], layoutDiffs: design.layoutDiffs ?? [], textDiffs: design.textDiffs ?? [] } }),
-        ...(looks?.get(id) ?? {}),
         ...(effectsShown && shownMessages !== undefined ? { messages: [...new Set(shownMessages.get(id) ?? [])].sort() } : {}),
         ...(proposal === undefined ? {} : { proposal: effectsShown ? proposal : { ...proposal, evidence: { check: proposal.evidence.check } } }),
     };

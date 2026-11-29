@@ -302,8 +302,6 @@ grid-template-areas:"steps browser chat"}
 .acting #appBox::after{content:"";position:absolute;inset:0;border:2px solid var(--accent);pointer-events:none}
 /* A pinned viewport: the frame has exactly the recorded size, scaled down (never up) to fit, centred. */
 #appBox.pinned{background:var(--sunk)}#appBox.pinned #app{flex:none;position:absolute;top:0;transform-origin:0 0}
-/* Capturing a step's screen: the frame at its recorded size, unscaled and on top. */
-body.capture #appBox.pinned #app{position:fixed!important;left:0!important;top:0!important;transform:none!important;z-index:2147483647}
 .drawer{display:none;flex:none;border-top:1px solid var(--line);background:var(--panel)}.drawer.open{display:block}
 .tabs{display:flex;align-items:center;gap:16px;height:34px;padding:0 14px;border-bottom:1px solid var(--line)}
 .tabs button[role=tab]{font:400 12px/1 var(--font);color:var(--muted);background:none;border:0;padding:0;height:100%;cursor:pointer;display:inline-flex;align-items:center;gap:6px}
@@ -792,8 +790,6 @@ const SAYING=['running','pausing','paused','handing','verifying','testing','prep
 let titleNodes=[];
 window.workbench={
   viewport:(size)=>{pinned=size&&size.width>0&&size.height>0?{width:Math.round(size.width),height:Math.round(size.height)}:null;fitApp();},
-  // While the host captures a step: the frame unscaled and on top; resolves once it is laid out.
-  unscaled:(on)=>{document.body.classList.toggle('capture',on===true);return new Promise((resolve)=>requestAnimationFrame(()=>requestAnimationFrame(()=>resolve(true))));},
   // The guided flow this window belongs to: { kind, title, at }, at the step that runs (done: all of them), null for none.
   flow:(given)=>{const on=given!==null&&typeof given==='object';flowAt=on?given.at:null;acting();document.body.classList.toggle('flow-on',on);const bar=$('flow');bar.hidden=!on;if(!on){bar.replaceChildren();return;}
     const kind='fix',at=given.at==='done'?FLOW_STEPS.length:FLOW_STEPS.indexOf(given.at);
@@ -1207,18 +1203,6 @@ export const openWorkbench = async (context, { appUrl, hosts, title = 'caw', flo
         viewport: (size) => {
             shown.viewport = size ?? null;
             return call('viewport', shown.viewport);
-        },
-        /**
-         * Runs `shoot` while the app frame shows unscaled at its recorded size (a pinned viewport is scaled down to fit the pane):
-         * the capture of a step is then the same as headless.
-         */
-        unscaled: async (shoot) => {
-            await call('unscaled', true);
-            try {
-                return await shoot();
-            } finally {
-                await call('unscaled', false);
-            }
         },
         /** Application only (F8) on or off, e.g. automatically after the hand-over for developing. The window stays as it is. */
         solo: async (on) => {

@@ -690,28 +690,17 @@ test('run --promote: the red step knows the messages of the green run, the bug\'
     assert.match(report, /\n## Bekannte Meldungen bei S2, aus dem grünen Lauf\n\n- Neu: Moved to Tomorrow\n- Weggefallen \(nur im roten Zustand\): Moved to Someday\n- Geblieben: Added ##\n/);
 });
 
-test('after a failed step: a design not met points to building, never to recording again', () => {
+test('after a failed step: re-recording is the last resort, open lands at the entry of the step', () => {
     const steps = [{ id: 'S1' }, { id: 'S4' }];
     const at = { test: 'erste', target: 'local', withAgent: true, chatTarget: 'local', environments: 'local', steps };
-    const design = failureHints({ id: 'S4', kind: 'design' }, { ...at, hadChat: false });
-    assert.deepEqual(design.map(({ text }) => text), [
-        'S4 entspricht nicht seinem Zielbild: Ändern muss sich die App, nicht der Test. Setze es um, dann erneut prüfen: caw run erste --env local',
-    ]);
-    assert.ok(design.every(({ text, commands }) => commands.every((command) => text.includes(command))));
-    assert.ok(!JSON.stringify(design).includes('record'));
     const check = failureHints({ id: 'S4', kind: 'check' }, { ...at, hadChat: false });
     assert.match(check[0].text, /caw record erste@S4 --env local$/, 'a failed check keeps re-recording as the last resort');
     assert.equal(check[1].text, 'Bis zum Einstieg in den Schritt: caw open erste@S4 --env local');
 });
 
-test('pending steps: "record it" only once the first pending step is ready; not while its needs or design controls are missing', () => {
+test('pending steps: the line names them and the command that records the first', () => {
     const at = { test: 'note', target: 'local' };
-    assert.match(pendingLine(['S5', 'S6'], { ...at, verdict: { status: 'pass' } }), /Nimm sie auf: caw record note@S5 --env local$/);
-    assert.match(pendingLine(['S5', 'S6'], { ...at, verdict: { needs: { step: 'S5', ready: true, missing: [] } } }), /Nimm sie auf: caw record note@S5 --env local$/);
-    const notReady = pendingLine(['S5', 'S6'], { ...at, verdict: { needs: { step: 'S5', ready: false, missing: ['x'] } } });
-    assert.equal(notReady, 'Offen, noch nicht aufgenommen: S5, S6. Sie liefen nicht. S5 ist noch nicht bereit zur Aufnahme: Es fehlt noch, was oben steht.');
-    assert.equal(pendingLine(['S5'], { ...at, verdict: { pendingDesign: { step: 'S5', verdict: 'not-ready', missing: ['textbox "Note"'] } } }),
-        'Offen, noch nicht aufgenommen: S5. Er lief nicht. S5 ist noch nicht bereit zur Aufnahme: Es fehlt noch, was oben steht.');
+    assert.match(pendingLine(['S5', 'S6'], at), /Nimm sie auf: caw record note@S5 --env local$/);
 });
 
 test('a green draft proven red names --promote, but not in the run of --promote itself', () => {

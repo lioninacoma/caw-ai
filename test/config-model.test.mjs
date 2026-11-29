@@ -68,31 +68,6 @@ test('lifecycle keys: inherited, ready filled with defaults; validated per envir
     assert.match(issues({ dev: { url: 'http://localhost:1', start: 'x' }, live: { extends: 'dev', url: 'https://l.test', production: true } }).join('\n'), /live ist Produktion/);
 });
 
-test('design.fail: target and visual, or [] (only warn); anything else is named', () => {
-    const plainConfig = { signIn: { type: 'none' }, environments: { local: { url: 'http://localhost:5173' } } };
-    assert.deepEqual(validateConfig({ ...plainConfig, design: { fail: ['target'] } }).issues, []);
-    assert.deepEqual(validateConfig({ ...plainConfig, design: { fail: ['target', 'visual'] } }).issues, []);
-    assert.deepEqual(validateConfig({ ...plainConfig, design: { fail: [] } }).issues, []);
-    assert.deepEqual(validateConfig({ ...plainConfig, design: {} }).issues, []);
-    for (const design of [{ fail: ['pixels'] }, { fail: ['lint'] }, { fail: 'target' }, { strict: true }, ['target']]) {
-        assert.deepEqual(validateConfig({ ...plainConfig, design }).issues, ['design.fail muss eine Liste aus target, visual oder [] sein, etwa ["target"]'], JSON.stringify(design));
-    }
-});
-
-test('visual and visualIgnore: the screenshots switch, selectors as text', () => {
-    const plainConfig = { signIn: { type: 'none' }, environments: { local: { url: 'http://localhost:5173' } } };
-    assert.deepEqual(validateConfig({ ...plainConfig, visual: { screenshots: true }, visualIgnore: ['#clock'] }).issues, []);
-    for (const visual of [{ screenshots: 'yes' }, { regression: true }, { tolerance: 24 }, { maxRatio: 0.01 }, { designMaxRatio: 0.03 }, { pixels: true }, []]) {
-        assert.equal(validateConfig({ ...plainConfig, visual }).issues.length, 1, JSON.stringify(visual));
-    }
-    for (const visualIgnore of ['#clock', [''], [3]]) {
-        assert.equal(validateConfig({ ...plainConfig, visualIgnore }).issues.length, 1, JSON.stringify(visualIgnore));
-    }
-    // A key visual does not take (a removed one, a typo) is named, with a suggestion where one is close.
-    assert.deepEqual(validateConfig({ ...plainConfig, visual: { tolerance: 24 } }).issues, ['visual.tolerance gibt es nicht (erlaubt: screenshots)']);
-    assert.deepEqual(validateConfig({ ...plainConfig, visual: { screenshot: true } }).issues, ['visual.screenshot gibt es nicht (erlaubt: screenshots) (meintest du screenshots?)']);
-});
-
 test('a misspelt top-level key that stands for a missing one is the only finding, without its follow-ups', () => {
     const signIn = { type: 'form', path: '/login', userSelector: '#u', passwordSelector: '#p', signedInSelector: '#menu' };
     const environments = { local: { url: 'http://localhost:5173', agent: true, writable: true } };

@@ -18,7 +18,7 @@ const nothing = { exitCode: EXIT.fail, verdict: { status: 'fail', reason: 'kaput
 const repaired = (extra = {}) => ({ ...pass, candidate: { ...spec, repaired: true }, fresh: [], ...extra });
 
 /** Runs the flows without a browser: outcomes come in order, the human picks in order from `answers`. */
-const harness = ({ outcomes, answers = ['adopt'], ticks = [] }) => {
+const harness = ({ outcomes, answers = ['adopt'] }) => {
     const calls = [];
     const adopted = [];
     const questions = [];
@@ -42,11 +42,6 @@ const harness = ({ outcomes, answers = ['adopt'], ticks = [] }) => {
         choose: async (kind, text, options, card, decision) => {
             decisions.push(decision);
             return pick(kind, text, options, card);
-        },
-        // A card with checkboxes: the human ticks `ticks`, then picks a button as usual.
-        choosePicks: async (kind, text, options, card, decision) => {
-            decisions.push(decision);
-            return { choice: pick(kind, text, options, card), picked: ticks };
         },
         discuss: async (text, options, card, decision) => {
             decisions.push(decision);
@@ -114,45 +109,6 @@ test('Recording: passed and adopted writes the whole plan', async () => {
     assert.ok(h.calls[1].replay.steps.length > 0);
     assert.deepEqual(h.adopted, [{ draft: spec, only: undefined }]);
     assert.deepEqual(h.questions.map(({ kind, options }) => [kind, options]), [['deciding', ['adopt', 'discard']]]);
-});
-
-test('Recording: the check run measures look candidates; the card offers them unticked, adopting writes look only for the ticked ones', async () => {
-    const three = { ...spec, steps: [...spec.steps, { ...stepOf('S3'), look: true }] };
-    const h = harness({ outcomes: [{ ...pass, candidate: three }, { ...pass, concluded: { lookCandidates: ['S2', 'S3', 'S9'] } }], ticks: ['S2', 'S1'] });
-    const marked = [];
-    const markLooks = (draft, ids) => { marked.push([draft.id, ids]); return 'caw/tests/t.yaml'; };
-    assert.equal(await recordFlow({ sandbox: 's', ...h, markLooks }), EXIT.pass);
-    assert.equal(h.calls[1].suggestLooks, true, 'only the check run of a recording measures');
-    const { card, text } = h.questions[0];
-    // S3 has look already, S9 is no step: only S2 is offered.
-    assert.deepEqual(card.picks.items, [{ id: 'S2', label: 'S2' }]);
-    assert.equal(card.picks.title, 'Look fester Bildschirme vergleichen?');
-    assert.match(card.picks.text, /keine Daten vom Server und keine Listen.*Sicher ist das nicht: Prüfe, ob der Bildschirm wirklich feste Daten zeigt\./);
-    assert.match(text, /Können look: true bekommen: S2\. Soll das der neue Testplan werden\?$/);
-    assert.deepEqual(h.adopted.map(({ only }) => only), [undefined]);
-    assert.deepEqual(marked, [['t', ['S2']]], 'S1 was not offered: a tick on it does not count');
-    assert.ok(h.notices.includes('look: true bei S2: caw/tests/t.yaml. Spätere Läufe lernen ihren Look.'));
-});
-
-test('Recording: nothing ticked or discarded writes no look; without candidates the card has no checkboxes', async () => {
-    const none = harness({ outcomes: [{ ...pass, candidate: spec }, { ...pass, concluded: { lookCandidates: ['S2'] } }] });
-    const marked = [];
-    const markLooks = (draft, ids) => { marked.push(ids); return 'x'; };
-    await recordFlow({ sandbox: 's', ...none, markLooks });
-    assert.equal(none.adopted.length, 1);
-    const discarded = harness({ outcomes: [{ ...pass, candidate: spec }, { ...pass, concluded: { lookCandidates: ['S2'] } }], answers: ['discard'], ticks: ['S2'] });
-    await recordFlow({ sandbox: 's', ...discarded, markLooks });
-    assert.deepEqual(marked, []);
-    const plain = harness({ outcomes: [{ ...pass, candidate: spec }, pass] });
-    await recordFlow({ sandbox: 's', ...plain, markLooks });
-    assert.equal(plain.questions[0].card.picks, undefined);
-});
-
-test('Fixing a step suggests no look: only a whole recording does', async () => {
-    const h = harness({ outcomes: [repaired(), { ...pass, concluded: { lookCandidates: ['S2'] } }] });
-    await fixFlow({ draft: spec, target: { id: 'S2', reason: 'Grund' }, sandbox: 's', ...h, markLooks: () => 'x' });
-    assert.equal(h.calls[1].suggestLooks, undefined);
-    assert.equal(h.questions[0].card.picks, undefined);
 });
 
 test('Recording: discarding leaves everything as it is', async () => {
@@ -667,46 +623,6 @@ test('Test run: if only the effects deviate, "forget effect" forgets them withou
     const other = harness({ outcomes: [failing('S2')], answers: ['close'] });
     await runFlow({ spec: learned, handover: false, canFix: true, openSandbox: async () => 's', ...other });
     assert.equal(other.questions[0].options.includes('forget-effect'), false);
-});
-
-test('Test run: a design not met offers to have it built or to close, never to fix the step or forget its effects', async () => {
-    const reason = 'S2 entspricht nicht seinem Zielbild: design/s2.html Fehlt: button "Speichern".';
-    const h = harness({ outcomes: [failing('S2', { reason, kind: 'design' })], answers: ['close'] });
-    assert.equal(await runFlow({ spec, handover: false, canFix: true, openSandbox: async () => assert.fail('no Claude without a click'), ...h }), EXIT.fail);
-    assert.deepEqual(h.questions[0].options, ['ask', 'close']);
-    assert.match(h.questions[0].labels[0], /umsetzen lassen/);
-    assert.match(h.questions[0].text, /Zielbild.*Der Schritt selbst klappt/);
-    assert.doesNotMatch(h.questions[0].text, /Beheben (beginnt|geht)/);
-
-    // Claude already advised (--explain): only closing remains.
-    const advised = harness({ outcomes: [{ ...failing('S2', { reason, kind: 'design' }), concluded: { flawed: true, advise: async () => null } }], answers: ['close'] });
-    await runFlow({ spec, handover: false, canFix: true, advise: true, openSandbox: async () => 's', ...advised });
-    assert.deepEqual(advised.questions[0].options, ['close']);
-});
-
-test('Test run: a changed look offers "Adopt new look" first; adopting takes the styles of every changed step at once, without Claude', async () => {
-    const observed = (styles) => ({ styles, basis: 'b', changed: true });
-    const looks = new Map([['S1', observed(['button ×1: color #000000'])], ['S2', observed(['button ×2: color #000000'])]]);
-    const reason = 'S1 sieht anders aus als gelernt: Styles geändert: 1 button weniger mit color #ffffff.';
-    const h = harness({ outcomes: [failing('S1', { reason, kind: 'visual', looks })], answers: ['adopt-look'] });
-    await runFlow({ spec, handover: false, canFix: true, openSandbox: async () => assert.fail('no Claude without a click'), ...h });
-    assert.deepEqual(h.questions[0].options, ['adopt-look', 'ask', 'close']);
-    assert.equal(h.questions[0].labels[0], 'Neuen Look übernehmen');
-    assert.match(h.questions[0].text, /nur das Aussehen von S1, S2 weicht vom gelernten ab/);
-    assert.match(h.questions[0].text, /Das übernimmt die Stile aller dieser Schritte auf einmal\.$/);
-    const { draft, only } = h.adopted[0];
-    assert.deepEqual([...only], ['S1', 'S2']);
-    for (const id of ['S1', 'S2']) {
-        const step = draft.steps.find((entry) => entry.id === id);
-        assert.equal(step.recording.visual.runs, 2);
-        assert.deepEqual(step.recording.visual.styles, looks.get(id).styles);
-        assert.match(step.recording.visual.adopted, /^\d{4}-\d{2}-\d{2}$/);
-    }
-    assert.ok(h.notices.some((text) => text.includes('Neuer Look von S1, S2 übernommen')), JSON.stringify(h.notices));
-    // Without the run's look (nothing captured) only asking and closing remain.
-    const without = harness({ outcomes: [failing('S2', { reason, kind: 'visual' })], answers: ['close'] });
-    await runFlow({ spec, handover: false, canFix: true, openSandbox: async () => 's', ...without });
-    assert.deepEqual(without.questions[0].options, ['ask', 'close']);
 });
 
 test('If a step is still stale after the check run, the decision offers to re-record it', async () => {

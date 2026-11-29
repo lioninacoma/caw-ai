@@ -7,7 +7,6 @@ import { test } from 'node:test';
 import { runFlow } from '../src/host/flows.mjs';
 import { learningPath, readLearning, withLearning } from '../src/host/learning.mjs';
 import { droppedWhileLearning, effectsLearning, learnedEffects, withoutEffects } from '../src/host/replay.mjs';
-import { learnedLooks } from '../src/host/visual.mjs';
 import { loadTest, recordingPath, stepHash, writeTest } from '../src/host/test-file.mjs';
 import { composeTest } from '../src/host/test-plan.mjs';
 import { EXIT } from '../src/shared/errors.mjs';
@@ -30,13 +29,12 @@ const effect = (lines) => new Map([[1, { requests: lines }]]);
 const passed = new Map([['S1', { status: 'pass' }], ['S2', { status: 'pass' }]]);
 
 /**
- * One local run that learns, as runFlow does it: the playback's learned effects (and looks), written through writeTest.
+ * One local run that learns, as runFlow does it: the playback's learned effects, written through writeTest.
  * @returns the lines the run logged
  */
-const learningRun = async (root, observed, { looks, fillBaselines = true } = {}) => {
+const learningRun = async (root, observed, { fillBaselines = true } = {}) => {
     const spec = seen(root);
     const effects = learnedEffects({ spec, results: passed, effects: observed, deviations: new Map(), target: TARGET });
-    const learned = looks === undefined ? new Map() : learnedLooks({ spec: { ...spec, steps: spec.steps.map((step) => ({ ...step, look: true })) }, results: passed, seen: looks, target: TARGET });
     const lines = [];
     const code = await runFlow({
         spec,
@@ -44,7 +42,7 @@ const learningRun = async (root, observed, { looks, fillBaselines = true } = {})
         canFix: false,
         fillBaselines,
         openSandbox: async () => assert.fail('no agent'),
-        execute: async () => ({ exitCode: EXIT.pass, verdict: { status: 'pass' }, ...(effects.size === 0 ? {} : { effects }), ...(learned.size === 0 ? {} : { looks: learned }) }),
+        execute: async () => ({ exitCode: EXIT.pass, verdict: { status: 'pass' }, ...(effects.size === 0 ? {} : { effects }) }),
         adopt: (draft, only, options) => writeTest(root, draft, only, options),
         log: (line) => lines.push(line),
     });
@@ -73,17 +71,6 @@ test('five learning runs: the recording is written once, by the fifth; the runs 
     const after = readFileSync(file, 'utf8');
     assert.deepEqual((await learningRun(root, observed)).lines, []);
     assert.equal(readFileSync(file, 'utf8'), after);
-});
-
-test('a look learns over two runs: the first only in .caw/learning, the second writes it into the recording', async (t) => {
-    const root = project(t);
-    const file = recordingPath(root, 't');
-    const original = readFileSync(file, 'utf8');
-    const looks = new Map([['S2', { styles: ['button ×1: color #ffffff'], changed: false }]]);
-    assert.deepEqual((await learningRun(root, new Map(), { looks })).lines, ['Aussehen lernen (in .caw/learning, bis es eingefroren ist): S2 1/2.']);
-    assert.equal(readFileSync(file, 'utf8'), original);
-    assert.deepEqual((await learningRun(root, new Map(), { looks })).lines, ['Aussehen eingefroren für S2: caw/recordings/t.yaml. Bitte prüfen und committen.']);
-    assert.deepEqual(loadTest(root, 't').steps[1].recording.visual, { runs: 2, styles: ['button ×1: color #ffffff'] });
 });
 
 test('a line every earlier run saw and this one did not is still named: the comparison reads .caw/learning', async (t) => {

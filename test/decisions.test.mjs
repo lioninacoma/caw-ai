@@ -74,7 +74,7 @@ test('Gates: the plan is free to approve only unchanged and read-only; a changed
     // Whatever a table does not know is the person's.
     assert.equal(decisionOf('step.failed', [option('something-new')]).options[0].gate, HUMAN);
     assert.equal(decisionOf('no.such', [option('close')]).gate, HUMAN);
-    for (const [id, gates] of [['effect.accept', 'forget-effect'], ['target.use', 'use-target'], ['look.adopt', 'adopt-look'], ['check.failed', 'ignore-errors'], ['fix.green', 'promote'], ['advice.item', 'apply'], ['advice.item', 'accept'], ['state.restore', 'restore-picked'], ['tokens', 'go']]) {
+    for (const [id, gates] of [['effect.accept', 'forget-effect'], ['target.use', 'use-target'], ['check.failed', 'ignore-errors'], ['fix.green', 'promote'], ['advice.item', 'apply'], ['advice.item', 'accept'], ['state.restore', 'restore-picked'], ['tokens', 'go']]) {
         assert.equal(decisionOf(id, [option(gates)]).options[0].gate, HUMAN, `${id} ${gates}`);
     }
     for (const [id, free] of [['red.proof', 'adopt'], ['red.proof', 'discard'], ['fix.guide', 'retest'], ['fix.guide', 'later'], ['plan.changed', 'rerecord'], ['advice.item', 'next'], ['advice.item', 'discard']]) {
@@ -92,7 +92,7 @@ test('Every decision id the code waits on has its gates; every phase of the bug 
         ...[...sources.matchAll(/\? '([a-z]+\.[a-z]+)' : '([a-z]+\.[a-z]+)'/g)].flatMap(([, a, b]) => [a, b]),
     ]);
     for (const id of used) assert.ok(DECISIONS[id] !== undefined, id);
-    for (const id of ['plan.approve', 'recording.adopt', 'red.proof', 'step.failed', 'fix.guide', 'fix.green', 'advice.item', 'record.start', 'app.dialog', 'tokens', 'look.adopt', 'effect.accept', 'target.use', 'state.restore']) assert.ok(used.has(id), id);
+    for (const id of ['plan.approve', 'recording.adopt', 'red.proof', 'step.failed', 'fix.guide', 'fix.green', 'advice.item', 'record.start', 'app.dialog', 'tokens', 'effect.accept', 'target.use', 'state.restore']) assert.ok(used.has(id), id);
     for (const id of Object.values(PHASE_DECISIONS)) assert.ok(DECISIONS[id] !== undefined, id);
 });
 

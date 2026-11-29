@@ -210,17 +210,6 @@ test('Report: lists writing calls, not their parameters', () => {
     assert.doesNotMatch(renderReport({ status: 'pass', testId: 'r', target: 'a/dev', testedCode: 'deployed' }), /Schreibende/);
 });
 
-test('Report: a passed step that met its target design says so in its note, one not met does not', () => {
-    const report = renderReport({
-        status: 'pass', testId: 'r', target: 'a/dev', testedCode: 'deployed',
-        expectations: [{ id: 'S1', text: 'Notiz da' }, { id: 'S2', text: 'Gespeichert' }],
-        results: [{ id: 'S1', status: 'pass', evidence: { type: 'eval', value: 'true' } }, { id: 'S2', status: 'pass', evidence: { type: 'eval', value: 'true' } }],
-        steps: [{ id: 'S1', status: 'pass', design: { file: 'design/note.html', verdict: 'met' } }, { id: 'S2', status: 'pass', design: { file: 'design/save.html', verdict: 'not-met' } }],
-    });
-    assert.match(report, /^\| S1 \| Notiz da \| pass \| .* \| Zielbild erfüllt: design\/note\.html \|$/m);
-    assert.match(report, /^\| S2 \| Gespeichert \| pass \| [^|]* \| {2}\|$/m);
-});
-
 test('Demonstration: a reload is a hint in the recording; refresh only reloads the page', async (t) => {
     const dir = mkdtempSync(join(tmpdir(), 'caw-reload-'));
     t.after(() => rmSync(dir, { recursive: true, force: true }));
@@ -592,28 +581,6 @@ test('Chat: caw\'s notices and Claude starting are entries of their own, the tok
     chat.notice('Zu spät');
     chat.starting('Zu spät');
     assert.deepEqual(shown, [['notice', 'Gespeichert', undefined], ['starting', 'Starte Claude', undefined], ['tokens', 'Das kostet Token.', { kind: 'tokens', text: 'Einmal pro Lauf.' }], ['human', 'Weiter', { answer: true }]]);
-});
-
-test('Chat: a card with checkboxes answers with the ticked ones it offered; closing answers with nothing ticked', async () => {
-    const shown = [];
-    const chat = createChat({ show: (who, text) => shown.push([who, text]) });
-    const options = [{ id: 'adopt', label: 'Übernehmen', primary: true }];
-    const card = { title: 'Prüflauf bestanden', question: 'Übernehmen?', picks: { title: 'Look?', items: [{ id: 'S2', label: 'Form' }, { id: 'S3', label: 'Hilfe' }] } };
-    const first = chat.choosePicks('deciding', 'Protokoll', options, card);
-    // From the page: an id the card did not offer is dropped, the order is the card's.
-    chat.human.choose('adopt', ['S3', 'S9', 'S2', 'S3']);
-    assert.deepEqual(await first, { choice: 'adopt', picked: ['S2', 'S3'] });
-    assert.deepEqual(shown.at(-1), ['human', 'Übernehmen: S2, S3']);
-    const second = chat.choosePicks('deciding', 'Protokoll', options, card);
-    chat.human.choose('adopt', 'S2');
-    assert.deepEqual(await second, { choice: 'adopt', picked: [] }, 'no list, nothing ticked');
-    // A plain choice ignores what the page sends along.
-    const plain = chat.choose('deciding', 'Protokoll', options, { title: 'x', question: 'y' });
-    chat.human.choose('adopt', ['S2']);
-    assert.equal(await plain, 'adopt');
-    const third = chat.choosePicks('deciding', 'Protokoll', options, card);
-    chat.human.closed();
-    assert.deepEqual(await third, { choice: null, picked: [] });
 });
 
 const VIEW = { repairing: false, notes: '', steps: [{ id: 'S1', name: 'Los', do: 'Tu es', expect: 'Da' }] };

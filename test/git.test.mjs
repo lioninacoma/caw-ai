@@ -221,40 +221,6 @@ test('caw audit: the working tree against the merge base, Markdown or JSON, exit
     assert.equal(run('gibts-nicht').status, 3);
 });
 
-test('caw audit: a design file a step links, replaced in the working tree, weakens that step; an unlinked one is not read', (t) => {
-    const { root, git, write } = repository(t);
-    write('caw/tests/bestellung.yaml', TEST.replace('    expect: Eine', '    design: design/form.html\n    expect: Eine'));
-    write('caw/design/form.html', '<main><button>Bestellen</button></main>');
-    write('caw/design/other.html', '<main>alt</main>');
-    git('add', '-A');
-    git('commit', '-q', '-m', 'Design');
-    git('checkout', '-q', '-b', 'feature');
-    let printed = '';
-    const print = (text) => { printed = text; };
-    write('caw/design/other.html', '<main>neu</main>');
-    assert.equal(auditCommand(root, ['main', '--json'], { print }), 0, 'a design no step links changes no judgement');
-    write('caw/design/form.html', '<main></main>');
-    assert.equal(auditCommand(root, ['main', '--json'], { print }), 1);
-    assert.deepEqual(JSON.parse(printed).findings.map(({ kind, step }) => `${kind}:${step}`), ['design-file-changed:S1']);
-    rmSync(join(root, 'caw/design/form.html'));
-    assert.equal(auditCommand(root, ['main', '--json'], { print }), 1, 'a linked design that is gone weakens too');
-});
-
-test('caw audit: an unchanged linked design with core.autocrlf=true (CRLF in the working tree, LF in the commit) is unchanged', (t) => {
-    const { root, git, write } = repository(t);
-    git('config', 'core.autocrlf', 'true');
-    write('caw/tests/bestellung.yaml', TEST.replace('    expect: Eine', '    design: design/form.html\n    expect: Eine'));
-    write('caw/design/form.html', '<main>\r\n<button>Bestellen</button>\r\n</main>\r\n');
-    git('add', '-A');
-    git('commit', '-q', '-m', 'Design');
-    git('checkout', '-q', '-b', 'feature');
-    let printed = '';
-    const print = (text) => { printed = text; };
-    assert.equal(auditCommand(root, ['main', '--json'], { print }), 0, printed);
-    write('caw/design/form.html', '<main>\r\n</main>\r\n');
-    assert.equal(auditCommand(root, ['main', '--json'], { print }), 1, 'a real change still weakens');
-});
-
 test('caw audit: decisions this machine took outside the window since the merge base that changed something, for information', (t) => {
     const { root, git } = repository(t);
     git('checkout', '-q', '-b', 'feature');

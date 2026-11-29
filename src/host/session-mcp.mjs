@@ -46,7 +46,7 @@ const FIELDS = {
 const TYPED = ['test', 'env', 'step', 'overlay', 'headless', 'learn', 'promote', 'strict', 'start', 'reset', 'bug', 'from', 'role', 'ref', 'description', 'delta'];
 /** Switches of caw_start: true adds the flag, false is the same as leaving it out. */
 const SWITCH_FLAGS = { headless: '--headless', learn: '--learn', promote: '--promote', strict: '--strict', start: '--start', reset: '--reset' };
-const RESULT_FIELDS = ['status', 'code', 'reason', 'ref', 'delta', 'heard', 'results', 'failures', 'warnings', 'decisions', 'pending', 'needs', 'pendingDesign'];
+const RESULT_FIELDS = ['status', 'code', 'reason', 'ref', 'delta', 'heard', 'results', 'failures', 'warnings', 'decisions', 'pending'];
 const RUN_ARTEFACTS = ['report.md', 'result.json', 'fix-report.md', 'chat.log', 'failures.json', 'network.json', 'demonstration.json'];
 
 // Whatever comes from the application (snapshot, eval, console, selected element) is page content and may contain text
@@ -593,7 +593,7 @@ export const sessionTools = ({ root, spawnRun, run, execCli = execCliIn(root), p
             + 'decision: its id, option: the option id, run: the run id (default the last run), message: only with option revise of plan.approve (what should change). '
             + 'An option with gate free (close, later, discard, test again, record red, ask the agent) you may answer when it fits the person\'s request. '
             + 'An option with gate human changes the standard of the test (approve a changed or writing plan, adopt a recording that changes what the test '
-            + 'checks, accept an effect or a look, use a target, ignore errors, promote, apply app code, fix a step the app is blamed for): caw then asks '
+            + 'checks, accept an effect, use a target, ignore errors, promote, apply app code, fix a step the app is blamed for): caw then asks '
             + 'the person through your client (a form they confirm, you cannot answer it); a client without that is refused with the way to decide by hand. '
             + 'The first answer wins, the window\'s or yours; the result says who answered. Nothing to guess: read the decision\'s context first. No tokens.',
         inputSchema: {

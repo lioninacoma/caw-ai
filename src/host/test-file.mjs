@@ -18,7 +18,6 @@ import { didYouMean } from '../shared/suggest.mjs';
 import { EFFECT_LISTS } from './effects.mjs';
 import { frameworkOf } from './framework/index.mjs';
 import { checkLocator } from './locator.mjs';
-import { isDesignName } from './design.mjs';
 import { dialogProblem } from './dialogs.mjs';
 import { isPattern } from './patterns.mjs';
 import { splitLearning } from './learning.mjs';
@@ -33,13 +32,9 @@ const PLAN_STEP_FIELDS = ['id', 'name', 'do', 'expect', 'note', 'retry'];
 const RETRY_FIELDS = ['times', 'waitMs', 'from'];
 const MAX_RETRY_TIMES = 10;
 const MAX_RETRY_WAIT_MS = 300_000;
-// Only people write these, into the test file: the target design of a step, what must be there before it can be recorded, and
-// whether its look is learned and compared (`look: true`, visual regression). They are outside stepHash (changing them never
-// makes a step stale) and Claude's plan may not carry them.
-const HUMAN_STEP_FIELDS = ['design', 'needs', 'look'];
-const STEP_FIELDS = [...PLAN_STEP_FIELDS, ...HUMAN_STEP_FIELDS, 'recording'];
+const STEP_FIELDS = [...PLAN_STEP_FIELDS, 'recording'];
 // `locale`, `timezone` and `viewport`: the recording browser's, pinned on replay (the viewport headless, or browser.viewport).
-const RECORDING_FIELDS = ['hash', 'after', 'recordedOn', 'recordedAt', 'locale', 'timezone', 'viewport', 'actions', 'check', 'timeoutMs', 'network', 'effects', 'visual', 'known'];
+const RECORDING_FIELDS = ['hash', 'after', 'recordedOn', 'recordedAt', 'locale', 'timezone', 'viewport', 'actions', 'check', 'timeoutMs', 'network', 'effects', 'known'];
 const EFFECT_FIELDS = new Set(['action', ...EFFECT_LISTS]);
 
 /** The learned effects: how many runs they were learned from, and per action number lists of lines without values. */
@@ -50,17 +45,6 @@ const checkEffects = (raw, at, report) => {
             && Number.isInteger(entry.action) && entry.action > 0
             && EFFECT_LISTS.every((list) => entry[list] === undefined || (Array.isArray(entry[list]) && entry[list].every(isText))));
     if (!ok) report(at, t('config.test.effects'));
-};
-const VISUAL_FIELDS = new Set(['runs', 'basis', 'styles', 'adopted']);
-/**
- * The learned look (visual.mjs): how many runs confirmed its style lines, its basis, and the day a person adopted it.
- */
-const checkVisual = (raw, at, report) => {
-    const ok = isObject(raw) && Object.keys(raw).every((key) => VISUAL_FIELDS.has(key))
-        && Number.isInteger(raw.runs) && raw.runs > 0 && (raw.basis === undefined || isText(raw.basis))
-        && Array.isArray(raw.styles) && raw.styles.every(isText)
-        && (raw.adopted === undefined || (typeof raw.adopted === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(raw.adopted)));
-    if (!ok) report(at, t('config.test.visual'));
 };
 const NETWORK_FIELDS = new Set(['name', 'status', 'ms', 'count', 'params']);
 
@@ -255,7 +239,6 @@ const readRecording = (raw, at, problems, lineOf, { framework }) => {
     if (raw.viewport !== undefined && !isViewport(raw.viewport)) report([...at, 'viewport'], t('config.test.recording.viewport'));
     if (raw.network !== undefined) checkNetwork(raw.network, [...at, 'network'], report);
     if (raw.effects !== undefined) checkEffects(raw.effects, [...at, 'effects'], report);
-    if (raw.visual !== undefined) checkVisual(raw.visual, [...at, 'visual'], report);
     if (raw.known !== undefined && !(Array.isArray(raw.known) && raw.known.every(isText))) report([...at, 'known'], t('config.test.recording.known'));
     if (!Array.isArray(raw.actions)) {
         report([...at, 'actions'], t('config.test.recording.actions'));
@@ -286,29 +269,10 @@ export const retryProblems = (steps) => steps.flatMap(({ id, retry }, position) 
     return [t('config.test.retry.order', { id: String(id), from: retry.from })];
 });
 
-/** A step's `needs`: locators that must be on the page before the step can be recorded. Parsed, never run as code. */
-const checkNeeds = (raw, at, report, framework) => {
-    if (!Array.isArray(raw) || raw.length === 0 || !raw.every((code) => typeof code === 'string' && code.trim() !== '')) {
-        report(at, t('config.test.needs.list'));
-        return;
-    }
-    raw.forEach((code, index) => {
-        try {
-            checkLocator(code, { framework });
-        } catch (error) {
-            report([...at, index], t('config.test.needs.locator', { message: String(error?.message ?? error).split('\n')[0] }));
-        }
-    });
-};
-
-/** The human-only fields of a step that are set, for carrying them over when caw rewrites the step. */
-export const humanFields = (step) => Object.fromEntries(HUMAN_STEP_FIELDS.filter((key) => step?.[key] !== undefined).map((key) => [key, step[key]]));
-
 /**
  * Checks the steps. Shared by plan and test file; only the test file may carry recordings.
- * @param plan Claude's plan: the human-only fields are rejected
  */
-const readSteps = (raw, problems, lineOf, { allowRecording, description = false, framework = 'web', plan = false }) => {
+const readSteps = (raw, problems, lineOf, { allowRecording, description = false, framework = 'web' }) => {
     const report = (path, message) => problems.push(t('config.test.line', { line: lineOf(path), message }));
     if (!Array.isArray(raw) || raw.length === 0) {
         report(['steps'], t('config.test.steps.list'));
@@ -334,10 +298,6 @@ const readSteps = (raw, problems, lineOf, { allowRecording, description = false,
         if (!isText(step.expect)) report([...at, 'expect'], t('config.test.missing', { key: 'expect' }));
         if (step.note !== undefined && typeof step.note !== 'string') report([...at, 'note'], t('config.test.text', { key: 'note' }));
         if (step.retry !== undefined) checkRetry(step.retry, [...at, 'retry'], report);
-        for (const key of HUMAN_STEP_FIELDS.filter((field) => plan && step[field] !== undefined)) report([...at, key], t('config.test.plan.humanOnly', { key }));
-        if (!plan && step.design !== undefined && !isDesignName(step.design)) report([...at, 'design'], t('config.test.design'));
-        if (!plan && step.needs !== undefined) checkNeeds(step.needs, [...at, 'needs'], report, framework);
-        if (!plan && step.look !== undefined && step.look !== true) report([...at, 'look'], t('config.test.look'));
         if (description && step.recording !== undefined) report([...at, 'recording'], t('config.test.recordingOnly', { key: 'recording' }));
         const plain = {
             id: step.id,
@@ -346,7 +306,6 @@ const readSteps = (raw, problems, lineOf, { allowRecording, description = false,
             expect: clean(step.expect),
             ...(step.note === undefined ? {} : { note: clean(step.note) }),
             ...(step.retry === undefined ? {} : { retry: step.retry }),
-            ...(plan ? {} : humanFields(step)),
         };
         // A recording in the plan is ignored: only the tool writes recordings.
         if (!allowRecording || step.recording === undefined) return plain;
@@ -456,7 +415,7 @@ export const parsePlan = (text) => {
     if (problems.length === 0 && !isObject(value)) problems.push(t('config.test.plan.object'));
     if (problems.length > 0) return { problems };
     if (value.notes !== undefined && value.notes !== null && typeof value.notes !== 'string') problems.push(t('config.test.line', { line: lineOf(['notes']), message: t('config.test.text', { key: 'notes' }) }));
-    const steps = readSteps(value.steps, problems, lineOf, { allowRecording: false, plan: true });
+    const steps = readSteps(value.steps, problems, lineOf, { allowRecording: false });
     const heard = readHeard(value.heard, problems, lineOf);
     return problems.length > 0 ? { problems } : { problems, plan: { notes: clean(value.notes), steps, ...(heard.length === 0 ? {} : { heard }) } };
 };
@@ -775,8 +734,7 @@ export const overlayChoice = (config, name, flag, { required = true, start = fal
 };
 
 /**
- * Only what defines the step's content. A manual change makes exactly this step stale. `retry` does not change the path, and
- * neither do `design`, `needs` and `look`: they say what the screen should become or keep, not what the step does.
+ * Only what defines the step's content. A manual change makes exactly this step stale. `retry` does not change the path.
  */
 export const stepHash = ({ name, do: action, expect, note }) => createHash('sha256')
     .update(JSON.stringify([clean(name), clean(action), clean(expect), clean(note)]))
@@ -836,7 +794,6 @@ const recordingFields = (recording) => ({
     ...(recording.timeoutMs === undefined ? {} : { timeoutMs: recording.timeoutMs }),
     ...(recording.network === undefined ? {} : { network: recording.network }),
     ...(recording.effects === undefined ? {} : { effects: recording.effects }),
-    ...(recording.visual === undefined ? {} : { visual: recording.visual }),
     ...(recording.known === undefined || recording.known.length === 0 ? {} : { known: recording.known }),
 });
 
@@ -854,7 +811,6 @@ const stepNode = (doc, step, { withRecording = true } = {}) => {
     const { recording } = step;
     const node = doc.createNode({
         ...planFields(step),
-        ...humanFields(step),
         ...(recording === undefined || !withRecording ? {} : { recording: recordingFields(recording) }),
     }, { aliasDuplicateObjects: false });
     const retry = node.get('retry', true);
@@ -879,9 +835,7 @@ const setSteps = (doc, spec, only, { prune = false, ...options } = {}) => {
     }
     const known = new Map(list.items.map((item) => [item.get('id'), item]));
     const renew = (step) => {
-        // design, needs and look belong to the human: a step from Claude's plan never has them, the file keeps them.
-        const before = known.get(step.id)?.toJS(doc);
-        const node = stepNode(doc, { ...humanFields(before), ...step }, options);
+        const node = stepNode(doc, step, options);
         // Comments above the step belong to the human.
         node.commentBefore = known.get(step.id)?.commentBefore;
         return node;
@@ -966,8 +920,8 @@ const writeIfChanged = (path, text, raw) => {
 
 /**
  * Writes description and recording. Comments and untouched steps in the description stay as they are; a step from `only` is
- * only rewritten when its text changed. So when the tool learns baselines or effects, only the recording changes. Effects and
- * looks that are not frozen yet go to .caw/learning instead (splitLearning): the recording gets them once, frozen.
+ * only rewritten when its text changed. So when the tool learns baselines or effects, only the recording changes. Effects that
+ * are not frozen yet go to .caw/learning instead (splitLearning): the recording gets them once, frozen.
  * @param only the steps that change; if omitted, the whole plan is replaced
  * @param withNotes also write `notes` when only some steps change
  * @param prune     with `only`: steps no longer in the plan are deleted and the order follows it (re-recording from a step on);
@@ -981,7 +935,7 @@ export const writeTest = (root, given, only, { withNotes = false, prune = false 
     const changed = [];
     // The previous state: recordings of unchanged steps are taken from it.
     const before = existsSync(path) ? loadTest(root, given.id) : null;
-    // Effects and looks still being learned go to .caw/learning, not into the recording.
+    // Effects still being learned go to .caw/learning, not into the recording.
     const spec = splitLearning(root, given, (id) => only === undefined || only.has(id), { whole: only === undefined });
     if (before === null) {
         writeFileSync(path, renderDescription(spec));
@@ -1062,27 +1016,4 @@ const withCommentsOf = (raw, text) => {
         item.comment = old.comment;
     }
     return doc.toString(STRINGIFY);
-};
-
-/**
- * Sets `look: true` on steps of a written test, as a node edit: comments, order and line endings stay. Only for a person's
- * click (the steps ticked in the chat after a recording); Claude's plan may never carry `look`.
- * @param spec the test as just adopted: its id, and whether it is a draft
- * @returns the file relative to the project, or "unchanged"
- */
-export const setStepLooks = (root, spec, steps) => {
-    const draft = spec.draft === true;
-    const path = draft ? draftPath(root, spec.id) : testPath(root, spec.id);
-    const label = `${draft ? DRAFT_DIR : TEST_DIR}/${spec.id}.yaml`;
-    if (!existsSync(path)) throw new CawError('test-missing', t('config.test.notFound', { path: label }));
-    const raw = readFileSync(path, 'utf8');
-    const doc = parseDocument(raw.replaceAll('\r\n', '\n'), { schema: 'core', merge: false, version: '1.2' });
-    for (const step of steps) {
-        const node = doc.get('steps', true)?.items?.find((item) => isMap(item) && item.get('id') === step);
-        if (node === undefined) throw new CawError('step-unknown', t('session.replay.stepUnknown', { id: spec.id, until: String(step) }));
-        node.set('look', true);
-    }
-    const text = doc.toString(STRINGIFY);
-    parseTest(text, label, draft ? { draft: true } : { description: true });
-    return writeIfChanged(path, text, raw) ? label : t('config.test.unchanged');
 };

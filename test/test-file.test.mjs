@@ -5,7 +5,7 @@ import { join } from 'node:path';
 import { test } from 'node:test';
 
 import { assertPlayable, buildReplay, cutReplay, groupSteps, missingRemembered, replayBefore, replayOf, replayToEntry, replayUpToStale, trailingNumbers } from '../src/host/replay.mjs';
-import { brokenChain, draftIds, draftPath, humanFields, loadDraft, loadTest, parsePlan, parseRecordings, parseTest, pendingSteps, recordingHints, recordingPath, redStep, renderPlan, renderTest, setStepLooks, staleSteps, stepHash, testExists, testPath, writeTest } from '../src/host/test-file.mjs';
+import { brokenChain, draftIds, draftPath, loadDraft, loadTest, parsePlan, parseRecordings, parseTest, pendingSteps, recordingHints, recordingPath, redStep, renderPlan, renderTest, staleSteps, stepHash, testExists, testPath, writeTest } from '../src/host/test-file.mjs';
 import { composeTest, planView, readPlan, replaceStep } from '../src/host/test-plan.mjs';
 import { learningPath, withLearning } from '../src/host/learning.mjs';
 
@@ -408,31 +408,6 @@ test('two files: effects still learning stay in .caw/learning; frozen, only the 
     assert.equal(writeTest(root, withRuns(5), new Set(['S2'])), 'keine Änderung');
 });
 
-test('two files: a look still learning stays in .caw/learning; frozen or adopted it goes into the recording, once', (t) => {
-    const root = testRoot(t);
-    const whole = spec(recorded('S1'), recorded('S2', [], { after: 'S1' }));
-    writeTest(root, whole);
-    const description = readFileSync(testPath(root, 't'), 'utf8');
-    const visual = { runs: 1, styles: ['button ×1: color #ffffff'] };
-    const learned = { ...whole, steps: [whole.steps[0], { ...whole.steps[1], recording: { ...whole.steps[1].recording, visual } }] };
-    assert.equal(writeTest(root, learned, new Set(['S2'])), 'keine Änderung');
-    assert.equal(readFileSync(testPath(root, 't'), 'utf8'), description, 'the description stays');
-    assert.equal(loadTest(root, 't').steps[1].recording.visual, undefined);
-    assert.deepEqual(withLearning(root, loadTest(root, 't')).steps[1].recording.visual, visual);
-    const adopted = { ...learned, steps: [learned.steps[0], { ...learned.steps[1], recording: { ...learned.steps[1].recording, visual: { runs: 2, styles: visual.styles, adopted: '2026-11-21' } } }] };
-    assert.equal(writeTest(root, adopted, new Set(['S2'])), 'caw/recordings/t.yaml');
-    assert.deepEqual(loadTest(root, 't').steps[1].recording.visual, { runs: 2, styles: visual.styles, adopted: '2026-11-21' });
-});
-
-test('recordings: a visual field that is not as caw learns it is an error', () => {
-    const recording = (visual) => `test: t\nsteps:\n  - id: S1\n    hash: h\n    recordedOn: a/dev\n    recordedAt: x\n    locale: de-DE\n    timezone: Europe/Berlin\n    actions: []\n    check: "true"\n    visual: ${visual}\n`;
-    assert.doesNotThrow(() => parseRecordings(recording('{runs: 2, styles: [], adopted: "2026-11-21"}')));
-    assert.doesNotThrow(() => parseRecordings(recording('{runs: 1, basis: "r1", styles: ["button ×1: color #ffffff"]}')));
-    for (const bad of ['{runs: 2}', '{runs: 0, styles: []}', '{runs: 1, styles: [], adopted: yesterday}', '{runs: 1, styles: [], images: {win32: 1}}', '{runs: 1, styles: [], png: x}']) {
-        assert.throws(() => parseRecordings(recording(bad)), /recording\.visual/, bad);
-    }
-});
-
 test('writeTest: a hand-written read-only plan that wrote while recording is saved as writes: true; never back to false', (t) => {
     const root = testRoot(t);
     const plan = { ...spec(recorded('S1')), writes: false };
@@ -583,71 +558,6 @@ test('recording viewport: stored, read back and checked; wait-ready waits with f
     assert.throws(() => parseRecordings(text.replace(/for: "?#orders li"?/, 'store: liste')), /wait-ready kennt nur for und minCount/);
 });
 
-const HUMAN = '    note: Check only.\n    design: design/order.html\n    needs: [\'getByRole("button", { name: "Save" })\']\n    look: true\n';
-
-test('design, needs and look: read from the test file, written back, outside the hash', () => {
-    const parsed = parseTest(YAML.replace('    note: Check only.\n', HUMAN), undefined, { description: true });
-    assert.equal(parsed.steps[1].design, 'design/order.html');
-    assert.deepEqual(parsed.steps[1].needs, ['getByRole("button", { name: "Save" })']);
-    // Pinned: changing them never makes a step stale.
-    assert.equal(parsed.steps[1].look, true);
-    assert.equal(stepHash(parsed.steps[1]), stepHash({ ...parsed.steps[1], design: 'design/other.png', needs: ['getByText("x")'], look: undefined }));
-    assert.equal(stepHash(parsed.steps[1]), stepHash(parseTest(YAML).steps[1]));
-    assert.deepEqual(humanFields(parseTest(renderTest(parsed)).steps[1]), { design: 'design/order.html', needs: ['getByRole("button", { name: "Save" })'], look: true });
-    assert.doesNotMatch(renderPlan(parsed), /design|needs|look/, 'the plan for Claude has no human-only fields');
-});
-
-test('design, needs and look: wrong values are rejected, and Claude\'s plan may not carry them', () => {
-    for (const [field, pattern] of [
-        ['design: order.html', /design nennt eine Datei unter design\//],
-        ['design: design/../tests/t.yaml', /design nennt/],
-        ['design: design/x.svg', /design nennt/],
-        ['needs: getByText("x")', /needs ist eine Liste/],
-        ['needs: []', /needs ist eine Liste/],
-        ['needs: [\'page.evaluate("1")\']', /needs: .*page/],
-        ['look: false', /look ist true oder fehlt/],
-        ['look: yes', /look ist true oder fehlt/],
-    ]) {
-        assert.throws(() => parseTest(YAML.replace('    note: Check only.\n', `    note: Check only.\n    ${field}\n`)), pattern, field);
-    }
-    const plan = 'steps:\n  - id: S1\n    name: A\n    do: ""\n    expect: B\n    design: design/order.html\n    needs: [\'getByText("x")\']\n    look: true\n';
-    const { problems } = parsePlan(plan);
-    assert.equal(problems.length, 3);
-    assert.match(problems[0], /design schreibt nur ein Mensch/);
-    assert.match(problems[1], /needs schreibt nur ein Mensch/);
-    assert.match(problems[2], /look schreibt nur ein Mensch/);
-});
-
-test('design, needs and look: kept when caw rewrites a step from Claude\'s plan, whole or from a step', (t) => {
-    const root = testRoot(t, YAML.replace('    note: Check only.\n', HUMAN));
-    // Fixing S2: the plan's step has new text but no human fields; the file keeps them.
-    const fixed = spec(plain('S1'), plain('S2', { expect: 'Something else' }));
-    writeTest(root, fixed, new Set(['S2']));
-    assert.deepEqual(humanFields(loadTest(root, 't').steps[1]), { design: 'design/order.html', needs: ['getByRole("button", { name: "Save" })'], look: true });
-    // A whole new plan (re-record): the same.
-    writeTest(root, spec(plain('S1'), plain('S2', { expect: 'Third text' })));
-    assert.equal(loadTest(root, 't').steps[1].design, 'design/order.html');
-    // Re-recording from S2 with pruning.
-    writeTest(root, spec(plain('S1'), plain('S2', { expect: 'Fourth text' }), plain('S3')), new Set(['S2', 'S3']), { prune: true });
-    assert.equal(loadTest(root, 't').steps[1].design, 'design/order.html');
-    assert.equal(loadTest(root, 't').steps[2].design, undefined);
-});
-
-test('setStepLooks: look: true as a node edit on the ticked steps, comments and line endings stay; a draft in caw/drafts; an unknown step is refused', (t) => {
-    const root = testRoot(t, YAML.replaceAll('\n', '\r\n'));
-    assert.equal(setStepLooks(root, { id: 't' }, ['S2']), 'caw/tests/t.yaml');
-    const text = readFileSync(testPath(root, 't'), 'utf8');
-    assert.match(text, /# Human comment\r\n/);
-    assert.match(text, / {4}note: Check only\.\r\n {4}look: true\r\n$/);
-    assert.deepEqual(loadTest(root, 't').steps.map(({ look }) => look), [undefined, true], 'only S2');
-    assert.equal(setStepLooks(root, { id: 't' }, ['S2']), 'keine Änderung');
-    assert.throws(() => setStepLooks(root, { id: 't' }, ['S9']), (error) => error.code === 'step-unknown');
-    assert.throws(() => setStepLooks(root, { id: 'other' }, ['S1']), (error) => error.code === 'test-missing');
-    mkdirSync(join(root, 'caw/drafts'), { recursive: true });
-    writeFileSync(draftPath(root, 'bug'), YAML.replace('id: t', 'id: bug'));
-    assert.equal(setStepLooks(root, { id: 'bug', draft: true }, ['S1']), 'caw/drafts/bug.yaml');
-    assert.equal(loadDraft(root, 'bug').steps[0].look, true);
-});
 
 test('drafts: red only in caw/drafts, with a known step, the run and an optional short hash', () => {
     const draftText = `${YAML}red: { step: S2, run: 2026-11-20T09-00-00-000Z-bug, head: "2314150" }\n`;
@@ -708,14 +618,14 @@ test('drafts: rewriting a draft (its red proof, a recording) keeps the person\'s
     const draft = { ...spec(recorded('S1'), recorded('S2')), id: 'bug-c', draft: true };
     writeTest(root, draft);
     const written = readFileSync(draftPath(root, 'bug-c'), 'utf8');
-    const commented = `# Errand note: the note under a todo.\n# Target design: design/todo-note.html\n\n${written}`
+    const commented = `# Errand note: the note under a todo.\n# Steps: from the list to the note.\n\n${written}`
         .replace(/^writes:/m, '# Writes: it saves a note.\nwrites:')
         .replace(/^ {2}- id: S2$/m, '  # The step with the bug.\n  - id: S2');
     assert.notEqual(commented, written);
     writeFileSync(draftPath(root, 'bug-c'), commented);
     assert.equal(writeTest(root, { ...loadDraft(root, 'bug-c'), red: { step: 'S2', run: 'r1', head: 'abc1234' } }), 'caw/drafts/bug-c.yaml');
     const text = readFileSync(draftPath(root, 'bug-c'), 'utf8');
-    assert.match(text, /^# Errand note: the note under a todo\.\n# Target design: design\/todo-note\.html\n/);
+    assert.match(text, /^# Errand note: the note under a todo\.\n# Steps: from the list to the note\.\n/);
     assert.match(text, /^# Writes: it saves a note\.\nwrites:/m);
     assert.match(text, /^ {2}# The step with the bug\.\n {2}- id: S2$/m);
     assert.deepEqual(loadDraft(root, 'bug-c').red, { step: 'S2', run: 'r1', head: 'abc1234' });

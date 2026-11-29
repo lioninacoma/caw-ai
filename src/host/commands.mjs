@@ -30,7 +30,7 @@ import { textMatcher } from './patterns.mjs';
 import { projectPath } from './project-path.mjs';
 import { aboutRun, descriptionItems, readDescription } from './delta.mjs';
 import { changedFiles, changedLines, dirtyFiles, shortHead } from './git.mjs';
-import { brokenChain, checkTest, draftIds, draftPath, environmentProblems, loadDraft, loadTest, pendingSteps, recordingHints, setStepLooks, staleSteps, testExists, testPath, withDefaults, writeTest } from './test-file.mjs';
+import { brokenChain, checkTest, draftIds, draftPath, environmentProblems, loadDraft, loadTest, pendingSteps, recordingHints, staleSteps, testExists, testPath, withDefaults, writeTest } from './test-file.mjs';
 import { FIX_REPORT, fixState } from './bugfix.mjs';
 import { withLearning } from './learning.mjs';
 
@@ -1043,7 +1043,6 @@ export const changeTracker = (root) => {
             let key = only === undefined ? 'cli.changedPlan' : 'cli.changedSteps';
             if (options.learned === 'baselines') key = 'cli.changedBaselines';
             else if (options.learned === 'effects') key = 'cli.changedEffects';
-            else if (options.learned === 'looks') key = 'cli.changedLooks';
             for (const file of result.split(', ')) {
                 const kinds = changes.get(file) ?? new Map();
                 const ids = kinds.get(key) ?? new Set();
@@ -1159,7 +1158,7 @@ export const runOne = async (root, options, deps = {}, loaded = undefined) => {
     });
     if (canFix || learns) ui.info(tracker.summary());
     // After the result, so the pending steps are not mistaken for a failure; a batch names them in its table instead.
-    if (pending.length > 0 && !quiet) ui.info(pendingLine(pending, { test, target, verdict: played?.verdict }));
+    if (pending.length > 0 && !quiet) ui.info(pendingLine(pending, { test, target }));
     // A draft proven red that passes now: the bug is fixed, promoting proves it against all other tests.
     const green = !quiet && !handover && existsSync(draftPath(root, test)) ? draftGreenLine(spec, { code, target, promoting: options.promote === true }) : undefined;
     if (green !== undefined) ui.info(green);
@@ -1350,7 +1349,7 @@ const attemptTest = async (root, options, deps, { test, target }) => {
             ...(diagnosis === undefined ? {} : { side: diagnosis.side, strength: diagnosis.strength, findings: diagnosis.findings ?? [], assessment: diagnosis.text }),
             ...(code === undefined ? {} : { code }),
             steps: (verdict?.steps ?? []).map(({ id, status, seconds: took }) => ({ id, status, ...(took === undefined ? {} : { seconds: took }) })),
-            // What only warned (an effect that deviates in a list outside effects.fail, a design, a console error of a third party):
+            // What only warned (an effect that deviates in a list outside effects.fail, a console error of a third party):
             // the verdict stays, the CI reports name them.
             warnings: (verdict?.warnings ?? []).map(({ type, step: at, text, count }) => ({ type, ...(at === undefined ? {} : { step: at }), text, count: count ?? 1 })),
             ...(report === undefined ? {} : { report }),
@@ -1558,8 +1557,6 @@ const recordTest = async (root, options, deps = {}) => {
             server: lifecycle?.server,
             execute: (call) => execute({ ...call, ...(call.replay === undefined && call.repair === undefined ? { demonstration } : {}) }),
             adopt: (draft, only, adoptOptions) => writeTest(root, draft, only, adoptOptions),
-            // The steps the human ticked in the check run's card get look: true, after adopting.
-            markLooks: (draft, steps) => setStepLooks(root, draft, steps),
             head: () => headOf(root, deps.git),
             log: ui.info,
             previous,
@@ -1646,16 +1643,10 @@ export const fixReport = ({ id, red, green, target, others, changed, known }) =>
     return `${lines.join('\n')}\n`;
 };
 
-/**
- * The line after a run that ended before its pending steps: record them from the first, unless the run found that step not
- * ready yet (its needs, or its target design's controls at its entry, still missing; their own line said what).
- */
-export const pendingLine = (pending, { test, target, verdict }) => {
+/** The line after a run that ended before its pending steps: record them from the first. */
+export const pendingLine = (pending, { test, target }) => {
     const [step] = pending;
-    const needs = verdict?.needs?.step === step ? verdict.needs : undefined;
-    const design = verdict?.pendingDesign?.step === step ? verdict.pendingDesign : undefined;
-    const notReady = needs !== undefined ? needs.ready === false : design?.verdict === 'not-ready';
-    return t(notReady ? 'cli.pendingStepsNotReady' : 'cli.pendingSteps', { ids: pending.join(', '), count: pending.length, test, step, target });
+    return t('cli.pendingSteps', { ids: pending.join(', '), count: pending.length, test, step, target });
 };
 
 /**
@@ -1669,8 +1660,7 @@ export const draftGreenLine = (spec, { code, target, promoting = false }) => {
 };
 
 /**
- * The "next" lines after a failed step, without a chat that already led on. A step whose screen does not match its target design
- * is fixed in the app, never by recording it again: the hint names building it.
+ * The "next" lines after a failed step, without a chat that already led on.
  * @param step     the failed step: { id, kind? }
  * @param hadChat  the run had a chat that fixes, the failure was handled there
  * @returns [{ text, commands }] for ui.next
@@ -1678,11 +1668,6 @@ export const draftGreenLine = (spec, { code, target, promoting = false }) => {
 export const failureHints = (step, { hadChat, test, target, withAgent, chatTarget, environments, steps }) => {
     const lines = [];
     const known = steps.some(({ id }) => id === step.id);
-    if (step.kind === 'design') {
-        const rerun = `${cawCommand()} run ${test} --env ${target}`;
-        if (!hadChat) lines.push({ text: t('cli.failedHintDesign', { step: step.id, test, target }), commands: [rerun] });
-        return lines;
-    }
     const rerun = (env) => `${cawCommand()} run ${test} --env ${env}`;
     if (!hadChat) {
         if (withAgent) lines.push({ text: t('cli.failedHintAgent', { step: step.id, test, target }), commands: [rerun(target), `${cawCommand()} record ${test}@${step.id} --env ${target}`] });
