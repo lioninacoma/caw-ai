@@ -160,7 +160,6 @@ offers it.
 - **Typed CI:** JUnit types a failed step by the assessment (`<failure type="app|environment|test|unclear">`);
   `--report summary=` writes a line per test for the job summary.
 - **`--retry-env <n>`** runs a test again only while it fails on the environment.
-- **`caw bisect`** finds the commit that broke a test, with `git bisect run`.
 - **`caw audit <ref>`** lists every change that weakens a test (a check changed while its expectation stayed, a step removed,
   a timeout raised …), as Markdown for a PR comment; exit 1 when a test got weaker.
 
@@ -171,7 +170,7 @@ npx caw audit origin/main                        # in a PR: did a test get weake
 ```
 
 Details: [Triage and repair](docs/guide.md#triage-and-repair), [audit](docs/guide.md#no-test-gets-weaker-unnoticed-audit),
-[bisect](docs/commands.md#bisect), [CI](docs/commands.md#several-tests-ci).
+[CI](docs/commands.md#several-tests-ci).
 
 ## Reproduce bugs
 
@@ -308,7 +307,6 @@ or for one run `CAW_AGENT_MODEL=haiku CAW_CLAUDE_BUDGET=0.5`. caw passes them to
 | Open the app without a test | `caw open --env local` |
 | Let the agent explain failures right away | `caw run <test> --env local --explain` |
 | List what weakened a test since a branch | `caw audit origin/main` |
-| Find the commit that broke a test | `git bisect run npx -p caw-ai@<version> caw bisect <test> --env local` |
 | Export a test to Playwright | `caw export <test>` |
 | Check config and tests | `caw validate` |
 
@@ -325,8 +323,7 @@ Exit codes: `0` pass, `1` fail, `2` environment error, `3` invalid input, `4` ne
 With `CI` set there is no chat and no agent, and a run learns only with `--learn`. Record locally, commit the files, replay in
 CI. Pass the test users as secrets named after the role: `CAW_TESTER_USER`, `CAW_TESTER_PASSWORD` (and `CAW_TESTER_TOTP` for
 one-time codes), optionally per environment with a suffix, e.g. `CAW_TESTER_USER__STAGING`. An environment with `start`,
-`stop` and `reset` commands is started by `--start` and reset before the first writing test. Scheduled runs against
-production: [Monitoring production](docs/guide.md#monitoring-production).
+`stop` and `reset` commands is started by `--start` and reset before the first writing test.
 
 ## Config
 

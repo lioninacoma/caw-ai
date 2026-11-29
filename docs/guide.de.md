@@ -15,11 +15,10 @@ Wie caw im Einzelnen arbeitet. Zum Nachschlagen: [Befehle](commands.de.md), [Kon
 7. [Jeden Zustand erreichen und entwickeln](#jeden-zustand-erreichen-und-entwickeln)
 8. [Der Rahmen des Agenten](#der-rahmen-des-agenten)
 9. [Visuelle Prüfungen](#visuelle-prüfungen)
-10. [Produktion überwachen](#produktion-überwachen)
-11. [Aus Claude Code steuern](#aus-claude-code-steuern)
-12. [Export nach Playwright](#export-nach-playwright)
-13. [Weiteres](#weiteres)
-14. [Anhang: Werkbank, Konsole und Berichtsseite](#anhang-werkbank-konsole-und-berichtsseite)
+10. [Aus Claude Code steuern](#aus-claude-code-steuern)
+11. [Export nach Playwright](#export-nach-playwright)
+12. [Weiteres](#weiteres)
+13. [Anhang: Werkbank, Konsole und Berichtsseite](#anhang-werkbank-konsole-und-berichtsseite)
 
 ## Wie caw einen Schritt beurteilt
 
@@ -344,18 +343,6 @@ Die Einschätzung ist eine Heuristik aus dem, was der Browser belegt. Sie gibt d
 
 `CAW_URL__<ENV>` lenkt eine Umgebung für einen Prozess auf eine andere Adresse, etwa eine PR-Vorschau (`CAW_URL__PREVIEW`). Die erste Zeile des Laufs nennt sie; in die Config wird sie nie geschrieben. Für Produktion, für Umgebungen mit `agent` und für einen Produktions-Host lehnt caw sie ab (`url-override`, Exit 3). Einzelheiten: [Konfiguration](configuration.de.md#url-für-pr-vorschauen).
 
-### Den Commit finden, der einen Test gebrochen hat: `bisect`
-
-`caw bisect <test> --env <umgebung>` ist ein Schritt von `git bisect run`. Auf jedem Commit startet es die Umgebung mit ihrem `start`-Befehl, spielt den Test headless ohne Chat und ohne Lernen ab und gibt eine Zeile aus. Exit `0` ist gut, `1` schlecht (ein Schritt ist an der Anwendung gescheitert), `125` überspringen (Umgebung, Test, unklar, jeder andere Fehler), `128` hält das Bisect an. Test, Aufzeichnung und `caw.config.json` kommen von einer festen Ref (`--tests-from`, Standard `refs/bisect/bad`), weil bisect auch `caw/` auscheckt. Starte caw aus einer festen Installation:
-
-```bash
-git bisect start <bad> <good>
-git bisect run npx -p caw-ai@<version> caw bisect <test> --env <umgebung>
-git bisect reset
-```
-
-Einzelheiten: [Befehle › bisect](commands.de.md#bisect).
-
 ### Kein Test wird unbemerkt schwächer: `audit`
 
 Eine Prüfung gehört zu ihrem erwarteten Ergebnis: Solange das erwartete Ergebnis bleibt, hält caw die Prüfung fest, auch wenn ein Schritt repariert oder neu aufgenommen wird. Menschen können einen Test trotzdem abschwächen, mit einem Button im Chat, einem übernommenen Rat oder von Hand. `caw audit <ref>` listet jede solche Änderung, seit der Branch von `<ref>` abging, als Markdown in der Teamsprache; eine Prüfung änderst du bewusst, indem du das erwartete Ergebnis des Schritts änderst, und wer den PR prüft, sieht beides.
@@ -579,77 +566,6 @@ Zwei Arten visueller Prüfung, beide ohne KI. Ein [Zielbild](#gegen-ein-zielbild
 - **Vorschlag nach der Aufnahme:** Nach `caw record` schlägt der Prüflauf solche Schritte in seiner Karte „Prüflauf bestanden“ vor. Er beurteilt, woher ihr Text kommt: Werte aus den Antworten des Servers, Zeilen, Listeneinträge, Karten, Datumsangaben. Keiner ist angehakt, denn sicher ist caw nicht. Angehakte Schritte bekommen beim Übernehmen `look: true`.
 - **Ausgelassen:** Die Bedienelemente in Listen- und Tabellenzeilen, Listeneinträgen, Karten und in dem, was `visualIgnore` in der Config findet, zählen in den Style-Zeilen nicht, ein Listeneintrag mehr ändert also nichts.
 - **Gewollte Änderung:** **Neuen Look übernehmen** im Chat übernimmt das neue Aussehen aller geänderten Schritte auf einmal. `caw audit` listet das, und `look: true` an einem Schritt mit gelerntem Aussehen zu entfernen zählt als Schwächung.
-
-## Produktion überwachen
-
-Ein Monitor ist ein `run` lesender Tests gegen Produktion, der nach Zeitplan läuft. Er braucht weder Agent noch Token: caw schreibt das Ergebnis, dein Scheduler oder dein CI schlägt Alarm. Berichte, Wiederholungen und alles Weitere zu CI: [In CI](#in-ci).
-
-### Rezept
-
-```bash
-npx caw run --all --env prod --headless --retry-env 1 --report junit=out/caw.xml --report json=out/caw.json
-```
-
-- **Welche Tests:** `--all --env prod` nimmt jeden Test, der `prod` unter `environments` nennt. Ohne dieses Feld läuft ein Test überall außer auf Produktion. Trag die Umgebung also in jeden Test ein, den der Monitor fahren soll ([Testdateien](test-files.de.md#testplan)). Das geht nur bei lesenden Tests: Ein Test mit `writes: true`, der eine Produktionsumgebung nennt, ist ungültig.
-- **Ohne Fenster:** `--headless`. Eine Produktionsumgebung hat kein `agent`, Chat und Agent gibt es dort ohnehin nicht.
-- **Wiederholen:** `--retry-env 1` gibt einem Test einen weiteren Versuch, wenn die Umgebung schuld ist ([Wiederholungen](#wiederholungen)).
-- **Berichte:** `junit=` für dein CI oder Alarmierungswerkzeug, `json=` für Skripte. In GitHub Actions zusätzlich `summary=` für die Job-Zusammenfassung ([Berichte](#berichte)). Sie sind die Alarmquelle des Monitors.
-- **Offene Schritte:** Ein Test mit noch nicht aufgenommenen Schritten besteht ohne sie. Mit `--strict` wird daraus Exit `4`.
-
-GitHub Actions, alle 15 Minuten, mit dem Konto aus den Secrets des Repositorys:
-
-```yaml
-on:
-  schedule:
-    - cron: '*/15 * * * *'
-jobs:
-  monitor:
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v4
-      - run: npm ci
-      - run: npx caw run --all --env prod --headless --retry-env 1 --report junit=out/caw.xml --report json=out/caw.json --report summary=out/summary.md
-        env:
-          CAW_CLERK_USER__PROD: ${{ secrets.CAW_CLERK_USER__PROD }}
-          CAW_CLERK_PASSWORD__PROD: ${{ secrets.CAW_CLERK_PASSWORD__PROD }}
-      - run: cat out/summary.md >> "$GITHUB_STEP_SUMMARY"
-        if: always() && hashFiles('out/summary.md') != ''
-```
-
-Auf einem eigenen Rechner, `alert.sh` steht für deine Alarmierung:
-
-```bash
-*/15 * * * * cd /srv/shop && npx caw run --all --env prod --headless --retry-env 1 --report junit=out/caw.xml --report json=out/caw.json >> out/monitor.log 2>&1 || ./alert.sh $?
-```
-
-### Exit-Codes
-
-| Exit | Bedeutet | Der Monitor |
-|---|---|---|
-| `0` | alle Tests bestanden | bleibt still |
-| `1` | ein Schritt ist gescheitert: Die App tat nicht, was der Test erwartet | schlägt Alarm; die Berichte sagen, ob es nach Anwendung, Umgebung, Test oder unklar aussieht |
-| `2` | Umgebung: kein Urteil (Server aus, Anmeldung fehlgeschlagen, Chrome fehlt, ein interner Fehler) | meldet Produktion als nicht erreichbar, oder schlägt erst nach mehreren Läufen in Folge Alarm |
-| `3` | abgewiesen, es lief nichts: Der Monitor selbst ist kaputt (Config, Testdatei, ein fehlendes Secret `credentials-missing`, `auth-missing`, der Aufruf) | sagt es dem, der den Monitor pflegt |
-| `4` | der Test braucht Pflege: Aufzeichnung fehlt (`replay-missing`), ein Schritt hat sich seit der Aufnahme geändert (`replay-stale`), offene Schritte mit `--strict` (`replay-pending`) | sagt es dem, der die Tests pflegt |
-
-Bei mehreren Tests gilt der schlimmste Exit-Code: `2` vor `1` vor `4` vor `3` vor `0`. Ein Test, der an der Umgebung endete, verdeckt also im Exit-Code den gescheiterten Schritt eines anderen; jedes einzelne Ergebnis steht in den Berichten. Hält caw schon vor dem ersten Test an (ungültige Config, unbekannte Umgebung, ein Berichtspfad außerhalb des Projekts), endet es mit `3` und schreibt keinen Bericht. Ein fehlender Bericht zählt also wie `3`. Alle Codes: [Befehle › Fehlercodes](commands.de.md#fehlercodes).
-
-### Was auf Produktion anders ist
-
-- **In der Config markiert:** `"production": true` an der Umgebung. Ein Name, der nach Produktion aussieht (`prod`, `live`, `prod-eu` …), muss `true` oder `false` angeben; bei `prod`, `production`, `prd`, `live` und ähnlichen muss es `true` sein. Sonst ist die Config ungültig (Exit `3`).
-- **Kein Agent, kein Schreiben:** Eine Produktionsumgebung kann weder `agent` noch `writable` haben, auch kein `start`, `stop`, `reset` oder `ready`. `record`, `reproduce`, der Chat und `--explain` laufen dort also nicht; aufgenommen wird ein Test auf einer anderen Umgebung. `role login`, das Overlay und eine Adresse aus `CAW_URL__<ENV>` (`url-override`, Exit `3`) weist caw für sie ab, und `doctor` spricht sie nie an.
-- **Schreiben gesperrt:** Jeder Request, der nicht liest, wird abgebrochen und lässt den Schritt mit `write-blocked` scheitern ([Konfiguration › environments](configuration.de.md#environments)).
-- **Für andere Läufe unerreichbar:** Ein Lauf auf einer anderen Umgebung kann den Produktions-Host nicht auflösen.
-- **Weniger in `result.json`:** Die Schritte haben auf Produktion keine Wirkungszeilen, denn die nennen, was auf der Seite sichtbar ist.
-- **Lernen:** Vergleiche, Wirkungen und gelerntes Aussehen lernt caw nur auf der Umgebung, auf der ein Test aufgenommen wurde (`recordedOn` in der Aufzeichnung); verglichen wird auf jeder Umgebung. Ein Lauf auf Produktion lernt nichts und ändert keine Testdatei. Wirkungen (Bedienelemente, Requests, Antworten, Konsole) entstehen aus fünf gesunden Läufen und bleiben dann fest. Produktion hat andere Daten als die Umgebung der Aufnahme, eine Wirkung kann dort also abweichen, etwa eine Liste, die beim Lernen leer war. Was einen Schritt scheitern lässt und was nur warnt, steht unter [Wirkung je Aktion](#wirkung-je-aktion).
-
-### Grenzen
-
-- **WebSocket:** Requests, Vergleiche, Wirkungen und Einschätzung sehen die Requests der App, keine Nachrichten über einen WebSocket. Gesperrt sind diese Nachrichten auf Produktion auch nicht. Ein kaputtes Live-Update fällt nur auf, wenn eine Prüfung oder die Bedienelemente es bemerken.
-- **Zugang per IP-Adresse:** caw kennt keine Proxy-Einstellung: Chrome startet mit `--no-proxy-server`, damit die Host-Sperre hält. Der Rechner des Monitors muss Produktion direkt erreichen. Lässt Produktion nur bestimmte Adressen zu, lass den Monitor auf einem Rechner mit bekannter Adresse laufen und gib diese frei.
-- **Ein eigenes Konto für den Monitor:** Melde dich mit einem Konto an, das nur für den Monitor da ist und nicht mehr Rechte hat, als die Tests brauchen, nie mit einem persönlichen. Die Zugangsdaten kommen wie gewohnt ([Konfiguration › roles](configuration.de.md#roles)): `CAW_<ROLE>_USER__PROD`, `CAW_<ROLE>_PASSWORD__PROD` und für Einmalcodes `CAW_<ROLE>_TOTP__PROD`, als CI-Secrets oder in `caw/.env` auf dem Rechner des Monitors. `caw role login` weist Produktion ab, eine gespeicherte Sitzung (`signIn.type: session`) kann caw dort also nicht anlegen; ohne die Datei hält ein Lauf mit `auth-missing` an (Exit `3`). Ein Monitor auf Produktion meldet sich nur per Formular oder Basic-Anmeldung an (`signIn.type: form` oder `basic`).
-- **Aufbewahrung:** Jeder Testlauf und jeder Versuch hinterlässt einen Ordner in `.caw/runs/`. `keepRuns` (Standard 30) zählt jeden Testlauf, nicht jeden Monitorlauf: Es behält die neuesten und löscht ältere, wenn ein Lauf startet. Bei zehn Tests sind das drei Monitorläufe. Ein Monitor sollte `keepRuns` also hochsetzen oder seinen JSON-Bericht selbst archivieren; `0` behält jeden Lauf und füllt die Platte.
-- **Personenbezogene Daten in Artefakten:** Produktion zeigt echte Daten. caw ersetzt das Passwort der Rolle, Einmalcodes, mit `secret: true` markierte Werte und HTTP-Basic-Zugangsdaten durch `••••`, in `report.md`, `result.json` und im Trace. Request-Namen enthalten keine Parameterwerte (außer `requestKeys`), und auf Produktion fehlen in `result.json` die Wirkungszeilen. Nicht maskiert: Screenshots (der Fehlerbildschirm, `visual.screenshots`), der Trace (`trace.zip` mit Seiteninhalten, Requests und den Cookies des Kontos) und Texte, die die App gezeigt hat. Die landen in Gründen, Befunden, Meldungen und Konsolenzeilen in `report.md`, `result.json` und den Berichten JUnit, JSON und Zusammenfassung. Lass `.caw/runs` auf dem Rechner des Monitors, lade keine Laufordner als CI-Artefakte hoch, und behandle die Berichte als Daten, die aus der Seite zitieren können.
 
 ## Aus Claude Code steuern
 

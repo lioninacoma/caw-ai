@@ -1,4 +1,4 @@
-// Git for `caw audit` and `caw bisect` (the project's test data at another commit) and `caw run --promote` (what a fix
+// Git for `caw audit` (the project's test data at another commit), a delta's commits and `caw run --promote` (what a fix
 // changed). Shells out to the git on PATH (git.exe on Windows) like project-files.mjs; no library. Paths are relative to the
 // project folder (the cwd), which need not be the repository's top.
 
@@ -54,7 +54,7 @@ export const mergeBase = (root, ref) => {
 };
 
 /**
- * The commit a ref names, for `caw bisect --tests-from`. Rejects a ref git does not know, like mergeBase.
+ * The commit a ref names, for a delta. Rejects a ref git does not know, like mergeBase.
  * @returns the commit hash
  */
 export const resolveCommit = (root, ref) => {
@@ -70,7 +70,7 @@ export const resolveCommit = (root, ref) => {
 /** When a commit was made (ISO 8601), e.g. the merge base: caw audit lists what was decided since. */
 export const commitDate = (root, commit) => git(root, ['show', '-s', '--format=%cI', commit]).toString('utf8').trim();
 
-/** The short hash of what is checked out (`git rev-parse --short HEAD`), for one line per bisect step. */
+/** The short hash of what is checked out (`git rev-parse --short HEAD`), for a fix report. */
 export const shortHead = (root) => git(root, ['rev-parse', '--short', 'HEAD']).toString('utf8').trim();
 
 /**

@@ -169,7 +169,6 @@ caw das neue Ziel ohne KI und bietet es an.
 - **CI mit Einordnung:** JUnit typisiert einen gescheiterten Schritt nach der Einschätzung
   (`<failure type="app|environment|test|unclear">`); `--report summary=` schreibt eine Zeile je Test für die Job-Übersicht.
 - **`--retry-env <n>`** wiederholt einen Test nur, solange er an der Umgebung scheitert.
-- **`caw bisect`** findet mit `git bisect run` den Commit, der einen Test kaputt gemacht hat.
 - **`caw audit <ref>`** listet jede Änderung, die einen Test schwächt (eine Prüfung geändert, obwohl ihre Erwartung blieb, ein
   Schritt entfernt, eine Zeitgrenze erhöht …), als Markdown für einen PR-Kommentar; Exit 1, wenn ein Test schwächer wurde.
 
@@ -180,7 +179,7 @@ npx caw audit origin/main                        # im PR: Ist ein Test schwäche
 ```
 
 Details: [Einordnen und reparieren](docs/guide.de.md#einordnen-und-reparieren),
-[audit](docs/guide.de.md#kein-test-wird-unbemerkt-schwächer-audit), [bisect](docs/commands.de.md#bisect),
+[audit](docs/guide.de.md#kein-test-wird-unbemerkt-schwächer-audit),
 [CI](docs/commands.de.md#mehrere-tests-ci).
 
 ## Fehler nachstellen
@@ -319,7 +318,6 @@ Claude Code weiter.
 | Die App öffnen, ohne Test | `caw open --env local` |
 | Den Agenten Fehler sofort erklären lassen | `caw run <test> --env local --explain` |
 | Auflisten, was seit einem Branch Tests geschwächt hat | `caw audit origin/main` |
-| Den Commit finden, der einen Test kaputt gemacht hat | `git bisect run npx -p caw-ai@<version> caw bisect <test> --env local` |
 | Einen Test nach Playwright exportieren | `caw export <test>` |
 | Config und Tests prüfen | `caw validate` |
 
@@ -337,7 +335,7 @@ Mit gesetztem `CI` gibt es keinen Chat und keinen Agenten, und ein Lauf lernt nu
 einchecken, in CI abspielen. Die Testnutzer übergibst du als Secrets, benannt nach der Rolle: `CAW_TESTER_USER`,
 `CAW_TESTER_PASSWORD` (und `CAW_TESTER_TOTP` für Einmalcodes), optional je Umgebung mit Endung, z. B.
 `CAW_TESTER_USER__STAGING`. Eine Umgebung mit `start`-, `stop`- und `reset`-Befehlen startet `--start`, und vor dem ersten
-schreibenden Test wird sie zurückgesetzt. Geplante Läufe gegen Produktion: [Produktion überwachen](docs/guide.de.md#produktion-überwachen).
+schreibenden Test wird sie zurückgesetzt.
 
 ## Config
 

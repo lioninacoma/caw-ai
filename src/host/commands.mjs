@@ -1074,7 +1074,7 @@ export const changeTracker = (root) => {
  * and effects of its passed steps; in CI only with --learn. A pending tail (pendingSteps) does not play and does not fail the
  * run; with --strict it stops the run before anything starts (exit 4).
  * @param quiet in a batch: no mode line, the batch prints it once
- * @param nextSteps false: no "next" hints after a failed step (caw bisect, where neither a chat nor a re-record belongs)
+ * @param nextSteps false: no "next" hints after a failed step (caw design snapshot, where neither a chat nor a re-record belongs)
  * @param guided false: no guided bug fix for a draft (promoting runs it as proof only)
  * @param conversation the chat so far, when an earlier phase of the guided bug fix ran in this process
  * @returns { code, failed, verdict, report, pending } with the failed step ({ id, reason, diagnosis }), if one failed, the
