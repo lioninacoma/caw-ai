@@ -254,6 +254,7 @@ export const runScenarios = async (scenarios, filter = '') => {
     try {
         for (const scenario of scenarios.filter(({ id }) => wanted.length === 0 || wanted.some((want) => matches(id, want)))) {
             print(`##### ${scenario.id} ${scenario.title}`);
+            const started = Date.now();
             if (scenario.gated !== undefined) {
                 tally.skip += 1;
                 print(`SKIP ${scenario.id} gated by ${scenario.gated}`);
@@ -277,6 +278,8 @@ export const runScenarios = async (scenarios, filter = '') => {
             } catch (error) {
                 verify(`Scenario ${scenario.id}`, false, error.stack);
             }
+            // Which scenarios are slow: the CI jobs are cut by this.
+            print(`TIME ${scenario.id} ${Math.round((Date.now() - started) / 1000)} s`);
         }
     } finally {
         await leave();
