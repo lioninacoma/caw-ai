@@ -19,6 +19,8 @@ steps:
       - {wait-ready: {}}
       - {remember: {name: nr, code: "(document.querySelector('[role=status]').textContent.match(/#([0-9]+)/)||[])[1]"}}
     check: "/^Added #[0-9]+$/.test(document.querySelector('[role=status]').textContent.trim()) && document.querySelector('#list li .title').textContent==='Feed the raven {{runTag}}'"
+    network:
+      - {name: POST /api/todos, status: 201, ms: 233, params: [json.tag, json.title, json.when]}
   - id: S2
     hash: 99303d08d9cbd5f3
     after: S1
@@ -33,6 +35,8 @@ steps:
       - {fill: "getByRole('searchbox', { name: 'Search todos', exact: true })", value: "{{runTag}}", path: /}
       - {wait-ready: {}}
     check: (()=>{const li=[...document.querySelectorAll('#list li')];return li.length===1 && li[0].querySelector('.chip').textContent==='#home' && !li[0].classList.contains('done');})()
+    network:
+      - {name: GET /api/todos, status: 200, ms: 233, params: [q]}
   - id: S3
     hash: c434d4339b7dbf75
     after: S2
@@ -47,6 +51,8 @@ steps:
       - {click: "getByRole('button', { name: 'Complete Feed the raven {{runTag}}', exact: true })", path: /}
       - {wait-ready: {}}
     check: (()=>{const li=document.querySelector('#list li');return !!li && li.classList.contains('done') && document.getElementById('progress').textContent==='1/1';})()
+    network:
+      - {name: PATCH /api/todos/:id, status: 200, ms: 235, params: [json.done]}
   - id: S4
     hash: a4428a46df3ef77c
     after: S3
@@ -64,6 +70,9 @@ steps:
       - {click: "getByRole('button', { name: 'Save', exact: true })", path: "/todos/{{nr}}"}
       - {wait-ready: {}}
     check: document.getElementById('when').textContent==='Tomorrow'
+    network:
+      - {name: GET /api/todos/:id, status: 200, ms: 232, params: []}
+      - {name: PATCH /api/todos/:id, status: 200, ms: 225, params: [json.when]}
 knownMessages:
   - "Added ##"
   - Moved to Tomorrow

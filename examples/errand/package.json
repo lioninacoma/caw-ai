@@ -6,6 +6,7 @@
     "dev": "vite"
   },
   "devDependencies": {
+    "caw-ai": "file:../..",
     "vite": "8.3.8"
   }
 }

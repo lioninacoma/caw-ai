@@ -62,6 +62,41 @@ jobs:
       - name: Check package contents
         run: npm run pack:check
 
+  example:
+    # The shipped example as a newcomer runs it: its own install, the dev server, the recorded test without a window.
+    name: Example (${{ matrix.os }})
+    if: github.event_name != 'schedule'
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 15
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 22
+          cache: npm
+      - name: Install caw
+        run: npm ci
+      - name: Install the example
+        working-directory: examples/errand
+        run: |
+          npm ci
+          cp caw/.env.example caw/.env
+      - name: Replay first-errand without a window
+        working-directory: examples/errand
+        run: |
+          npm run dev > dev.log 2>&1 &
+          for i in $(seq 1 30); do curl -sf -o /dev/null http://127.0.0.1:4174/login && break; sleep 1; done
+          npx caw run first-errand --env local --headless
+      - name: The run changed no shipped file
+        run: git diff --exit-code -- examples/errand
+
   e2e:
     # The whole suite is too long for one job: one suite (file) or a part of one per job, in parallel.
     name: E2E (${{ matrix.shard.name }})
