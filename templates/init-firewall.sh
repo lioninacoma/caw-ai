@@ -24,6 +24,19 @@ for host in ${CAW_ALLOWED_HOSTS:?}; do
 done
 printf '%s' "$hosts_lines" >> /etc/hosts
 
+# The host's kernel decides which iptables backend works: legacy tables on older kernels (WSL), only nf_tables on current ones
+# (GitHub's runners). The first one that can read the filter table is used for IPv4 and IPv6.
+if iptables-legacy -S OUTPUT >/dev/null 2>&1; then
+    backend=legacy
+elif iptables-nft -S OUTPUT >/dev/null 2>&1; then
+    backend=nft
+else
+    echo '[caw-firewall] No iptables backend works on this kernel. Aborting.' >&2
+    exit 1
+fi
+iptables() { "iptables-$backend" "$@"; }
+ip6tables() { "ip6tables-$backend" "$@"; }
+
 # Only touch the filter table: Docker redirects its DNS resolver through the NAT table.
 iptables -F OUTPUT
 iptables -F INPUT

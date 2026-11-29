@@ -354,6 +354,7 @@ const exportRunner = async () => {
     const dir = join(here, 'export');
     if (!existsSync(join(dir, 'node_modules', '@playwright', 'test'))) {
         const version = JSON.parse(readFileSync(join(here, '..', 'package.json'), 'utf8')).dependencies['playwright-core'];
+        mkdirSync(dir, { recursive: true });
         writeFileSync(join(dir, 'package.json'), JSON.stringify({ name: 'caw-e2e-export', private: true, type: 'module' }, null, 2));
         const npm = process.platform === 'win32' ? 'npm.cmd' : 'npm';
         const installed = await exec(npm, ['install', '--no-audit', '--no-fund', `@playwright/test@${version}`], { cwd: dir, shell: true });

@@ -105,7 +105,7 @@ jobs:
       fail-fast: false
       matrix:
         shard:
-          - { name: infra and core, args: '--suite infra,core' }
+          - { name: infra and core, args: '--suite infra,core', images: true }
           - { name: environments 1, args: '--suite environments --part 1/2', images: true }
           - { name: environments 2, args: '--suite environments --part 2/2', images: true }
           - { name: native 1, args: '--suite native --part 1/2' }

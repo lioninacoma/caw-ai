@@ -6,11 +6,9 @@ USER root
 # The project's image usually has the user already; otherwise it is created.
 RUN id -u {{user}} >/dev/null 2>&1 || useradd --create-home --shell /bin/bash {{user}}
 
-# Firewall tools
+# Firewall tools: both iptables backends; init-firewall.sh uses the one the host's kernel supports.
 RUN apt-get update \
     && apt-get install -y --no-install-recommends iptables \
-    && update-alternatives --set iptables /usr/sbin/iptables-legacy \
-    && update-alternatives --set ip6tables /usr/sbin/ip6tables-legacy \
     && command -v setpriv \
     && rm -rf /var/lib/apt/lists/*
 
