@@ -836,7 +836,8 @@ scenario('N12', 'reproduce: Claude reproduces a bug alone (no plan, no decision)
             verify('(1) end card: capture the bug in a test with caw record', /Den Fehler im Test festhalten: .*caw record bug-nach-dem-speichern-steht-der-status/.test(end), end);
             await endAction(page, 'closeWindow', { timeout: 5000 }).catch(() => {});
         });
-        const found = `exec 2>&1
+        // The script's output also goes into the run's agent folder: the check below reads it there, in CI as locally.
+        const found = `exec > >(tee -a "$CAW_AGENT_DIR/script.log") 2>&1
 A='caw agent'
 echo 'notes: x' > /tmp/p.yaml
 if $A plan --file /tmp/p.yaml 2>&1 | grep -q 'reproduce-refused'; then echo PLAN-REFUSED; fi
@@ -854,7 +855,7 @@ $A finish --file /tmp/f.json`;
         await seen.done();
         const { result, report, dir } = newestRunOf(native, 'reproduce');
         verify('(1) Exit 0: reproduced', code === 0 && result?.reproduce?.reproduced === 'yes', `${code} ${JSON.stringify(result?.reproduce ?? result).slice(0, 300)}`);
-        const log = ['agent/claude.log', 'claude.log'].map((name) => join(dir, name)).filter((path) => existsSync(path)).map((path) => readFileSync(path, 'utf8')).join('') || readFileSync(join(here, 'n12.log'), 'utf8');
+        const log = ['agent/script.log', 'agent/claude.log'].map((name) => join(dir, name)).filter((path) => existsSync(path)).map((path) => readFileSync(path, 'utf8')).join('');
         verify('(1) task in mode reproduce, plan and check refused', /TASK-REPRODUCE/.test(log) && /PLAN-REFUSED/.test(log) && /CHECK-REFUSED/.test(log), log.slice(-400));
         verify('(1) report: verdict, bug report, steps, cause, screenshot, draft', /nachgestellt/.test(report) && /> Nach dem Speichern/.test(report) && /Klicke auf Save/.test(report) && /index\.html:91/.test(report) && /after-save\.png/.test(report) && /caw\/drafts\/bug-nach-dem-speichern/.test(report), report.slice(0, 600));
         verify('(1) report names the action by its element, never a reference', /^- click button "Save"/m.test(report), report.split('\n').filter((line) => line.startsWith('- click')).join(' | '));
