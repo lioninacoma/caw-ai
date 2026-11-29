@@ -13,6 +13,7 @@ import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 import { hasBuild } from '../../src/ext/overlay/local-build.mjs';
+import { killTree } from '../../src/host/lifecycle.mjs';
 import { writeProject } from './project.mjs';
 import { ensureCert } from './shared/cert.mjs';
 
@@ -27,7 +28,9 @@ const npx = process.platform === 'win32' ? 'npx.cmd' : 'npx';
 const children = [];
 const start = (name, cwd, command, args, env = {}) => {
     const log = join(out, `${name}.log`);
-    const child = spawn(command, args, { cwd, env: { ...process.env, ...env }, shell: process.platform === 'win32', stdio: ['ignore', 'pipe', 'pipe'] });
+    const child = spawn(command, args, { cwd, env: { ...process.env, ...env }, shell: process.platform === 'win32', stdio: ['ignore', 'pipe', 'pipe'],
+        // Its own process group outside Windows: npx/npm exec ends on SIGTERM but leaves the dev server it started running.
+        detached: process.platform !== 'win32' });
     child.stdout.on('data', (chunk) => writeFileSync(log, chunk, { flag: 'a' }));
     child.stderr.on('data', (chunk) => writeFileSync(log, chunk, { flag: 'a' }));
     children.push(child);
@@ -35,8 +38,7 @@ const start = (name, cwd, command, args, env = {}) => {
 };
 const stop = (child) => {
     if (child.exitCode !== null) return;
-    if (process.platform === 'win32') spawnSync('taskkill', ['/pid', String(child.pid), '/T', '/F'], { stdio: 'ignore' });
-    else child.kill('SIGTERM');
+    killTree(child.pid);
 };
 const waitFor = async (url, timeoutMs = 120_000) => {
     const deadline = Date.now() + timeoutMs;
