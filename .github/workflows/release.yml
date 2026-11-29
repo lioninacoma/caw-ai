@@ -45,11 +45,11 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          runs="$(gh api "repos/${GITHUB_REPOSITORY}/commits/${GITHUB_SHA}/check-runs?per_page=100" --jq '[.check_runs[] | select(.name | test("^(Lint|Unit tests)"))]')"
+          runs="$(gh api "repos/${GITHUB_REPOSITORY}/commits/${GITHUB_SHA}/check-runs?per_page=100" --jq '[.check_runs[] | select(.name | test("^(Lint|Unit tests|Example)"))]')"
           total="$(echo "$runs" | jq 'length')"
           green="$(echo "$runs" | jq '[.[] | select(.conclusion == "success")] | length')"
           echo "CI jobs for ${GITHUB_SHA}: ${green} of ${total} passed"
-          if [ "$total" -lt 7 ] || [ "$green" -ne "$total" ]; then
+          if [ "$total" -lt 9 ] || [ "$green" -ne "$total" ]; then
             echo "CI has not passed for this commit: push it to main and wait for green CI first." >&2
             exit 1
           fi
