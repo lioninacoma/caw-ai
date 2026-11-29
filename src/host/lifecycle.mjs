@@ -65,6 +65,25 @@ export const killTree = (pid, platform = process.platform) => {
 };
 
 /**
+ * Waits until no process of the tree is left, at most `limitMs`. Outside Windows the shell that ran the command can be gone while
+ * the server it started (same process group) still holds its port for a moment; a restart right after would find it taken.
+ * @returns true when the tree is gone
+ */
+export const treeGone = async (pid, { platform = process.platform, limitMs = 5000, alive = (id) => process.kill(-id, 0) } = {}) => {
+    if (pid === undefined || platform === 'win32') return true;
+    const deadline = Date.now() + limitMs;
+    for (;;) {
+        try {
+            alive(pid);
+        } catch {
+            return true;
+        }
+        if (Date.now() >= deadline) return false;
+        await sleep(50);
+    }
+};
+
+/**
  * Starts a lifecycle command in the background, output to its log.
  * @returns { child, done: Promise<{ code }>, exited(): boolean }
  */
@@ -104,6 +123,7 @@ export const runCommand = async (root, env, what, command, { limitMs, spawnImpl 
     if (ended !== null) return { ...ended, timedOut: false, log: started.log };
     killTree(started.child.pid);
     await Promise.race([started.done, sleep(2000)]);
+    await treeGone(started.child.pid, { limitMs: 2000 });
     return { code: null, timedOut: true, log: started.log };
 };
 
@@ -162,6 +182,7 @@ export const startEnvironment = async (root, env, { info = () => {}, warn = () =
         if (!started.exited()) {
             killTree(started.child.pid);
             await Promise.race([started.done, sleep(5000)]);
+            await treeGone(started.child.pid);
         }
         process.removeListener('exit', onExit);
     };

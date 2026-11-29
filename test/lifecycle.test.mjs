@@ -6,7 +6,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { test } from 'node:test';
 
-import { environmentLifecycle, logPath, probeReady, resetEnvironment, startEnvironment } from '../src/host/lifecycle.mjs';
+import { environmentLifecycle, logPath, probeReady, resetEnvironment, startEnvironment, treeGone } from '../src/host/lifecycle.mjs';
 
 const project = () => mkdtempSync(join(tmpdir(), 'caw-lifecycle-'));
 const script = (root, name, code) => {
@@ -164,4 +164,14 @@ test('environmentLifecycle: the server is caw\'s to restart only when caw starte
     assert.equal(await theirs.server.restart(), false);
     assert.equal(environmentLifecycle(root, envAt(1, { start }), {}).server.restartable(), 'running');
     assert.equal(environmentLifecycle(root, envAt(1), {}).server.restartable(), 'none');
+});
+
+test('treeGone: waits until the process group is gone, gives up at its limit, nothing to wait for on Windows', async () => {
+    let checks = 0;
+    const dying = (id) => { checks += 1; if (checks > 3) throw Object.assign(new Error('gone'), { code: 'ESRCH' }); return id; };
+    assert.equal(await treeGone(42, { platform: 'linux', alive: dying }), true);
+    assert.equal(checks, 4);
+    assert.equal(await treeGone(42, { platform: 'linux', limitMs: 120, alive: () => true }), false);
+    assert.equal(await treeGone(42, { platform: 'win32', alive: () => { throw new Error('not asked'); } }), true);
+    assert.equal(await treeGone(undefined, { platform: 'linux' }), true);
 });
