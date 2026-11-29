@@ -36,9 +36,6 @@ steps:
   texts from the application. Text the run creates is recognised by `{{runTag}}`, which caw makes unique per run.
 - Write plans, step names and expectations in the team language (`language` in the config).
 - A YAML value with ` #` must be quoted; `caw_validate` reports a comment that cut a value.
-- **`design`** (a target design under `caw/design`), **`needs`** (locators that must be on the page before a pending step
-  can be recorded) and **`look: true`** (the step's look is learned and compared) belong to the person: leave them as they
-  are, never put them into a plan, and link a design only through `caw_design` when the person asks (topic `design`).
 - Steps at the end that are not recorded yet are pending: `run` plays the recorded ones and names the rest (`--strict` exits
   4 while any are pending).
 

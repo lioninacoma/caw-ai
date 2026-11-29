@@ -5,7 +5,6 @@ const yamlMessage = (message) => String(message).replace(/\s*at line \d+, column
 
 export default {
 
-    // config.mjs: fragment from extends
 
     // config.mjs: URLs
     'config.origin.invalid': '"{value}" ist keine Adresse, etwa "https://staging.example.com"',
@@ -107,7 +106,6 @@ export default {
     'config.patterns.invalid': '{key}: "{pattern}" ist kein gültiger regulärer Ausdruck',
     'config.requestKeys': 'requestKeys muss eine Liste von Parameternamen sein, etwa ["action"], oder von Feldern der obersten Ebene eines JSON-Bodys als json.<key>, etwa ["json.method"]',
     'config.effects': 'effects.fail muss eine Liste aus {lists} sein, etwa ["controls", "console"]',
-    'config.design': 'design.fail muss eine Liste aus {kinds} oder [] sein, etwa ["target"]',
     'config.assetUrlPattern.group': '{key}: "{pattern}" braucht eine Gruppe ( ... ), die den Namen der Datei liefert, wie er in statics steht',
     'config.assetUrlPattern.type': '{key} muss ein regulärer Ausdruck sein oder eine Liste davon, einer je Quelle der Skripte',
     'config.write.patch': 'Die Änderung muss ein Objekt sein, etwa { "overlay": { "assetUrlPattern": ["…"] } }',
@@ -153,7 +151,6 @@ export default {
     'config.report.warning.retry': 'Wiederholung',
     'config.report.warning.effect': 'Wirkung',
     'config.report.warning.note': 'Hinweis',
-    'config.report.warning.design': 'Zielbild',
     'config.report.decision.adopted': 'übernommen',
     'config.report.decision.discarded': 'verworfen',
     'config.report.decision.shown': 'angezeigt',
@@ -220,7 +217,6 @@ export default {
     'config.report.note': 'Hinweis: {note}',
     'config.report.pending': ({ ids, count }) => `Offen, noch nicht aufgenommen: ${ids}. ${count === 1 ? 'Dieser Schritt lief' : 'Diese Schritte liefen'} nicht.`,
     'config.report.results.header': '| Schritt | Erwartung | Status | Nachweis | Notiz |',
-    'config.report.designMet': 'Zielbild erfüllt: {file}',
     'config.report.failures': 'Harte Fehler',
     'config.report.failures.at': ' bei {at}',
     'config.report.warnings': 'Warnungen',
@@ -315,11 +311,6 @@ export default {
     'config.test.knownMessages': 'knownMessages muss eine Liste von Texten oder Mustern {pattern: "<Ausdruck>"} mit gültigem Ausdruck sein.',
     'config.test.plan.heard': 'heard ist eine Liste aus { note: H<n>, as: <{kinds}>, step: S<n> }; step nur bei note und retry.',
     'config.test.plan.object': 'Der Plan muss ein Objekt mit notes und steps sein.',
-    'config.test.plan.humanOnly': '{key} schreibt nur ein Mensch in die Testdatei, nicht in den Plan; lass es weg.',
-    'config.test.design': 'design nennt eine Datei unter design/ relativ zum caw-Ordner, mit .html am Ende, etwa design/order-form.html.',
-    'config.test.look': 'look ist true oder fehlt: true lernt und vergleicht das Aussehen des Schritts (visuelle Regression).',
-    'config.test.needs.list': 'needs ist eine Liste von Locatoren, etwa [\'getByRole("button", { name: "Save" })\'].',
-    'config.test.needs.locator': 'needs: {message}',
     'config.test.recordings.label': 'Aufzeichnung',
     'config.test.recordings.object': 'Die Datei muss ein Objekt mit test und steps sein.',
     'config.test.recordings.stepId': 'Jeder Eintrag braucht eine Schritt-ID wie S1, die ID seines Schritts in der Testdatei; ist die Aufnahme beschädigt, nimm den Test neu auf.',
@@ -449,12 +440,5 @@ export default {
     'config.report.proposals.item': '- {step}, Aktion {number}: `{from}` → `{to}`',
     'config.test.redDraftOnly': 'red gehört nur in einen Entwurf in {dir}: Es belegt, dass der Entwurf scheitert, solange der Fehler da ist. Entferne es hier.',
     'config.test.red': 'red ist { step, run, head?, dirty? }: ein Schritt dieses Entwurfs, der Lauf, der ihn rot gezeigt hat, der damals ausgecheckte Commit (kurzer Hash) und die damals im Arbeitsverzeichnis geänderten Dateien ([{ file, hash }]: Pfad relativ zum Repository, Git-Blob-ID oder null, wenn gelöscht).',
-    'config.test.originDraftOnly': 'origin gehört nur in einen Entwurf in {dir}: Es sagt, dass der Entwurf für ein Zielbild geschrieben wurde. Entferne es hier.',
-    'config.test.origin': 'origin ist {origin} (ein Entwurf für ein Zielbild), oder lass es weg (ein Entwurf aus caw reproduce).',
-    'config.visual': 'visual muss ein Objekt sein mit screenshots (true/false), etwa { "screenshots": true }',
-    'config.visual.unknown': 'visual.{key} gibt es nicht (erlaubt: {fields}){hint}',
-    'config.visualIgnore': 'visualIgnore muss eine Liste von CSS-Selektoren sein, etwa ["#clock", ".avatar"]',
-    'config.test.visual': 'recording.visual braucht runs (Zahl), styles: [Zeilen] und optional basis und adopted (JJJJ-MM-TT), wie caw es lernt.',
-    'config.report.warning.visual': 'Aussehen',
     'config.report.warning.overlay': 'Lokaler Code',
 };

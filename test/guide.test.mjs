@@ -54,7 +54,7 @@ test('guide: the overview starts with the principle, names every tool and every 
     const overview = guideTopic('overview');
     assert.match(overview.split('\n').slice(0, 6).join('\n'), /\*\*The principle:\*\*.*check stays/s);
     for (const { name } of sessionTools({ root: '.' })) assert.ok(overview.includes(`\`${name}\``), `overview names ${name}`);
-    for (const topic of ['setup', 'tests', 'run', 'reproduce', 'session', 'attach', 'design']) assert.ok(overview.includes(`\`${topic}\``), topic);
+    for (const topic of ['setup', 'tests', 'run', 'reproduce', 'session', 'attach']) assert.ok(overview.includes(`\`${topic}\``), topic);
     const rules = guideTopic('rules');
     assert.match(rules, /An unchanged expectation keeps its check/);
     assert.match(rules, /When the assessment points to the app, find the cause before any change/);

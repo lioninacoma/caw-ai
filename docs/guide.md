@@ -7,18 +7,17 @@ How caw works in detail. For quick lookup see [Commands](commands.md), [Configur
 **Chapters:**
 
 1. [How caw judges a step](#how-caw-judges-a-step)
-2. [Expectations and target designs](#expectations-and-target-designs)
+2. [Expectations before the screen](#expectations-before-the-screen)
 3. [Plain-language tests: record once, replay without AI](#plain-language-tests-record-once-replay-without-ai)
 4. [Triage and repair](#triage-and-repair)
 5. [In CI](#in-ci)
 6. [Reproducing a bug: `reproduce`](#reproducing-a-bug-reproduce)
 7. [Reach any state and develop](#reach-any-state-and-develop)
 8. [The agent's box](#the-agents-box)
-9. [Visual checks](#visual-checks)
-10. [Drive it from Claude Code](#drive-it-from-claude-code)
-11. [Export to Playwright](#export-to-playwright)
-12. [More](#more)
-13. [Appendix: workbench, console and report page](#appendix-workbench-console-and-report-page)
+9. [Drive it from Claude Code](#drive-it-from-claude-code)
+10. [Export to Playwright](#export-to-playwright)
+11. [More](#more)
+12. [Appendix: workbench, console and report page](#appendix-workbench-console-and-report-page)
 
 ## How caw judges a step
 
@@ -26,11 +25,11 @@ A test is a list of steps in plain language. Each step says what to do and what 
 
 ### A step and its hash
 
-A step has an `id`, a `name`, what to do (`do`), one expected result (`expect`) and an optional `note`. Its recording keeps a hash over `name`, `do`, `expect` and `note`. Change one of them and that step is outdated: `run` stops with exit 4 and names `caw record <test>@<step>`. Everything else stays outside the hash: `retry`, `design`, `needs`, `look`, the test's `notes`, `role`, `writes`, `environments`, `start` and `caw/caw.md`. Changing those never makes a step outdated ([Test files](test-files.md#what-invalidates-a-recording)).
+A step has an `id`, a `name`, what to do (`do`), one expected result (`expect`) and an optional `note`. Its recording keeps a hash over `name`, `do`, `expect` and `note`. Change one of them and that step is outdated: `run` stops with exit 4 and names `caw record <test>@<step>`. Everything else stays outside the hash: `retry`, the test's `notes`, `role`, `writes`, `environments`, `start` and `caw/caw.md`. Changing those never makes a step outdated ([Test files](test-files.md#what-invalidates-a-recording)).
 
 ### One expectation, one check
 
-Each step has one expected result, and its recording has one check for it: an expression that must hold on the page at the end of the step. A recording is saved only when every step has a passed check with no action after it. Other findings can fail a step too: hard errors, learned effects, a target design, a look. None of them turns a failed check into a pass.
+Each step has one expected result, and its recording has one check for it: an expression that must hold on the page at the end of the step. A recording is saved only when every step has a passed check with no action after it. Other findings can fail a step too: hard errors, learned effects. None of them turns a failed check into a pass.
 
 The rule for checks: **while a step's expected result stays the same, its check stays the same.** It holds when a step is fixed, when a test is recorded again from a step, and when a whole test is recorded again, also when the step moved to another position. An agent that brings a new check for an unchanged expected result is rejected when it finishes. Rewording `name`, `do` or `note` alone keeps the check. To change a check on purpose, change the expected result: the decision shows it, and [`caw audit`](#no-test-gets-weaker-unnoticed-audit) lists it.
 
@@ -38,15 +37,15 @@ The rule for checks: **while a step's expected result stays the same, its check 
 
 | Who | What | How |
 |---|---|---|
-| You | The test plan: steps with `name`, `do`, `expect`, `note` and `retry`, the test's `notes`, `role`, `writes` and `environments`. Only you write `design`, `needs` and `look`. | By hand in `caw/tests`, or by approving a plan, adopting a recording, accepting advice, clicking "Accept new effect", "Adopt new look" or "Use …" |
-| The agent | The recording of the approved plan: per step its actions and one check. It proposes plans and advice; you decide. | Only through caw's fixed commands. A plan with `design`, `needs` or `look` is refused, and so is a new check for an unchanged expected result |
-| caw | What it learns from healthy runs: request baselines, effects per action and looks (`look: true`). Also the hash, the run tag and dates as placeholders, and a draft's red proof. | Without AI, in the recording file. Learned values never overwrite your plan |
+| You | The test plan: steps with `name`, `do`, `expect`, `note` and `retry`, the test's `notes`, `role`, `writes` and `environments`. | By hand in `caw/tests`, or by approving a plan, adopting a recording, accepting advice, clicking "Accept new effect" or "Use …" |
+| The agent | The recording of the approved plan: per step its actions and one check. It proposes plans and advice; you decide. | Only through caw's fixed commands. A new check for an unchanged expected result is refused |
+| caw | What it learns from healthy runs: request baselines and effects per action. Also the hash, the run tag and dates as placeholders, and a draft's red proof. | Without AI, in the recording file. Learned values never overwrite your plan |
 
 ### Effects and baselines
 
 After each action caw measures its effect: the state of the controls, the requests answered, the shape of JSON responses and console messages. It learns the effects over the first five healthy runs, keeping only what was equal in all of them, and then freezes them: no run changes them any more, only "Accept new effect" or deleting `effects` does. Per step it also keeps a baseline of the requests: name, duration and parameter names, never values.
 
-Effects and baselines are learned only on the environment the test was recorded on (`recordedOn`), by runs outside CI (in CI only with `--learn`), and compared on every environment. A look (`look: true`) is learned the same way: its style lines over two passed runs ([Visual regression](#visual-regression)). Details: [Effect per action](#effect-per-action).
+Effects and baselines are learned only on the environment the test was recorded on (`recordedOn`), by runs outside CI (in CI only with `--learn`), and compared on every environment. Details: [Effect per action](#effect-per-action).
 
 ### The assessment: app, environment, test or unclear
 
@@ -54,57 +53,17 @@ When a step fails, caw names the side that is likely at fault, from what the bro
 
 ### When the UI changes
 
-- **Intended change, same expectation**, e.g. a renamed button: fix the step ("Fix step" in the chat or `caw record <test>@S3`). The check stays as it is; the agent only finds the new way. For a renamed target caw may already propose the new one with proof ("Use …", [Renamed targets](#renamed-targets)). A changed look is taken over with "Adopt new look", a changed effect with "Accept new effect".
+- **Intended change, same expectation**, e.g. a renamed button: fix the step ("Fix step" in the chat or `caw record <test>@S3`). The check stays as it is; the agent only finds the new way. For a renamed target caw may already propose the new one with proof ("Use …", [Renamed targets](#renamed-targets)). A changed effect is taken over with "Accept new effect".
 - **Intended change of behaviour:** change the step's `expect` yourself. The step is then outdated, the agent records a new check for it, and `caw audit` lists the change.
 - **The assessment points to the app:** find the cause before you change anything. An adjusted test would only hide the bug. That is why "Let Claude Code find the cause" is then the main button, and "Fix step" comes second, with that warning.
 
-## Expectations and target designs
+## Expectations before the screen
 
 The test plan can come before the screen. You write what a step should do and what should then be true; caw tells you what is still missing.
 
 ### Pending steps
 
 Steps you write at the end of a test without recording them yet are pending. `run` plays the recorded steps and passes. The terminal, `report.md`, `result.json` and `list` (`pending (S4, S5)`) name the pending ones, and `run --all` counts the test as passed. `run --strict` exits 4 while anything is pending. `open <test>@S4` with S4 the first pending step hands you the window at its entry. Only the tail counts: an unrecorded step before a recorded one, a step changed after recording and a test with nothing recorded still exit 4. Details: [Test files](test-files.md#pending-steps).
-
-### Develop against a target design
-
-The test plan can be the spec before the screen exists. Write the next steps at the end of the test (they stay [pending](test-files.md#pending-steps)) and give a step the screen it should end on: `design: design/order-form.html`, and `needs:` with the locators that must be there before it can be recorded. The design usually comes from a Claude Design artifact or a Figma export: ask your Claude Code session to fetch it; it writes it with `caw_design` into `caw/design` and links it to the step when you ask. caw never fetches anything itself.
-
-Each run then judges the design without AI, after the step's check passed: structure, static texts, styles and layout of the rendered design against the app's page, everything but data ([details](test-files.md#target-design)). Not met, the step fails with kind `design`, and the chat offers to have it built by your attached session, to open the step with its design (**Open with design**, the window of `caw open <test>@S4 --design` in the same process) or to close, never to fix the step: the test is right, the screen is not built yet. When the first pending step's `needs` are all on the page, the run says it is ready to record: `caw record <test>@S4 --env <env>`.
-
-To see where the screen is off, open the step with its design:
-
-```bash
-caw open <test>@S4 --design --env local
-```
-
-It plays through S4 (a pending S4: up to its entry) and opens the comparison, a page of its own over the workbench: the app stays below it as it is, **F7** opens and closes the comparison, **Esc** or **Back to the workbench** closes it. Its header names the test; on the left a narrow rail lists the steps that have a design with their status (met, the number of deviations, pending, or not compared when no run has judged it yet), and unfolds to their names with the arrow at its top; in a window narrower than 1000 px it lies across the top with every name and status. In the middle stand the step, its design file, the recorded size and the run, with **met** or **not met**, and three tabs (arrow keys go round them): **Side by side** shows the app and the design at the recorded size, at 100 % or down to 75 % to fit the width, from the left edge, scrolling together; when a column beside the other would need less than 75 %, the app stands above the design, each in the full width (a wide window keeps them side by side), and only when even that needs less than 75 % they scroll sideways (a pending step has no size of its own: the chat names the step whose size it is); **Overlaid** lays the design half transparent over the app; **Differences only** fades everything but the deviating elements. On the right the deviations are numbered cards with their kind (Missing, Text, Style, Layout) and the line that says what differs; a click marks the element with its number in both images and scrolls both down to it, sideways only when it is out of view. **Ask Claude Code to build it** asks in the chat, as the card of a design not met does, and only on your answer the agent builds the screen. The app side is a capture of the window's app at the recorded size, taken when the comparison is computed: after F5, a reload of the window and **Open again** (or a state picked with F1) it is computed anew, so it always shows the page you have; a design file that is missing is named in the chat with its step. The window judges neither the test nor the design: the terminal says it replayed up to S4 to show the design, not that the test passed.
-
-A design shows the screen after its step, so it is judged only after the step's check: green only after S4 is recorded. While S4 is still pending, a run that ends healthy before it only looks at S4's entry, the state the run ended in, for the design's controls (fields, buttons, …; with `needs:` on S4, for those instead): `Target design of S4 at its entry: still missing: textbox "Note"; button "Save note" (fails nothing).`, or once they are there `Target design of S4: its controls are there at its entry. It is judged after the check of S4, once S4 is recorded.` in the terminal and the chat, `pendingDesign` (`verdict` `not-ready` or `ready`, `missing`) in `result.json` and `caw_status`. It fails nothing and is never "met". That is how your session builds a screen without a window: ask it to "write a test for this design", and it follows the recipe of guide topic `design`: it records the steps up to the screen headless, adds the step the design is for (pending) and links the design, builds the app (asking you to restart your dev server when needed) until the controls are there and, as far as it can tell, the rest of the design too, records the whole test with `record --headless` (its check run judges the design after the step; not met, nothing is adopted, and it builds on and records again), runs `run --strict --headless` and reports green with the design met. It asks you only for what a gate needs: a decision that changes a standard, a restart, test users.
-
-**A draft from the app.** Most screens get a new part, not a new look, and the look comes from a CSS framework or design system (an ExtJS theme, Material, Bootstrap, your own). A draft with CSS of its own is met only when the developers write that CSS too, which breaks your design guide; caw has no tolerance for looks. So start the draft from the app:
-
-```bash
-caw design snapshot <test>@S4 --env local [--name order-form]
-```
-
-It plays the test headless to the entry of S4 (like `open <test>@S4`, without window, chat or learning; it only reads the app) and writes the screen as `caw/design/<name>.html` (default `<test>-S4`) with the app's own stylesheets, fonts and images under `caw/design/assets/<name>/`: no scripts, field values frozen (never passwords or hidden values), animations at their end. Judged against the same state it is met with no deviation, and it renders offline exactly like the app (measured on the errand example and on ExtJS 6.5 Modern with the Material theme: 0 deviations, 0 differing pixels). Your session does the same with `caw_design` `snapshot`. The draft then changes only what is new, inside that markup and with the app's classes (copy an existing field or button, in the state it will have), and is written under its own name. Measured: a new row on errand and a new field with a button on ExtJS, drafted that way and built with the framework only, are met with 0 deviations; the same drafts in CSS of their own differ in 61 and 65 places. The snapshot holds the data of that state from the environment it ran on; production is refused (`env-denied`), its screens hold real data. A snapshot onto a design a step links needs `--replace`.
-
-**A draft from a Design artifact.** Let Claude draft the screen as a Claude Design artifact, approve it, then tell your session "write a test for this design" with the artifact's link. The session reads the artifact with its own Artifact tool (caw never contacts claude.ai), turns the chosen artboard into a static page (holes filled with the values of the chosen props, branches resolved, the canvas runtime's scripts left out; `caw_design` refuses an artboard that is not converted) and writes it with `caw_design`. A draft is met only as far as it is drawn in the app's style: with its own fonts, paddings and a fixed-size board it differs from the app on the whole screen, not only in the new part. So have the artifact drawn with the app's markup and class names (from a snapshot of the screen) at the width the test is recorded at; when the session converts it, `caw_design` `put` with `stylesFrom: "design/<snapshot>.html"` replaces the artboard's own CSS with the app's stylesheets (measured on errand: 44 deviations with its own CSS, 0 with the app's). Before it builds, the session tells you when a draft is not in the app's style and lets you choose. Designs render offline: a web font the draft loads does not load, but its name still counts; fonts the app loads itself can be embedded in the design as `data:` URLs, or come with a snapshot.
-
-**Only the structure of a part.** When you agree that a part of the draft may look as the framework draws it, mark it `data-caw-match="structure"` in the design: inside it only presence, order, static texts and the relation of neighbours count, no looks, gaps or sizes; outside it everything stays exact ([details](test-files.md#structure-areas)).
-
-### Build a draft test-first
-
-The same way as a bug fix, for a new screen: ask Claude for a draft of the feature (from a snapshot of the app, or a Claude Design artifact in the app's style, above), approve it, then tell your session "build it with TDD". It writes the draft as a static page (`caw_design` `put`) and writes a **design draft**: `caw/drafts/<id>.yaml` with `origin: design`, the steps up to the screen and, at the end, the step the design is for, linked to the design on your request ([test files](test-files.md#drafts)). Then:
-
-1. **Draft:** the steps up to the screen are recorded headless.
-2. **Red:** a run proves that the test catches what is missing, while every step before the design's step passed: as long as the step is pending (the new feature cannot be walked yet), the design's controls (or its `needs`) are still missing at its entry; once it is recorded, its design is not met after its passed check. caw saves that as `red: { step, run, head }`, like the red proof of a bug.
-3. **Build:** the app is changed (by the session with your approval, or by you) and run again; what is still missing, later the deviations, says what to build. Restart your dev server when it must serve the change (`caw_start` with `start` does it for a server caw starts). Once the controls are there at the pending step's entry, the step is recorded (`record --headless`), its recording adopted under the usual rules; a message newly known only in that step is its baseline, adopted without asking and named in `report.md` and `caw audit`. From then on the run judges the design after the step: build on until it is met.
-4. **Green:** a run after the red one judges the design met after the step's check. A design shows the screen after its step: before the step is recorded it is never green.
-5. **Adopt:** `caw run <id> --promote` (or **Adopt**) needs the design met and every other test on the environment green, moves the test to `caw/tests` and writes `design-report.md` into the green run's folder: red at which step with how many deviations (run, commit), green in which run, the files changed since and how many other tests passed.
-
-With a window the chat leads through it; the bar below the header shows the steps Draft › Create test › Build › Test again › Adopt: after the red proof (saved by caw, like the draft's own plan) **Target design captured in a test: S3 does not meet it yet** lists what is missing or deviates and offers **Let Claude Code build it** and **I build it myself** and **Later** beside it; the agent's code changes are applied at once and listed in the chat, then the draft is tested again without a click (unless a server you must restart yourself has to serve the change first); **S3 has the controls of its target design: record it now** says to record the draft next; **Target design met** lists the changed files and offers **Adopt**. Your session reads the same from `caw_status` and `caw_list` (`origin: design`, `phase`: `draft`, `red`, `green`, `adopted`, and `next`).
 
 ## Plain-language tests: record once, replay without AI
 
@@ -157,7 +116,7 @@ You name the role only the first time; the tool writes `role` and `writes` (`tru
 3. **Execute.** The agent walks the path in a fresh browser. You can pause, write, mark elements and click. If the path changes fundamentally, the agent presents a new version. All actions since the last check belong to the plan's next step, so the agent must check in that order (`step-order`).
 4. **Clean up.** The agent goes through the actions on its own and states in the chat what will be dropped, without needing your approval. The tool itself removes screenshots and the first of two `fill`s on the same field.
 5. **Check run.** The tool replays the recording without the agent; the chat shows progress. If a step fails, the chat offers to fix it, even in the not-yet-adopted draft.
-6. **Replace.** The chat shows a "Check run passed" card with what would be adopted; warnings and actions picked by position can be expanded. Then "Adopt test plan (N steps)" or "Discard draft", which a second click confirms. Only then is the test file written. Steps whose screen showed no data from the server and no lists come with a checkbox, none ticked: tick those that really show fixed data, and adopting gives them `look: true` ([visual regression](#visual-regression)). If the check run doesn't pass, the old test plan stays untouched; plan (`plan.yaml`) and draft (`test-draft.yaml`) remain in the run folder. Nothing is committed automatically.
+6. **Replace.** The chat shows a "Check run passed" card with what would be adopted; warnings and actions picked by position can be expanded. Then "Adopt test plan (N steps)" or "Discard draft", which a second click confirms. Only then is the test file written. If the check run doesn't pass, the old test plan stays untouched; plan (`plan.yaml`) and draft (`test-draft.yaml`) remain in the run folder. Nothing is committed automatically.
 
 **Test data:** Runs with `writes: true` leave data behind: one record each from the agent and from the check run, up to two more per fix. Whatever the agent dropped also happened in the application.
 
@@ -311,7 +270,7 @@ Only the fixed steps change in the file; comments and all other steps stay ident
 
 ## In CI
 
-In CI caw needs no AI and no tokens. With `CI` set, `run` plays without chat and without an agent, `open` refuses (exit 3), and a run learns baselines and effects only with `--learn`. One run never freezes effects (five healthy runs do, a look two): `--learn` in CI only gets that far with the `.caw/learning` folder kept between jobs (a CI cache of that folder) or several runs in one job; without it each job starts learning from zero. Learning is at home on the developers' machines. The reports carry caw's assessment, retries repeat only what the environment broke, `bisect` finds the commit that broke a test, and `audit` shows in the PR whether a test got weaker. All flags: [Commands › Several tests (CI)](commands.md#several-tests-ci).
+In CI caw needs no AI and no tokens. With `CI` set, `run` plays without chat and without an agent, `open` refuses (exit 3), and a run learns baselines and effects only with `--learn`. One run never freezes effects (five healthy runs do): `--learn` in CI only gets that far with the `.caw/learning` folder kept between jobs (a CI cache of that folder) or several runs in one job; without it each job starts learning from zero. Learning is at home on the developers' machines. The reports carry caw's assessment, retries repeat only what the environment broke, and `audit` shows in the PR whether a test got weaker. All flags: [Commands › Several tests (CI)](commands.md#several-tests-ci).
 
 ```yaml
 - run: npx caw run --all --env preview --headless --retry-env 1 --report junit=out/caw.xml --report summary=out/summary.md
@@ -548,19 +507,6 @@ Test accounts stay in your `caw/.env`, production is read-only, and the agent re
 
 **Verdict:** Only the host writes report and `result.json`, outside the agent folder. Only screenshots the host took itself count.
 
-## Visual checks
-
-Two kinds of visual check, both without AI. A [target design](#develop-against-a-target-design) says what a screen should become. `look: true` keeps a built screen the way it is.
-
-### Visual regression
-
-`look: true` on a step in the test file makes caw learn that step's look: its style lines over two passed runs, in a window and headless alike ([details](test-files.md#visual-regression)). A later run whose styles changed fails the step with kind `visual`. Only you write `look`, like `design` and `needs`; it is outside the hash.
-
-- **Fixed data only:** set it only on steps whose screen shows fixed data, e.g. a state the test sets up itself. Changing data makes it noisy.
-- **Suggested after recording:** after `caw record` the check run suggests such steps in its "Check run passed" card. It judges where their text comes from: values from the server's answers, rows, list entries, cards, dates. None is ticked, because caw cannot be sure. Ticked steps get `look: true` when you adopt.
-- **Left out:** the controls inside list and table rows, list entries, cards and what `visualIgnore` in the config finds do not count in the style lines, so one list entry more changes nothing.
-- **Intended change:** **Adopt new look** in the chat takes over the new look of every changed step at once. `caw audit` lists it, and taking `look: true` off a step with a learned look counts as a weakening.
-
 ## Drive it from Claude Code
 
 The agent runs as your own Claude Code, in a Docker sandbox or as your Claude Code session. In your session caw is a set of MCP tools: set up, record, run, reproduce, open a state.
@@ -612,8 +558,7 @@ installed in the project (`npm i -D caw-ai`), `init` points the entry at the ins
 | `caw_attach` | attaches this session to caw windows: returns its key and the command it starts with its Monitor tool; chat messages and tasks of an attached window then reach the session as lines | no |
 | `caw_doctor`, `caw_validate`, `caw_list` | `doctor`, `validate` and `list` as data | no |
 | `caw_reproductions` | the reproductions in `.caw/runs` with verdict, `ref`, covering test, draft and report; `refs` names those without a run as `missing`, `since` filters by date | no |
-| `caw_design` | target designs under `caw/design`: write (`put`), list, link to a step on the person's request | no |
-| `caw_start` | starts `run`, `record`, `open` or `reproduce` with your session as the agent: fields `test`, `env`, `step`, `overlay`, `headless`, `learn`, `promote`, `strict`, `design`, `start`, `reset`; for `reproduce` `bug`, `from`, `role`, `ref` (or `args`) | none beyond your session |
+| `caw_start` | starts `run`, `record`, `open` or `reproduce` with your session as the agent: fields `test`, `env`, `step`, `overlay`, `headless`, `learn`, `promote`, `strict`, `start`, `reset`; for `reproduce` `bug`, `from`, `role`, `ref` (or `args`) | none beyond your session |
 | `caw_status` | whether a run is waiting for the session and which guide topics apply, which decision the window waits for (`waiting.decision`), the last lines of output, and the last run: result, last step, artefacts | no |
 | `caw_decide` | answers the waiting decision like a button: a `free` option the session may answer, a `human` one only after you confirm it in a form your client shows ([Decisions](#decisions-from-your-session)) | no |
 | `caw` | the agent's commands (`snapshot`, `click`, `plan`, `finish` …) for the waiting run | as part of the run |
@@ -631,7 +576,7 @@ So in your session you write "record a test for the order" or "take me to S4 of 
 
 ##### Decisions from your session
 
-Every card the window waits for is a decision with a stable id (`plan.approve`, `recording.adopt`, `reproduced.test`, `red.proof`, `step.failed`, `effect.accept`, `target.use`, `look.adopt`, `fix.guide`, `fix.green`, `advice.item`, `tokens`, `state.restore` …), a `context` without caw's wording (test, step, reason, diagnosis, red step, files) and options with stable ids. Each option has a gate: `free` when it changes no standard (close, later, discard, test again, record red, ask the agent), `human` when it does (approve a changed or writing plan, adopt a recording that changes what the test checks, accept an effect or a look, use a target, ignore errors, promote, apply app code, fix a step the app is blamed for).
+Every card the window waits for is a decision with a stable id (`plan.approve`, `recording.adopt`, `reproduced.test`, `red.proof`, `step.failed`, `effect.accept`, `target.use`, `fix.guide`, `fix.green`, `advice.item`, `tokens`, `state.restore` …), a `context` without caw's wording (test, step, reason, diagnosis, red step, files) and options with stable ids. Each option has a gate: `free` when it changes no standard (close, later, discard, test again, record red, ask the agent), `human` when it does (approve a changed or writing plan, adopt a recording that changes what the test checks, accept an effect, use a target, ignore errors, promote, apply app code, fix a step the app is blamed for).
 
 `caw_status` shows the waiting decision as `waiting.decision`; `caw_decide` answers it. Your session may answer a `free` option, when it fits what you asked for. For a `human` option caw asks you through Claude Code with a form only you can confirm (MCP elicitation); the model cannot answer it. A client without forms is refused and told to let you answer in the window. The first answer wins, the window's or the session's, and the window shows "answered by the session". `result.json` and `report.md` list each decision with who took it (`window`, `session`, `elicitation`, `terminal`, `auto`), and `caw audit` lists those that changed something outside the window. Only `caw_decide` can answer. The run names its public key in `decision.json` in the run folder; an answer in `decision-answer.json` counts only with a proof (an HMAC) made from a secret that only the run and your session's caw MCP server share: each computes it from its own private key, which never leaves its process and is in no file. A run started from your session (`caw_start`) gets the server's key through its stdin and takes answers only from that server; a run you start in a terminal takes them from the sessions listening in the project (`caw_attach`; `caw_decide` registers its session too). An answer file without a valid proof, such as one your session's own file tools wrote, is ignored: the terminal and `report.md` say "invalid answer ignored". What remains: a session with full shell rights on your user account can still do a lot, such as starting a run itself with its own key, editing test and recording files directly or reading another process's memory. That is no longer a slip through a file but a deliberate act, and `caw audit` in the pull request is the backstop.
 
@@ -690,7 +635,7 @@ What you see and press while a run has a window, and what it prints in the termi
 
 With chat, everything runs on one page, like Cypress:
 
-- **Top:** **Steps** at the left with the tally (✓ 2/2 all passed, ✗ 2/4 one failed, ● 2/3 one running) shows or hides the steps (F4), then the caw logo, `/ project / test` and a badge with what the run does ("Claude Code records", "Check run", "Develop"); the full sentence ("Claude Code records morning-errand") is the tooltip. The test is named once: without a mode there is no badge, nor while the panel says what runs. In the guided bug fix and the guided target design there is neither test nor badge: the header names the bug as reported (the design draft's name), and a bar below it the five steps, done ones ticked, the current one highlighted; narrower than 800 px only the current one is named. On the right the facts in mono (the environment and the role only when the project has several, a production environment always, your local build only under an overlay) and the ⋯ menu. The header has no status of its own: the panel on the right is the one place that says what happens.
+- **Top:** **Steps** at the left with the tally (✓ 2/2 all passed, ✗ 2/4 one failed, ● 2/3 one running) shows or hides the steps (F4), then the caw logo, `/ project / test` and a badge with what the run does ("Claude Code records", "Check run", "Develop"); the full sentence ("Claude Code records morning-errand") is the tooltip. The test is named once: without a mode there is no badge, nor while the panel says what runs. In the guided bug fix there is neither test nor badge: the header names the bug as reported, and a bar below it the five steps, done ones ticked, the current one highlighted; narrower than 800 px only the current one is named. On the right the facts in mono (the environment and the role only when the project has several, a production environment always, your local build only under an overlay) and the ⋯ menu. The header has no status of its own: the panel on the right is the one place that says what happens.
 - **Left, when shown:** a narrow list of the top-level steps with their mark, id and name; a click on a step unfolds its actions and its check, a failed step is unfolded. The steps are hidden until you show them; a failed step shows them unless you chose yourself (F4 or **Steps**, remembered in `prefs.json`). After the handover a step that can be opened offers "Open up to S3" when you point at it (as F1 does).
 - **Center:** the application in an iframe with its address above it; on a production or read-only environment the address carries a badge. Below it the counts, e.g. "12 requests · 1 console": a click on them (or F2, F3) opens requests (name, outcome, duration) and console (errors and warnings) in a drawer. On a console error the drawer opens by itself; Esc (or "Esc closes" in the drawer) closes it.
 - **Right:** the panel, see [The chat](#the-chat).
@@ -720,7 +665,6 @@ Light and dark: the workbench, the chat, the report page and the "caw explore" c
 | F2, F3 | Requests, console |
 | F4, F6 | Show or hide the steps, fold or unfold the panel |
 | F5 | Reload the app without cache (after the handover) |
-| F7 | Comparison with the target design, open or closed (`open … --design`; Esc closes it) |
 | F8 | App only, and back |
 | Ctrl+J | In App only: show or hide the chat over the app |
 | F9 | Pause or continue the agent |
@@ -766,7 +710,7 @@ The chat sits in an isolated iframe with its own origin (`sandbox` without `allo
 
 ### The chat
 
-On the right of the workbench, even in a test run without the agent. The panel shows only what counts now: the card that waits for you, or while caw or the agent works a quiet block with what runs, a short fact and the last few lines (the agent's actions, caw's notices), with **Cancel**. In the guided bug fix and the guided target design the block is only the current activity with its time and one button, and beside it only warnings; the bar below the header says the rest. The input below is labelled "Question to Claude Code", or "Hint to Claude Code" while it works.
+On the right of the workbench, even in a test run without the agent. The panel shows only what counts now: the card that waits for you, or while caw or the agent works a quiet block with what runs, a short fact and the last few lines (the agent's actions, caw's notices), with **Cancel**. In the guided bug fix the block is only the current activity with its time and one button, and beside it only warnings; the bar below the header says the rest. The input below is labelled "Question to Claude Code", or "Hint to Claude Code" while it works.
 
 Everything else is in **History**, a button at the bottom with the counts ("3 done · 18 entries") that opens over the panel (Esc closes it): an answered card is one line with your answer and who gave it ("✓ Approve plan · by caw · Plan · 2 steps"), a click on the line shows the card; the agent's log (text as messages, commands as expandable actions), caw's notices, baselines and changed files follow in order. The history carries over across the windows of demonstration, the agent and check run: a new window does not replay the earlier ones into the panel, the history lists them under "Window 1", "Window 2". The window is the only source of instructions; the application page can't reach the chat. The whole transcript, every button you clicked included, is saved as `chat.log` in the run folder.
 
@@ -776,7 +720,7 @@ Everything else is in **History**, a button at the bottom with the counts ("3 do
 - **Pause:** While the agent works, "Pause F9" sits in the panel under what runs (also F9 or `/pause`). The agent stops before its next action; the panel shows it. Then you can write and click in the application until you press "Continue". Your clicks go into the test, so only click once "Paused" is shown.
 - **Main action:** The one thing to do next ("Done", "Approve plan", "Finish demo", "Hand over to Claude Code", "Continue") sits full width in the panel; Ctrl+↵ triggers it while the input is empty.
 - **Commands:** `/` at the start of the input opens the commands: `/element`, `/checkpoint`, `/pause`, `/open`, `/requests`, `/console`, `/reload`, `/app`, `/settings`, `/keys`, `/cancel`, each with its key. Arrow keys and Enter pick, Tab completes, Esc closes; a command that is not possible right now is greyed out. `/open`, `/requests`, `/console`, `/app`, `/settings` and `/keys` open that view in the workbench, like their keys.
-- **Cards:** plan, question, advice (with a diff for a code change), failure, decision and the token notice come as cards. Each card shows its title, the facts and its buttons, no explanation: one primary action, one other choice beside it, more behind "More". On the card after a bug or a target design is captured in a test, letting the agent do it is the main action; doing it yourself and **Later** stay beside it.
+- **Cards:** plan, question, advice (with a diff for a code change), failure, decision and the token notice come as cards. Each card shows its title, the facts and its buttons, no explanation: one primary action, one other choice beside it, more behind "More". On the card after a bug is captured in a test, letting the agent do it is the main action; doing it yourself and **Later** stay beside it.
 - **Mark element:** During demonstration, plan, pause, question and failure clarification, `/element` picks the component you mean: a ring with a label (role and name, e.g. `button "Add todo" in dialog "New todo"`) shows what a click would pick, and a band at the top of the application says that the click does nothing there and Esc cancels. The click isn't recorded. The element shows as a chip above the input (× removes it) and is attached to your next message; the agent gets its description.
 - **Questions:** The agent asks via `ask-operator`. Your answer or "Done" releases the run.
 - **Step back:** There is no rewind. Tell the agent what was wrong: it goes to the right state and drops the detour with `omit`. What was submitted stays in the application; then only a new run helps.

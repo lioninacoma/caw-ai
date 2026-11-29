@@ -426,7 +426,7 @@ test('junitXml: a pass with pending steps stays a pass and carries its note in s
 test('runMode: environment, team language and whether the run learns; open never', () => {
     const base = { withAgent: true, noChat: false, headless: false, inCi: false, withAdvice: false, environments: 'local', env: 'local', language: 'en' };
     assert.equal(runMode(base), 'Modus auf local (Teamsprache en): mit Chat; lernt: nein.');
-    assert.equal(runMode({ ...base, inCi: true, learn: true, file: 'caw/recordings/x.yaml' }), 'Modus auf local (Teamsprache en): ohne Chat, weil die Variable CI gesetzt ist; lernt: ja, fehlende Vergleichswerte in caw/recordings/x.yaml; Effekte und Aussehen lernen in .caw/learning und kommen eingefroren hinein.');
+    assert.equal(runMode({ ...base, inCi: true, learn: true, file: 'caw/recordings/x.yaml' }), 'Modus auf local (Teamsprache en): ohne Chat, weil die Variable CI gesetzt ist; lernt: ja, fehlende Vergleichswerte in caw/recordings/x.yaml; Effekte lernen in .caw/learning und kommen eingefroren hinein.');
     assert.match(runMode({ ...base, learn: true, opened: true, withAdvice: true }), /mit Chat; lernt: nein\.$/, 'open learns and advises nothing');
     // A PR preview's address from CAW_URL__<ENV> is named in the line (loadConfig has checked it).
     process.env.CAW_URL__PREVIEW = 'https://pr-3.preview.example.test';
@@ -615,7 +615,7 @@ test('run --promote: one draft only; no draft, no recording, never red, a red dr
     assert.throws(() => parseRunArgs('run', ['--all', '--promote']), /--promote nimmt genau einen Entwurf/);
     assert.throws(() => parseRunArgs('run', ['a', '--promote', '--report', 'json=x.json']), /--promote nimmt genau einen Entwurf/);
     assert.equal(parseRunArgs('run', ['a', '--promote']).promote, true);
-    await assert.rejects(run(root, ['anmelden', '--promote', '--env', 'local']), (error) => error.code === 'usage' && /keinen Entwurf anmelden in caw\/drafts\. --promote übernimmt einen Entwurf \(aus caw reproduce oder für ein Zielbild geschrieben\) nach caw\/tests\./.test(error.message));
+    await assert.rejects(run(root, ['anmelden', '--promote', '--env', 'local']), (error) => error.code === 'usage' && /keinen Entwurf anmelden in caw\/drafts\. --promote übernimmt einen Entwurf \(aus caw reproduce\) nach caw\/tests\./.test(error.message));
     const runOne = async () => assert.fail('nothing runs');
     writeDraft(root, { red: null, steps: [recorded(step('S1', 'Suche')), step('S2', 'Treffer')] });
     assert.equal(await run(root, ['bug-x', '--promote', '--env', 'local'], { runOne }), EXIT.needsRecording);

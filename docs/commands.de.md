@@ -18,7 +18,6 @@ Jeder Befehl läuft im Wurzelordner deines Projekts: `npx caw <befehl>` (oder `p
 | [`run`](#run) | Einen Test abspielen, oder mehrere für CI | nur auf Wunsch |
 | [`open`](#open) | Die App öffnen, mit Werkbank und Chat; mit Test an seinem Ende oder am Einstieg in einen Schritt | nur auf Wunsch |
 | [`reproduce`](#reproduce) | Der Agent stellt einen Fehlerbericht allein nach: Bericht und, wenn nachgestellt, ein Entwurf in `caw/drafts` | ja |
-| [`design snapshot`](#design-snapshot) | Der Bildschirm am Einstieg in einen Schritt als Entwurfsseite mit den eigenen Stylesheets der App: Ausgangspunkt für einen Entwurf | nein |
 | [`role`](#role) | Rollen und ihre Testnutzer auflisten, hinzufügen oder entfernen; `role login` speichert eine Sitzung (SSO) | nein |
 | [`skill`](#skill) | Den Claude-Code-Skill `caw-attach` für deine eigene Session schreiben oder aktualisieren | nein |
 | [`export`](#export) | Den aufgenommenen Test als Playwright-Test, der ohne caw läuft | nein |
@@ -112,7 +111,7 @@ npx caw audit origin/main
 npx caw audit origin/main --json
 ```
 
-Kein Test wird unbemerkt schwächer. caw selbst hält eine Prüfung fest, solange ihr erwartetes Ergebnis bleibt, aber ein Chat-Button, ein übernommener Rat oder eine Änderung von Hand kann einen Test trotzdem abschwächen. `audit` vergleicht die Testdaten (`caw/tests`, `caw/recordings`, `caw.config.json` und die Dateien unter `caw/design`, auf die ein Schritt verweist) an der Merge-Base von `<ref>` und `HEAD` mit deinem Arbeitsstand und gibt die Änderungen als Markdown in der Teamsprache aus, fertig für einen PR-Kommentar. Kein Browser, kein Agent; nötig sind `git` im `PATH` und in CI die Geschichte (`fetch-depth: 0`).
+Kein Test wird unbemerkt schwächer. caw selbst hält eine Prüfung fest, solange ihr erwartetes Ergebnis bleibt, aber ein Chat-Button, ein übernommener Rat oder eine Änderung von Hand kann einen Test trotzdem abschwächen. `audit` vergleicht die Testdaten (`caw/tests`, `caw/recordings`, `caw.config.json`) an der Merge-Base von `<ref>` und `HEAD` mit deinem Arbeitsstand und gibt die Änderungen als Markdown in der Teamsprache aus, fertig für einen PR-Kommentar. Kein Browser, kein Agent; nötig sind `git` im `PATH` und in CI die Geschichte (`fetch-depth: 0`).
 
 **Abgeschwächt** (Exit 1):
 
@@ -123,9 +122,7 @@ Kein Test wird unbemerkt schwächer. caw selbst hält eine Prüfung fest, solang
 - eine Aktion `optional` gemacht; eine Aktion aus einem Schritt entfernt (die übrigen in ihrer Reihenfolge behalten; ein entferntes `wait-ready` zählt nicht)
 - bekannte Meldungen ergänzt: von Hand in `knownMessages`, oder bekannt gemacht von einem Schritt, der schon eine Aufnahme hatte (die erste Aufnahme eines Schritts setzt seine Basis, zur Info aufgelistet)
 - gelernte Effekte: eine gelernte Zeile entfernt, während das erwartete Ergebnis des Schritts gleich blieb (`effects-removed`; Effekte werden über 5 Läufe gelernt und dann eingefroren, caw entfernt nie eine Zeile, das tut nur eine Änderung von Hand), neue Konsolenzeilen übernommen (wenn `console` in `effects.fail` steht) oder die gelernten Effekte ganz verworfen (sie werden neu gelernt); nur solange die Aktionen des Schritts gleich bleiben, ein neu aufgenommener Schritt lernt seine Effekte neu. Ein ergänztes oder entferntes `wait-ready` nummeriert die Aktionen nur um: jede gelernte Zeile wird an der neuen Nummer ihrer Aktion verglichen
-- das Zieldesign eines Schritts (`design:`) entfernt oder gegen ein anderes getauscht, oder die verknüpfte Datei unter `caw/design` geändert oder entfernt
-- ein gelerntes Aussehen aus der Aufnahme verworfen, während der Schritt `look: true` behält (nur solange die Aktionen des Schritts gleich bleiben)
-- Config: Einträge in `consoleIgnore`, `foreignCode`, `reads`, `visualIgnore` oder `readyIgnore` ergänzt, `messageSelectors` beobachten weniger, `effects.fail` oder `design.fail` enger, ein geschützter Schlüssel geändert (Befehle und Schalter der Umgebungen, `lintCommand`, `sandboxImage`, `sandboxUser`, `browser.executablePath`, `agent.mode`)
+- Config: Einträge in `consoleIgnore`, `foreignCode`, `reads` oder `readyIgnore` ergänzt, `messageSelectors` beobachten weniger, `effects.fail` enger, ein geschützter Schlüssel geändert (Befehle und Schalter der Umgebungen, `lintCommand`, `sandboxImage`, `sandboxUser`, `browser.executablePath`, `agent.mode`)
 
 **Geändert** (aufgelistet, keine Abschwächung): ein geändertes erwartetes Ergebnis, mit seiner Prüfung; neue Tests und Schritte; das Ziel einer Aktion getauscht, während Aktionen und gelernte Wirkung des Schritts blieben (ein übernommener Vorschlag für ein umbenanntes Element, siehe [Handbuch](guide.de.md#umbenannte-ziele)); gelernte Effektzeilen, an deren Stelle in derselben Liste einer Aktion neue stehen, wie wenn „Neue Wirkung übernehmen“ sie verworfen und fünf Läufe sie neu gelernt haben (`effects-replaced`, mit alten und neuen Zeilen; ein Entfernen ohne neue Zeilen ist eine Abschwächung). Das erwartete Ergebnis zu ändern ist der Weg, eine Prüfung bewusst zu ändern: Wer den PR prüft, sieht dann beides. **Zur Info:** geänderte Request-Baselines; Meldungen, die nur erstmals aufgenommene Schritte neu bekannt machen (ihre Basis, `known-messages-baseline`: jeder Schritt, der eine davon bekannt gemacht hat, laut `known` in seiner Aufnahme, war vorher ohne Aufnahme committet; jeder Schritt der ersten Aufnahme eines Tests, oder ein offener Schritt, der jetzt aufgenommen wurde). **Außerhalb des Fensters entschieden:** wo `.caw/runs` liegt (dein Rechner, nicht CI), die Antworten seit der Merge-Basis, die etwas geändert haben und von caw selbst in einem Lauf ohne Fenster (`auto`), von deiner Session (`session`), von dir in deiner Session (`elicitation`) oder von dir im Terminal von `record --headless` (`terminal`) gegeben wurden: übernommen, angenommen, angewendet, verwendet, befördert. Sie ändern den Exit-Code nie.
 
@@ -142,7 +139,7 @@ Ohne Test: je Test eine Zeile mit Zielen, Stand der Aufnahme (`aufgenommen`, `of
 
 Entwürfe aus [`reproduce`](#reproduce) in `caw/drafts` folgen in einer eigenen Tabelle, mit `rot bei S3 (Lauf …)`, sobald ein Lauf
 belegt hat, dass sie scheitern, solange der Fehler da ist, sonst `aufgenommen, noch nicht rot`; mit noch offenen Schritten
-folgt der Nachweis ihrem Stand (`offen (S5), rot bei S5 (Lauf …)`). Hat ein späterer Lauf ihn grün gezeigt (wie `caw_status` mit Phase `green`), steht dort `grün bei S3, bereit zum Übernehmen`. Ein Design-Entwurf beginnt mit `Zielbild:`.
+folgt der Nachweis ihrem Stand (`offen (S5), rot bei S5 (Lauf …)`). Hat ein späterer Lauf ihn grün gezeigt (wie `caw_status` mit Phase `green`), steht dort `grün bei S3, bereit zum Übernehmen`.
 `list <entwurf>` zeigt seine Schritte wie die eines Tests.
 
 Ohne `caw.config.json` bricht es ab wie jeder andere Befehl (`config-missing`). Einen Testnamen, den es nicht gibt, beantwortet caw mit den bekannten Tests und bei einem Tippfehler mit dem nächstliegenden (`Meintest du create-ticket?`); `record <name>` bietet es nur für einen neuen Test an. Einen unbekannten Schritt mit den Schritten des Tests (`Schritte: S1–S6.`).
@@ -210,9 +207,9 @@ npx caw run create-ticket --env local
 
 Spielt die Aufzeichnung ab. Kein Agent, keine Token. Auf Umgebungen, auf denen der Agent arbeiten darf (`agent`), steht der Chat neben der App: Schlägt ein Schritt fehl, fragst du den Agenten dort nach der Ursache oder lässt den Schritt gleich beheben.
 
-Außerhalb von CI lernt jeder Lauf die fehlenden Vergleichswerte seiner bestandenen Schritte in `caw/recordings/<test>.yaml`, headless wie im Fenster, wo der Chat sagt, welche Schritte sie bekommen haben. Effekte (fünf gesunde Läufe) und Aussehen (zwei) lernen auf diesem Rechner in `.caw/learning/<test>.json` und kommen in die Aufnahme, sobald sie eingefroren sind; bis dahin nennt jeder Lauf den Stand (`Effekte lernen (in .caw/learning, bis sie eingefroren sind): S1 3/5.`), der einfrierende Lauf die Datei zum Prüfen und Committen. In CI (`CI` gesetzt) ändert ein Lauf keine Datei, außer du gibst `--learn` an. Die erste Zeile nennt Umgebung, Teamsprache und ob der Lauf lernt, etwa `Modus auf local (Teamsprache en): mit Chat; lernt: ja, fehlende Vergleichswerte in caw/recordings/create-ticket.yaml; Effekte und Aussehen lernen in .caw/learning und kommen eingefroren hinein.` Am Ende sagt ein Lauf, der gelernt hat, was sich geändert hat, etwa `Geändert: caw/recordings/create-ticket.yaml (Vergleichswerte S2, S5)`, oder `Testdatei unverändert.` Nach einem Fehlschlag nennt er den Grund des gescheiterten Schritts (auch mit `--headless` und in CI) und die nächsten Aufrufe: einen Lauf mit Chat, der die Ursache klärt, und `open <test>@<schritt>` bis zum Einstieg in den gescheiterten Schritt. Den Bericht gibt es zusätzlich als `file://`-Link. In `report.md` stehen Schritte nach dem gescheiterten auf `skipped`, Screenshots verlinken in den Ordner `agent/` des Laufs. `result.json` führt unter `steps` jeden Schritt: seinen Status (`pass`, `fail`, `skipped`), warum er scheiterte (`kind`: `check`, `effect`, `target`, `state`, `external`), seine Zeit in Sekunden, seine Requests und die Effekte seiner Aktionen mit einer Abweichung von den gelernten; auf Produktion ohne die Effekte, da sie sichtbare Namen zeigen.
+Außerhalb von CI lernt jeder Lauf die fehlenden Vergleichswerte seiner bestandenen Schritte in `caw/recordings/<test>.yaml`, headless wie im Fenster, wo der Chat sagt, welche Schritte sie bekommen haben. Effekte (fünf gesunde Läufe) lernen auf diesem Rechner in `.caw/learning/<test>.json` und kommen in die Aufnahme, sobald sie eingefroren sind; bis dahin nennt jeder Lauf den Stand (`Effekte lernen (in .caw/learning, bis sie eingefroren sind): S1 3/5.`), der einfrierende Lauf die Datei zum Prüfen und Committen. In CI (`CI` gesetzt) ändert ein Lauf keine Datei, außer du gibst `--learn` an. Die erste Zeile nennt Umgebung, Teamsprache und ob der Lauf lernt, etwa `Modus auf local (Teamsprache en): mit Chat; lernt: ja, fehlende Vergleichswerte in caw/recordings/create-ticket.yaml; Effekte lernen in .caw/learning und kommen eingefroren hinein.` Am Ende sagt ein Lauf, der gelernt hat, was sich geändert hat, etwa `Geändert: caw/recordings/create-ticket.yaml (Vergleichswerte S2, S5)`, oder `Testdatei unverändert.` Nach einem Fehlschlag nennt er den Grund des gescheiterten Schritts (auch mit `--headless` und in CI) und die nächsten Aufrufe: einen Lauf mit Chat, der die Ursache klärt, und `open <test>@<schritt>` bis zum Einstieg in den gescheiterten Schritt. Den Bericht gibt es zusätzlich als `file://`-Link. In `report.md` stehen Schritte nach dem gescheiterten auf `skipped`, Screenshots verlinken in den Ordner `agent/` des Laufs. `result.json` führt unter `steps` jeden Schritt: seinen Status (`pass`, `fail`, `skipped`), warum er scheiterte (`kind`: `check`, `effect`, `target`, `state`, `external`), seine Zeit in Sekunden, seine Requests und die Effekte seiner Aktionen mit einer Abweichung von den gelernten; auf Produktion ohne die Effekte, da sie sichtbare Namen zeigen.
 
-Ein Test, der mit [offenen Schritten](test-files.de.md#offene-schritte) endet (geschrieben, noch nicht aufgenommen), spielt seine aufgenommenen Schritte ab und besteht ohne sie: Das Terminal endet mit `Offen, noch nicht aufgenommen: S4, S5. Sie liefen nicht. Nimm sie auf: caw record <test>@S4 --env <env>`, `report.md` nennt sie unter den Ergebnissen, `result.json` führt sie unter `pending` und unter `steps` mit `status: "pending"`, die Werkbank zeigt sie als nicht erreicht. Hat der erste offene Schritt ein Zielbild, beurteilt der Lauf es am Einstieg dieses Schritts und schreibt `Zielbild von S4 an seinem Einstieg: erfüllt …` oder `… noch nicht erfüllt (lässt nichts scheitern): …` (`pendingDesign` in `result.json` und `caw_status`); der Exit-Code bleibt. Mit `--strict` hält so ein Test, bevor etwas läuft (Exit 4, `replay-pending`). Ein nicht aufgenommener Schritt vor einem aufgenommenen, ein nach der Aufnahme geänderter Schritt und ein Test ohne jede Aufnahme enden wie bisher mit Exit 4.
+Ein Test, der mit [offenen Schritten](test-files.de.md#offene-schritte) endet (geschrieben, noch nicht aufgenommen), spielt seine aufgenommenen Schritte ab und besteht ohne sie: Das Terminal endet mit `Offen, noch nicht aufgenommen: S4, S5. Sie liefen nicht. Nimm sie auf: caw record <test>@S4 --env <env>`, `report.md` nennt sie unter den Ergebnissen, `result.json` führt sie unter `pending` und unter `steps` mit `status: "pending"`, die Werkbank zeigt sie als nicht erreicht. Mit `--strict` hält so ein Test, bevor etwas läuft (Exit 4, `replay-pending`). Ein nicht aufgenommener Schritt vor einem aufgenommenen, ein nach der Aufnahme geänderter Schritt und ein Test ohne jede Aufnahme enden wie bisher mit Exit 4.
 
 | Option | |
 |---|---|
@@ -222,7 +219,7 @@ Ein Test, der mit [offenen Schritten](test-files.de.md#offene-schritte) endet (g
 | `--explain` | Bei Fehlern oder Warnungen erklärt der Agent die Ursache ungefragt. Kostet Token. |
 | `--no-chat` | Sichtbares Fenster, kein Chat, kein Agent. Wie in der CI. |
 | `--headless` | Kein Fenster, kein Chat. In der aufgenommenen Größe (sonst 1920×1080). |
-| `--learn` | In CI: fehlende Vergleichswerte und Effekte bestandener Schritte lernen, wie es jeder Lauf außerhalb von CI ohnehin tut. Effekte und Aussehen zählen in `.caw/learning`, bis sie eingefroren sind; ein Job allein friert sie nie ein, darum den Ordner zwischen den Jobs erhalten (ein CI-Cache), wenn CI sie lernen soll. |
+| `--learn` | In CI: fehlende Vergleichswerte und Effekte bestandener Schritte lernen, wie es jeder Lauf außerhalb von CI ohnehin tut. Effekte zählen in `.caw/learning`, bis sie eingefroren sind; ein Job allein friert sie nie ein, darum den Ordner zwischen den Jobs erhalten (ein CI-Cache), wenn CI sie lernen soll. |
 | `--delta`, `--ref` | Wie bei `record`, mit einem Test. |
 | `--promote` | Nur für einen Entwurf in `caw/drafts`: siehe [Einen Entwurf übernehmen](#einen-entwurf-übernehmen). |
 | `--strict` | Offene Schritte lassen den Lauf mit Exit 4 scheitern, statt dass er ohne sie besteht, etwa in einer Release-Pipeline. |
@@ -252,13 +249,7 @@ behobene App zeigt andere. Der Bericht nennt sie unter „Bekannte Meldungen bei
 geblieben). Jeder Lauf hält in `result.json` fest, was jeder Schritt gezeigt hat (`steps[].messages`, geschwärzt; nicht auf
 Produktion). Ein Test gleichen Namens wird nie überschrieben (Exit 3).
 
-Ein Zielbild-Entwurf (`origin: design`, siehe [Leitfaden](guide.de.md#einen-entwurf-testgetrieben-umsetzen)) wird nur mit
-erfülltem Zielbild an seinem roten Schritt übernommen, auch wenn `design.fail` `target` weglässt, und sein Laufordner bekommt
-stattdessen `design-report.md`: rot bei welchem Schritt mit nicht erfülltem Zielbild und wie vielen Abweichungen im roten Lauf
-(Lauf, Commit), grün in welchem Lauf, die geänderten Dateien und die anderen Tests.
-
-Exit-Codes: `0` übernommen, `1` der Entwurf oder ein anderer Test hat nicht bestanden (ein Zielbild-Entwurf: oder sein Zielbild ist
-nicht erfüllt), `4` der Entwurf ist nicht ganz aufgenommen oder war nie rot. `--promote` nimmt einen Entwurf, nicht mit `--all`, `--report` oder `--retry-env` (Exit 3). Entwürfe gehören nie
+Exit-Codes: `0` übernommen, `1` der Entwurf oder ein anderer Test hat nicht bestanden, `4` der Entwurf ist nicht ganz aufgenommen oder war nie rot. `--promote` nimmt einen Entwurf, nicht mit `--all`, `--report` oder `--retry-env` (Exit 3). Entwürfe gehören nie
 zu `--all`.
 
 ### Mehrere Tests (CI)
@@ -305,7 +296,6 @@ Mit Test meldet sich `open` mit der Rolle des Tests an und spielt ohne den Agent
 | `--role <rolle>` | Nur ohne Test; nicht nötig, wenn die Config nur eine hat. Ein Test bringt seine mit. |
 | `--start`, `--reset` | Wie bei `run` (`reset` nur mit `--reset`). |
 | `--step-timeout <dauer>` | Zeitgrenze je Schritt beim Abspielen, Standard `30s`. |
-| `--design` | Mit `@S3`: spielt bis einschließlich S3 (bei offenem S3: bis zu seinem Einstieg) und öffnet den Vergleich mit seinem Zielbild, eine Seite über der Werkbank (F7 öffnet und schließt ihn, Esc schließt ihn): App und Zielbild in der aufgenommenen Größe nebeneinander, überlagert oder nur ihre Unterschiede, die Abweichungen als nummerierte Karten, die ihr Element in beiden Bildern markieren; neu berechnet nach F5, einem Neuladen und dem Wiederherstellen des Zustands. Eine fehlende Entwurfsdatei nennt der Chat. Siehe [gegen ein Zielbild entwickeln](guide.de.md#gegen-ein-zielbild-entwickeln). |
 | `--agent local\|docker`, `--attach [<key>]`, `--agent-timeout <dauer>`, `--max-actions <n>` | Wie bei `record`. |
 
 Nach der Übergabe öffnet **F1** (oder ⋯ → Öffnen…, `/open` im Chat) in der Werkbank „Öffnen…“: einen beliebigen Test dieser Umgebung, optional mit Schritt. Ohne Schritt läuft der Test bis zum letzten Schritt, mit Schritt landet er an dessen Einstieg, wie `open <test>@<schritt>`. caw beginnt eine neue Sitzung (Cookies und Speicher der Seite gelöscht), meldet sich mit dem Konto der Rolle des Tests neu an und spielt ihn im selben Fenster ab, ohne den Agenten. Bei Basic-Auth nur Tests der eigenen Rolle.
@@ -349,47 +339,6 @@ caw den Test erstellt und den Fehler beheben lässt, nur den Test erstellt oder 
 
 Exit-Codes: `0` nachgestellt, `1` nicht nachgestellt oder unklar, `2` Umgebungsfehler (auch wenn der Ausgangszustand von
 `--from` nicht erreicht wurde: `reproduce-state`), `3` ungültige Eingabe.
-
-## design snapshot
-
-```bash
-npx caw design snapshot ticket-anlegen@S3 --env local
-npx caw design snapshot ticket-anlegen@S3 --env local --name ticket-formular
-```
-
-Der Bildschirm am Einstieg in S3 als Entwurfsseite, der Ausgangspunkt für einen Entwurf im eigenen Stil der App
-([Entwurf aus der App](guide.de.md#gegen-ein-zielbild-entwickeln)). caw spielt den Test headless bis zum Einstieg in S3 ab, wie
-`open ticket-anlegen@S3`, aber ohne Fenster, Chat und Lernen, und schreibt:
-
-- `caw/design/<name>.html` (Standard `<test>-S3`): das DOM der Seite ohne Skripte, Event-Handler, Inhalte von Frames und
-  `<base>`; Feldwerte als Attribute eingefroren (`value`, `checked`, `selected`, der Text einer Textarea), nie ein Passwort
-  oder der Wert eines versteckten Felds; die Geheimnisse der Rolle geschwärzt wie in `result.json`; jede Animation und
-  jeder Übergang an ihrem Ende; eine offene Shadow Root (die einer Web Component) als deklaratives Shadow DOM
-  (`<template shadowrootmode="open">`) mit ihren Styles, ebenso eingefroren (eine geschlossene ist nicht erreichbar);
-- `caw/design/assets/<name>/`: die Stylesheets der App als Dateien (`sheet-<n>.css`, aus dem CSSOM der Seite: Regeln, die ein
-  Skript eingefügt hat, bleiben, `@import` wird an Ort und Stelle aufgelöst; Inline-`<style>` bleibt in der Seite), und die
-  Schriften und Bilder, auf die Stylesheets und Seite verweisen (`<n>-<datei>`), mit relativ umgeschriebenem `url()`. Eine
-  Datei wird gespeichert, wenn sie von der Herkunft der App kommt oder die Seite sie schon geladen hat; gelesen wird sie per
-  GET aus der Seite selbst, durch die Schutzregeln des Laufs. Ein früherer Snapshot gleichen Namens wird ersetzt, Dateien,
-  die er nicht mehr braucht, fallen weg. Ein Zielbild, das ein Schritt verknüpft (`design:` in einem Test oder Entwurf), ist
-  das, woran dieser Schritt gemessen wird: ein Snapshot darauf wird abgelehnt, bevor etwas läuft, mit den Schritten, außer du
-  sagst `--replace` (oder wählst einen anderen `--name`).
-
-Er liest die App nur und läuft nie auf Produktion: eine Umgebung mit `production` wird abgelehnt (`env-denied`), weil der Snapshot ihre echten Daten ins Repository legte. Das Terminal nennt, was nicht übernommen werden konnte (ein Stylesheet einer anderen
-Herkunft ohne CORS, Frames, ein gescrollter Bereich, der im Snapshot oben steht). Offline aus `caw/design`
-gerendert sieht er aus wie die App, und gegen denselben Zustand beurteilt ist er ohne Abweichung erfüllt (gemessen am Beispiel
-errand und an ExtJS 6.5 Modern mit dem Theme Material). Daten bleiben, wie der Bildschirm sie zeigt; die
-[Datenregel](test-files.de.md#was-daten-sind) gilt für Entwurf und App gleich. Der Snapshot enthält die Daten dieses Zustands
-aus der Umgebung, auf der er lief: am besten eine Testumgebung.
-
-| Option | |
-|---|---|
-| `--name <name>` | Name der Seite unter `caw/design`, einfache Teile (`ticket-formular`, `screens/ticket`), nicht unter `assets/`. |
-| `--json` | Das Ergebnis als eine JSON-Zeile: `ok`, `file`, `assets` (nur wenn Dateien geschrieben wurden), `files`, `notes`, `report` (oder `reason`). |
-| `--start`, `--overlay[=<teile>]`, `--step-timeout <dauer>` | Wie bei `run`. |
-
-Exit-Codes: `0` geschrieben, `1` der Weg zum Schritt ist gescheitert (der Bericht nennt den Schritt), `2` der Snapshot ließ
-sich nicht schreiben, `3` ungültige Eingabe. Aus deiner Session: `caw_design` `{action: "snapshot", test, step, file?, env?}`.
 
 ## role
 
@@ -450,13 +399,12 @@ Startet Claude Code über `.mcp.json` (`claude mcp add caw --scope project -- np
 | `caw_role` | Rollen als Daten (`list`), eine neue in der Config mit ihren Variablennamen (`add`, `name`; `caw/.env` füllt der Mensch), eine gespeicherte Sitzung (`login`), `remove`; nie Benutzernamen oder Passwörter | nein |
 | `caw_config` | Config lesen oder geprüft ändern (`patch`, `dryRun`). Ein Patch, der den `overlay`-Block hinzufügt oder entfernt, ändert die Tool-Liste. Abgelehnt: Befehle (`start`, `stop`, `reset`, `ready`, `lintCommand`, Overlay-`start`), Umgebungs-Schalter, `browser.executablePath`, `sandboxImage`, `sandboxUser`, `agent.mode`; die ändert die Session in der Datei, wo du den Diff siehst | nein |
 | `caw_validate` | `validate` als Daten; Entwürfe aus `caw/drafts` unter `drafts` | nein |
-| `caw_list` | `list` als Daten; Entwürfe unter `drafts`, jeder mit `red` (`{ step, run, head, dirty? }` oder `null`) und, wie in `caw_status`, `phase` und `next` (ein Zielbild-Entwurf mit `origin: design`) | nein |
+| `caw_list` | `list` als Daten; Entwürfe unter `drafts`, jeder mit `red` (`{ step, run, head, dirty? }` oder `null`) und, wie in `caw_status`, `phase` und `next` | nein |
 | `caw_reproductions` | Die Nachstellungen in `.caw/runs`, die neueste zuerst: `runId`, `date`, `ref`, `status`, `reproduced`, `observed`, `expected`, `cause`, `covered`, `draft`, `phase`, `next`, `report`; `refs` (Liste) behält nur diese und nennt Refs ohne Lauf als `missing` (nie gelaufen oder durch `keepRuns` gelöscht), `since` (ISO-Datum) behält neuere Läufe | nein |
-| `caw_design` | Zielbilder unter `caw/design`: `snapshot` führt `design snapshot` aus (`test`, `step`, `file`, `env`; über ein Design, das ein Schritt nennt, nur mit `personAsked: true`); `put` schreibt `design/<name>.html`, nachdem Name, Größe und dass es eine HTML-Seite ist geprüft sind, mit `stylesFrom` (ein Snapshot) die eigenen Stylesheets durch die des Snapshots ersetzt, und ersetzt ein Design, das ein Schritt nennt, nur mit `personAsked: true`; `list` liefert die Entwurfsdateien und die Schritte, die sie nennen; `link` setzt oder entfernt `design:` an einem Schritt von `caw/tests/<test>.yaml`, oder des Entwurfs `caw/drafts/<test>.yaml`, wenn es diesen Test nicht gibt (mit `personAsked: true`, nur auf Wunsch des Menschen) | nein |
 | `caw_overlay` | Nur mit `overlay`-Block: `action: status` (`overlay status` im Prozess, schnell), `check` oder `apply` (`overlay check`, `--apply`; wartet bis zu 3 Minuten); `env`, `part` | nein |
 | `caw_attach` | Diese Session verbinden: liefert ihren Schlüssel und den Befehl, den sie mit dem Monitor-Werkzeug startet; jede Chat-Nachricht und jede Aufgabe eines verbundenen Fensters erreicht die Session dann als Zeile. |
-| `caw_start` | `run`, `record`, `open` oder `reproduce` mit dieser Session verbunden starten (`--attach=<key>`) (`reproduce`: `bug`, `from`, `role`, `env`, `ref`, `headless`; `test`, `env`, `step`, `overlay`, `headless`, `learn`, `start`, `reset` oder `args`; `step` bei `record` und `open`, nur mit `test`; `promote` bei `run` eines Entwurfs; `strict` bei `run`; `design` bei `open`). Mit `overlay` prüft es zuerst den lokalen Code-Server: `down`, `wrong-app` oder `stale` liefert `state`, `url`, `start` und `partDir`, statt zu starten; `moved` startet mit `--overlay <foundUrl>`. Nie `--start` zusammen mit `overlay`: Die Session startet den lokalen Code-Server selbst, nachdem sie dich gefragt hat. `start` und `reset` führen die konfigurierten Befehle der Umgebung aus | nur deine Session |
-| `caw_status` | Wartet ein Lauf auf die Sitzung? Letzte Zeilen der Ausgabe; Ergebnis und Artefakte des letzten Laufs als Daten; zu einer Nachstellung mit Entwurf und einem Lauf eines Entwurfs dessen `phase` und `next` (ein Zielbild-Entwurf mit `origin: design` und den Phasen `draft`, `red`, `green`, `adopted`). Eine Karte, auf die der Lauf wartet, kommt als `waiting.decision` (`id`, `context`, `options` je mit `gate`, Zustand `deciding`), die ein Lauf ohne Fenster offen ließ als `openDecision`; `next.decision` eines Entwurfs nennt die Karte des Fensters in seiner Phase. `wait` (bis 120 s) antwortet, sobald der Lauf die Sitzung braucht, endet oder etwas Neues meldet | nein |
+| `caw_start` | `run`, `record`, `open` oder `reproduce` mit dieser Session verbunden starten (`--attach=<key>`) (`reproduce`: `bug`, `from`, `role`, `env`, `ref`, `headless`; `test`, `env`, `step`, `overlay`, `headless`, `learn`, `start`, `reset` oder `args`; `step` bei `record` und `open`, nur mit `test`; `promote` bei `run` eines Entwurfs; `strict` bei `run`). Mit `overlay` prüft es zuerst den lokalen Code-Server: `down`, `wrong-app` oder `stale` liefert `state`, `url`, `start` und `partDir`, statt zu starten; `moved` startet mit `--overlay <foundUrl>`. Nie `--start` zusammen mit `overlay`: Die Session startet den lokalen Code-Server selbst, nachdem sie dich gefragt hat. `start` und `reset` führen die konfigurierten Befehle der Umgebung aus | nur deine Session |
+| `caw_status` | Wartet ein Lauf auf die Sitzung? Letzte Zeilen der Ausgabe; Ergebnis und Artefakte des letzten Laufs als Daten; zu einer Nachstellung mit Entwurf und einem Lauf eines Entwurfs dessen `phase` und `next`. Eine Karte, auf die der Lauf wartet, kommt als `waiting.decision` (`id`, `context`, `options` je mit `gate`, Zustand `deciding`), die ein Lauf ohne Fenster offen ließ als `openDecision`; `next.decision` eines Entwurfs nennt die Karte des Fensters in seiner Phase. `wait` (bis 120 s) antwortet, sobald der Lauf die Sitzung braucht, endet oder etwas Neues meldet | nein |
 | `caw_decide` | Beantwortet die wartende Entscheidung wie ein Knopf: `decision`, `option`, `run` (Standard: der letzte), `message` (nur `revise` bei `plan.approve`). Eine `free`-Option darf die Session beantworten; eine `human`-Option nur mit Zustimmung des Menschen, als Formular über den Client (MCP-Elicitation) erfragt, und ohne das abgelehnt mit dem Weg von Hand. Die erste Antwort gilt, Fenster oder Session; das Fenster zeigt „von der Session beantwortet“. Die Antwort trägt einen Nachweis, den nur dieser MCP-Server erzeugen kann; eine auf anderem Weg geschriebene Antwortdatei wird ignoriert ([Anleitung](guide.de.md#entscheidungen-aus-deiner-session)) | nein |
 | `caw` | Die Agenten-Befehle (`snapshot`, `click`, `plan`, `finish`, …) | im Lauf |
 | `caw_selection` | Das Element, das du mit `/element` im Chat der Werkbank gewählt hast | nein |

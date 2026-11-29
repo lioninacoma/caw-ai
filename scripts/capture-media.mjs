@@ -10,10 +10,9 @@
 //   develop    open first-errand@S3, /element on the disabled "Add todo", the agent answers with file and line
 //   reproduce  caw reproduce of the search bug, the end card says "Reproduced"
 //   create     a new test described in the chat: the plan, approved, recorded, the check run, adopted (short)
-//   design     S4 pending with a target design: the run names it ready to record, record @S4, the check run is green
 //   audit      caw audit names the check S4 got in place of the old one
 //   ci         the regression again: run --all headless, JUnit types the failure by caw's assessment (app)
-// --parts runs only some of them, to try one (audit finds the changed check only after design). The terminal parts show the
+// --parts runs only some of them, to try one. The terminal parts show the
 // real output of the command, run in the project.
 // The stills come from the same flows, in windows of the video's size, so they have its zoom: plan (create), triage and fix
 // (breaks), reproduce, states (the F1 dialog), develop. --media writes the WebP files elsewhere than docs/media.
@@ -38,7 +37,7 @@ const option = (name, fallback) => (args.includes(name) ? args[args.indexOf(name
 const scene = option('--scene', 'all');
 const media = option('--media', join(repo, 'docs/media'));
 const out = option('--out', join(tmpdir(), 'caw-media'));
-const PARTS = ['breaks', 'develop', 'reproduce', 'create', 'design', 'audit', 'ci'];
+const PARTS = ['breaks', 'develop', 'reproduce', 'create', 'audit', 'ci'];
 /** Each still and the flow it comes from. */
 const STILLS = { plan: 'create', triage: 'breaks', fix: 'breaks', reproduce: 'reproduce', states: 'states', develop: 'develop' };
 const SCENES = ['main', 'stills', 'all', ...Object.keys(STILLS)];
@@ -532,44 +531,6 @@ const flows = {
                     await sleep(1200);
                     await cam.hold(bench);
                 }
-            }),
-        });
-    },
-    // S4 not recorded yet, with the target design it should end on: the run passes and names it ready to record; recorded, its
-    // check run judges the screen against the design and is green.
-    design: async (p, { cam, windows }) => {
-        const testFile = join(p.dir, 'caw/tests/first-errand.yaml');
-        const recordingFile = join(p.dir, 'caw/recordings/first-errand.yaml');
-        const test = readFileSync(testFile, 'utf8');
-        const s4 = test.indexOf('  - id: S4');
-        if (s4 === -1) throw new Error('first-errand has no S4');
-        writeFileSync(testFile, `${test.trimEnd()}\n    design: design/todo-detail.html\n    needs: ["getByRole('list', { name: 'Todos', exact: true })"]\n`);
-        const recording = readFileSync(recordingFile, 'utf8');
-        const from = recording.indexOf('  - id: S4');
-        const to = recording.indexOf('knownMessages:');
-        if (from === -1 || to === -1) throw new Error('the recording of first-errand has no S4');
-        writeFileSync(recordingFile, `${recording.slice(0, from)}${recording.slice(to)}`);
-        const pendingRun = cawIn(p.dir, 'run', 'first-errand', ...ENV, '--headless');
-        if (pendingRun.code !== 0) throw new Error(`the run with S4 pending failed:\n${pendingRun.text}`);
-        await cam.insert(await terminal(cam.dir ?? out, [{ command: 'npx caw run first-errand --env local --headless', output: pendingRun.text, hold: 3 }]));
-        await record(p.dir, ['first-errand@S4', ...ENV, ...LOCAL], {
-            interactive: true,
-            ...agent({ run: 'plan-it' }),
-            onChatOpen: windows(async (chat, which) => {
-                const bench = benchOf(chat);
-                // Both windows: their start, then a cut. In the first S1 to S3 replay and the agent records S4 (an unchanged
-                // plan needs no approval); it closes on its own when the check run opens.
-                await sleep(1500);
-                await cam.hold(bench);
-                if (which === 1) return;
-                // The check run's window: S4 green, its design met; adopted.
-                const adopt = chat.locator('#choices button.primary', { hasText: 'Adopt' });
-                await adopt.waitFor({ timeout: AGENT_MS });
-                await cam.follow(bench);
-                await sleep(2500);
-                await adopt.click();
-                await sleep(1200);
-                await cam.hold(bench);
             }),
         });
     },

@@ -60,7 +60,6 @@ Commands:`,
                                          passing without them
       [--promote]                        A draft from caw/drafts: when it passes and so does run --all on the same
                                          environment, it moves to caw/tests and the run folder gets fix-report.md
-                                         (a design draft: its design met, design-report.md)
       [--start]                          Start the environment with its start command if it doesn't answer, stop it at
                                          the end; with --overlay also the parts' local code servers
       [--reset] | [--no-reset]           The environment's reset runs once before the first writing test; --reset
@@ -102,14 +101,6 @@ Commands:`,
                                          caw never looks it up
       [--headless]                       No window
       [--agent local|docker] [--attach [<key>]]`,
-    'cli.help.design': `  design snapshot <test>@<S4>            The screen at the entry of S4 (headless, like open, no chat, learns nothing) as a
-      [--env <name>] [--name <name>]     design page caw/design/<name>.html (default <test>-S4) with the app's own
-                                         stylesheets, fonts and images under caw/design/assets/<name>/. The starting
-                                         point for a draft in the app's style; only reads the app
-      [--replace]                        Replace a design a step links (otherwise refused)
-      [--json]                           The result as one JSON line
-      [--start] [--step-timeout <duration>]  as for run
-      [--overlay[=<parts>]]              as for run`,
     'cli.help.list': `  list [<test>]                          Tests with environments, recording state (recorded, stale, not recorded) and
                                          whether they write; with <test> one line per step`,
     'cli.help.validate': '  validate                               Check config and tests offline, without browser or {agent} (CI, pre-commit)',
@@ -176,7 +167,6 @@ Exit codes: 0 pass, 1 fail, 2 error (environment), 3 rejected (input), 4 needs r
     // The synopsis per command, shown below a usage error.
     'cli.synopsis.init': 'caw init [--url <address>] [--env <name>] [--language <code>] [--explore-only] [--login | --no-login] [--yes] [--from <file>] [--offline] [--insecure-tls] [--allow-http] [--no-mcp]',
     'cli.synopsis.export': 'caw export <test> [--env <name>] [--out <dir>]',
-    'cli.synopsis.design': 'caw design snapshot <test>@<S4> [--env <name>] [--name <name>] [--replace] [--json]',
     'cli.synopsis.reproduce': 'caw reproduce "<bug report>" | --file <file> | -  [--env <name>] [--role <role>] [--from <test>[@<S4>]] [--ref <id>] [--headless] [--agent local|docker] [--attach [<key>]]',
     'cli.descriptionMissing': 'The description is empty. It says what the test shall prove.',
     'cli.descriptionLong': 'The description is longer than {max} characters.',
@@ -208,18 +198,6 @@ Exit codes: 0 pass, 1 fail, 2 error (environment), 3 rejected (input), 4 needs r
     'cli.synopsis.record': 'caw record <test> [--env <name>] [--role <role>] [--headless]  or  caw record <test>@<S4> [--env <name>] [--agent local|docker | --attach [<key>]]',
     'cli.synopsis.open': 'caw open [--env <name>] [--role <role>]  or  caw open <test>[@<S4>] [--env <name>] [--agent local|docker | --attach [<key>]]',
     'cli.synopsis.overlay': 'caw overlay status|check [--env <name>] [--part <part>] [--apply] [--start] [--json]',
-    'cli.designAction': 'design knows snapshot: caw design snapshot <test>@<S4> [--env <name>] [--name <name>] [--replace] [--json]. Not: "{action}".',
-    'cli.designSnapshotProduction': '{target} is production: a snapshot would put its real data into caw/design. Take it on a development or test environment.',
-    'cli.designSnapshotReplace': '{file} is the target design of {steps}: a snapshot onto it changes what they are judged against. Replace it with --replace, or take the snapshot under another name with --name <name>.',
-    'cli.designSnapshotStep': 'design snapshot needs a step: caw design snapshot {test}@S2 takes the screen at the entry of S2.',
-    'cli.designSnapshotName': '"{name}" is no name for a design page: plain segments (letters, digits, - _ .), e.g. --name order-form, not under assets/.',
-    'cli.designSnapshotWritten': ({ file, count, assets }) => `Snapshot written: ${file}, ${count > 0 ? `${count} files in ${assets}` : 'without external stylesheets or files'}. Draft from it: keep its markup and classes, add only what is new.`,
-    'cli.designSnapshotNotReached': 'No snapshot: the run did not reach the entry of {step} of {test}. Report: {report}',
-    'cli.designSnapshotNote.sheet': 'A stylesheet of another origin could not be read (no CORS) and is missing: {detail}',
-    'cli.designSnapshotNote.file': 'A file the page references was not stored; offline it is missing: {detail}',
-    'cli.designSnapshotNote.limit': 'Snapshot limit reached, not stored: {detail}',
-    'cli.designSnapshotNote.frame': 'A frame is kept empty (its content is not part of the snapshot): {detail}',
-    'cli.designSnapshotNote.scroll': 'Scrolled content ({detail}) shows from the top in the snapshot.',
     'cli.usageLine': 'Usage: {synopsis}',
     'cli.errorCode': '(code: {code}, exit {exit})',
     'cli.reportOutside': '--report {kind}={file} must name a file inside the project.',
@@ -386,7 +364,7 @@ Exit codes: 0 pass, 1 fail, 2 error (environment), 3 rejected (input), 4 needs r
     'cli.modeCi': 'no chat, because the variable CI is set',
     'cli.modeChat': 'with chat{advice}',
     'cli.modeLearnsNo': 'no',
-    'cli.modeLearnsYes': 'yes, missing baselines into {file}; effects and looks learn in .caw/learning and go into it once frozen',
+    'cli.modeLearnsYes': 'yes, missing baselines into {file}; effects learn in .caw/learning and go into it once frozen',
     'cli.modeAdvice': ' and advice from {agent} (--explain, uses tokens)',
     'cli.changed': 'Changed: {files}',
     'cli.changedWhat': '{file} ({what})',
@@ -416,14 +394,9 @@ Exit codes: 0 pass, 1 fail, 2 error (environment), 3 rejected (input), 4 needs r
     'cli.failedHint': '{step} failed. Find the cause in a run with chat: {caw} run {test} --env {target}',
     'cli.failedHintNoAgent': '{step} failed. A run with chat finds the cause, on an environment where {agent} may work (here: {environments}).',
     'cli.untilHint': 'Up to the entry of the step: {caw} open {test}@{step} --env {target}',
-    'cli.failedHintDesign': '{step} does not match its target design: the app must change, not the test. Build it, then check again: {caw} run {test} --env {target}',
-    'cli.untilHintDesign': 'The step beside its design, with the deviations: {caw} open {test}@{step} --env {target} --design',
     'cli.pendingSteps': ({ ids, count, test, step, target }) => (count === 1
         ? `Pending, not recorded yet: ${ids}. It did not run. Record it: {caw} record ${test}@${step} --env ${target}`
         : `Pending, not recorded yet: ${ids}. They did not run. Record them: {caw} record ${test}@${step} --env ${target}`),
-    'cli.pendingStepsNotReady': ({ ids, count, step }) => (count === 1
-        ? `Pending, not recorded yet: ${ids}. It did not run. ${step} is not ready to record yet: what is missing stands above.`
-        : `Pending, not recorded yet: ${ids}. They did not run. ${step} is not ready to record yet: what is missing stands above.`),
     'cli.recordExists': 'Test {test} already exists, its metadata stays. --role and --read-only must match the file or be left out.',
     'cli.recordHeadless': 'Recording {test} on {env} without a window: {agent} follows the test plan; caw takes only what changes nothing the test checks (the unchanged plan, adopting the same plan, a draft\'s red proof). Anything else stops the run, writes nothing and exits 5.',
     'cli.recordHeadlessPlan': 'record --headless needs a test with a plan: {file} has none. Without a window nobody shows or describes a new test; record it with a window: {command}.',
@@ -621,8 +594,6 @@ Exit codes: 0 pass, 1 fail, 2 error (environment), 3 rejected (input), 4 needs r
     'cli.uiStatus.pass': 'Passed.',
     'cli.uiStatus.fail': 'Failed.',
     'cli.uiStatus.error': 'Error.',
-    'cli.uiDesignMet': 'design met',
-    'cli.uiReplayedTo': 'Replayed up to {step} to show its target design; neither the test nor the design is judged here.',
     'cli.uiStepsPassed': ({ passed, total }) => `${passed} of ${total} ${total === 1 ? 'step' : 'steps'} passed.`,
     'cli.uiWarningCount': ({ count }) => `${count} ${count === 1 ? 'warning' : 'warnings'}`,
     'cli.uiReportLabel': 'report',
@@ -703,14 +674,8 @@ Exit codes: 0 pass, 1 fail, 2 error (environment), 3 rejected (input), 4 needs r
     'cli.audit.kind.config-message-selectors': 'messageSelectors no longer watches: {list}.',
     'cli.audit.kind.config-effects-fail': 'effects.fail no longer fails a step for: {list}.',
     'cli.audit.kind.config-guarded': 'Guarded settings changed (commands caw runs, what may run where): {list}.',
-    'cli.audit.kind.config-visual-ignore': 'visualIgnore leaves more areas out of every look: {list}.',
     'cli.audit.kind.config-ready-ignore': 'readyIgnore no longer waits for more areas to get quiet: {list}.',
-    'cli.audit.kind.config-design-fail': 'design.fail no longer fails a step for: {list}.',
     'cli.audit.kind.action-removed': 'Action {number} of {step} ({action}) was removed: the step no longer does it.',
-    'cli.audit.kind.design-removed': '{step} is no longer judged against its target design {file}.',
-    'cli.audit.kind.design-changed': '{step} is judged against another target design: {was} → {now}.',
-    'cli.audit.kind.design-file-changed': ({ file, step, structure = 0 }) => `The target design ${file} of ${step} was changed or removed: the step is judged against something else from now on.${structure > 0 ? ` It has ${structure} more ${structure === 1 ? 'area' : 'areas'} with data-caw-match="structure": inside, looks, gaps and sizes are no longer judged.` : ''}`,
-    'cli.audit.kind.look-forgotten': 'The learned look of {step} was dropped while look: true stays: until it is learned again, a step that looks different does not fail.',
     'cli.summaryWritten': 'Summary: {file}',
     'cli.jsonWritten': 'JSON report: {file}',
     'cli.modeUrl': 'Address from {variable}: {url}.',
@@ -729,11 +694,10 @@ Exit codes: 0 pass, 1 fail, 2 error (environment), 3 rejected (input), 4 needs r
     'cli.listDrafts': 'Drafts in {dir} (not in run --all until promoted):',
     'cli.listDraftRed': 'red at {step} (run {run})',
     'cli.listDraftGreen': 'green at {step}, ready to promote',
-    'cli.listDraftDesign': 'target design: {state}',
     'cli.listDraftNotRed': 'recorded, not red yet',
     'cli.validateDrafts': '{count} draft(s) in {dir} checked as well.',
     'cli.draftGreen': 'The draft passes now, also {step}: the bug is fixed. Promote it once the regression tests pass too: {caw} run {test} --promote --env {target}',
-    'cli.promoteNoDraft': 'There is no draft {test} in {dir}. --promote moves a draft (from caw reproduce or written for a target design) to caw/tests.',
+    'cli.promoteNoDraft': 'There is no draft {test} in {dir}. --promote moves a draft (from caw reproduce) to caw/tests.',
     'cli.promoteExists': '{file} exists already. Rename the draft or the test; --promote never overwrites a test.',
     'cli.promoteNotRecorded': '{test} is not fully recorded: record it first with {caw} record {test}. Nothing promoted.',
     'cli.promoteNotRed': '{test} was never shown red: without the red run there is no proof the test catches the bug. Record it while the bug is there: {caw} record {test}. Nothing promoted.',
@@ -752,16 +716,4 @@ Exit codes: 0 pass, 1 fail, 2 error (environment), 3 rejected (input), 4 needs r
     'cli.fixReport.knownDropped': 'Dropped (shown only while red): {list}',
     'cli.fixReport.knownKept': 'Kept: {list}',
     'cli.fixReport.knownNone': 'None shown.',
-    'cli.designReport.title': 'Design report: {test}',
-    'cli.designReport.red': 'Red at {step}: target design {design} not met ({count} deviation(s)), run {run}, commit {head}',
-    'cli.designReport.redUnknown': 'Red at {step}: target design {design} not met, run {run}, commit {head}',
-    'cli.designReport.green': 'Green: run {run}, target design met',
-    'cli.designGreen': 'The draft meets its target design at {step}. Adopt it once the regression tests pass too: {caw} run {test} --promote --env {target}',
-    'cli.designAdopted': '{test} adopted: {files}. Design report: {report}',
-    'cli.promoteDesignNotRed': '{test} was never shown red: without a run that judged its target design not met there is no proof the test catches what is missing. Run it while the design is not built: {caw} run {test}. Nothing adopted.',
-    'cli.promoteDesignNotMet': '{test} does not meet its target design at {step} yet. Nothing adopted.',
-    'cli.changedLooks': 'look {ids}',
-    'cli.audit.kind.look-adopted': 'A person adopted a new look for {step} on {day}: its styles count from now on.',
-    'cli.audit.kind.look-on': '{step} now learns and compares its look (look: true).',
-    'cli.audit.kind.look-off': '{step} no longer compares its learned look (look: true removed): a step that looks different no longer fails.',
 };

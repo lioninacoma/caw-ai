@@ -8,7 +8,7 @@
 
 > `caw` · *Context-Aware Web Testing*
 >
-> **Zielbild-getriebene Entwicklung für Web-Apps: Erst kommt der Test, caw prüft ihn ohne KI.**
+> **Zielgetriebene Entwicklung für Web-Apps: Erst kommt der Test, caw prüft ihn ohne KI.**
 >
 > Der Testplan ist die Spezifikation, in normaler Sprache, bevor es den Bildschirm gibt. caw prüft ihn ohne KI, bis deine App
 > das Ziel erreicht, und hält ihn danach als Regressionstest. Es ordnet einen Fehlschlag ohne KI der App, der Umgebung oder dem
@@ -23,7 +23,6 @@
 - [Fehler nachstellen](#fehler-nachstellen)
 - [Jeden Zustand erreichen und entwickeln](#jeden-zustand-erreichen-und-entwickeln)
 - [Ein Rahmen für den Agenten](#ein-rahmen-für-den-agenten)
-- [Visuelle Prüfungen](#visuelle-prüfungen)
 - [Aus Claude Code steuern](#aus-claude-code-steuern)
 - Nachschlagen: [Voraussetzungen](#voraussetzungen), [Befehle](#häufige-befehle), [CI](#in-ci), [Config](#config),
   [Daten und Datenschutz](#daten-und-datenschutz), [Was caw nicht ist](#was-caw-nicht-ist), [FAQ](#faq),
@@ -41,8 +40,8 @@ läuft auf Playwright. caw ergänzt, was generierter Testcode nicht mitbringt:
 - **Urteil ohne KI.** Ein Fehlschlag wird anhand von Requests, Konsole und gelernten Wirkungen als Test, App oder Umgebung
   eingeordnet (oder als unklar); haben fünf gesunde Läufe die Wirkungen eines Schritts gelernt, lassen geänderte
   Bedienelemente oder Konsolenmeldungen ihn standardmäßig scheitern.
-- **Ein Ziel vor dem Bildschirm.** Noch nicht gebaute Schritte bleiben offen, mit Zielbild und dem, was auf der Seite sein muss.
-  Läufe sagen ohne KI, wann ein Schritt bereit zum Aufnehmen ist, und messen seinen Bildschirm nach der Aufnahme am Zielbild.
+- **Ein Ziel vor dem Bildschirm.** Noch nicht gebaute Schritte bleiben offen: Läufe spielen den Rest ab und nennen sie, und du
+  nimmst sie auf, sobald der Bildschirm gebaut ist.
 - **Ein Rahmen für den Agenten** (wenn caw ihn startet): nur lesende Werkzeuge oder ein Container mit Firewall, ein Browser,
   der nur deine Umgebungen erreicht, Produktion nur lesend.
 - **Zustände, nicht nur Tests.** Jeder Schritt jedes Tests ist ein Ort, den du öffnen, von dem aus du einen Fehler nachstellen
@@ -121,33 +120,24 @@ steps:
     name: Einplanen
     do: Öffne die Aufgabe und verschiebe sie auf "Tomorrow".
     expect: 'Die Aufgabe zeigt "When: Tomorrow".'
-    design: design/todo-detail.html
-    needs: ["getByRole('list', { name: 'Todos', exact: true })"]
 ```
 
 Jede Prüfung gehört zu ihrem erwarteten Ergebnis. Solange die Erwartung bleibt, muss ein Agent, der den Schritt behebt oder neu
 aufnimmt, die Prüfung behalten: Sonst lehnt caw die Aufnahme ab. Willst du eine Prüfung bewusst ändern, änderst du das
 erwartete Ergebnis.
 
-**Zielbilder.** Schreib die nächsten Schritte, bevor die App sie kann. Schritte am Ende, die noch nicht aufgenommen sind, bleiben
-offen: `run` spielt den Rest ab, besteht und nennt sie. Ein Schritt kann den Bildschirm nennen, auf dem er enden soll
-(`design:`, eine `.html` in `caw/design`), und was auf der Seite sein muss, bevor er aufgenommen werden kann
-(`needs:`). Beides schreiben nur Menschen. Ein Lauf prüft die `needs` des ersten offenen Schritts und meldet „S4 ist bereit zum
-Aufnehmen“, sobald sie da sind. Ist S4 aufgenommen, beurteilt jeder Lauf seinen Bildschirm ohne KI, nachdem seine Prüfung
-bestanden hat (Bedienelemente, Überschriften, einige Stile je Bedienelement): Ist das Zielbild nicht
-erreicht, scheitert der Schritt mit kind `design`, bis der Bildschirm passt. `caw open <test>@S4 --design` legt das Zielbild über
-die App.
+**Offene Schritte.** Schreib die nächsten Schritte, bevor die App sie kann. Schritte am Ende, die noch nicht aufgenommen sind, bleiben
+offen: `run` spielt den Rest ab, besteht und nennt sie; mit `--strict` scheitert der Lauf stattdessen mit Exit 4.
 
 ```bash
-npx caw run first-errand --env local              # S1–S3 laufen, S4 offen; „bereit zum Aufnehmen“, sobald seine needs da sind
-npx caw open first-errand@S4 --design --env local # das Zielbild über der App, die Abweichungen darunter
+npx caw run first-errand --env local              # S1–S3 laufen, S4 offen
 npx caw record first-errand@S4 --env local        # S4 aufnehmen, sobald der Bildschirm gebaut ist
 ```
 
 Eine Aufnahme speichert jedes Ziel als Playwright-Locator (Rolle, Name, Label, Text) neben dem Plan. Ein Test läuft auf jeder
 Umgebung, zu der er passt (lokaler Dev-Server, Staging, ein CI-Stack, den caw selbst startet), schreibende Tests nur dort, wo
 Schreiben erlaubt ist. Details: [Handbuch](docs/guide.de.md#tests-in-normaler-sprache-einmal-aufnehmen-ohne-ki-abspielen),
-[Zielbild](docs/guide.de.md#gegen-ein-zielbild-entwickeln), [offene Schritte](docs/test-files.de.md#offene-schritte).
+[offene Schritte](docs/test-files.de.md#offene-schritte).
 
 ## Test, App oder Umgebung, ohne KI
 
@@ -248,19 +238,10 @@ Browser nur deine Umgebungen, `allowHosts` und `thirdPartyHosts`; alles andere w
   danach und schreibt sie nie, und das Passwort wird in allem, was der Agent bekommt, maskiert.
 - **Produktion wird nur gelesen:** Ein Lauf auf Produktion sendet keine schreibenden Requests, und Produktions-Hosts sind von
   jeder anderen Umgebung aus unerreichbar. Grenzen: Nachrichten über einen WebSocket und Produktion, die per IP-Adresse erreicht
-  wird, sind nicht gesperrt ([Grenzen](docs/guide.de.md#grenzen), [Sandbox-Grenzen](docs/guide.de.md#sandbox-grenzen)).
+  wird, sind nicht gesperrt ([Sandbox-Grenzen](docs/guide.de.md#sandbox-grenzen)).
 
 Anmeldung: Anmeldeformulare, Einmalcodes, Schritte bei einem Identitätsanbieter (etwa Keycloak), HTTP Basic, gespeicherte
 Sitzungen. Was die Maske kann und was nicht: [Daten und Datenschutz](#daten-und-datenschutz).
-
-## Visuelle Prüfungen
-
-- **Je Schritt:** `look: true` an einem Schritt (das setzen nur Menschen) lernt sein Aussehen: Stilzeilen je Rolle über zwei
-  bestandene Läufe. Eine spätere Änderung lässt den Schritt mit kind `visual` scheitern; **Neuen Look übernehmen** im Chat
-  übernimmt sie, und `caw audit` nennt das. Nach `caw record` schlägt der Prüflauf Schritte vor, deren Bildschirm keine Daten
-  vom Server zeigt.
-
-Details: [Visuelle Regression](docs/guide.de.md#visuelle-regression).
 
 ## Aus Claude Code steuern
 
@@ -314,7 +295,6 @@ Claude Code weiter.
 | Den Agenten ein Fehlerticket nachstellen lassen | `caw reproduce "<ticket>" --env local` |
 | Einen grünen Entwurf zum Regressionstest machen | `caw run <entwurf> --env local --promote` |
 | Die App an den Anfang eines Schritts bringen und dort weiterentwickeln | `caw open <test>@S3 --env local` |
-| Das Zielbild eines Schritts über die App legen | `caw open <test>@S4 --design --env local` |
 | Die App öffnen, ohne Test | `caw open --env local` |
 | Den Agenten Fehler sofort erklären lassen | `caw run <test> --env local --explain` |
 | Auflisten, was seit einem Branch Tests geschwächt hat | `caw audit origin/main` |
@@ -392,7 +372,7 @@ weitergeben kann, was sie sieht. Ohne Agent (Wiedergaben, CI) laden Seiten von j
 
 - Ein autonomer Agent für exploratives Testen: Der Agent folgt deinem Plan oder deinem Fehlerticket.
 - Eine Playwright-IDE: Du schreibst keine Locators und keinen Code (`caw export` ist der Ausweg).
-- Ein Dienst für visuelle Tests ganzer Websites: Visuell geprüft werden nur Schritte mit `look: true` oder einem Zielbild.
+- Ein Dienst für visuelle Tests: caw vergleicht keine Screenshots und keine Stile.
 - Ein Werkzeug für API-, Last- oder Sicherheitstests: Schritte prüfen, was ein Nutzer im Browser sieht und tut.
 - Ein Cross-Browser-Grid: nur Chromium.
 - Ein Framework für Netzwerk-Mocks: Tests laufen gegen das echte Backend.
@@ -441,7 +421,7 @@ Playwright-Code; `caw export` macht aus einem Test einen, wenn du aussteigen wil
 - [Handbuch](docs/guide.de.md): jedes Feature im Detail, Agenten, Werkbank, Chat, Einordnung von Fehlern, Sandbox
 - [Befehle](docs/commands.de.md): jeder Befehl und jede Option, Exit- und Fehlercodes
 - [Konfiguration](docs/configuration.de.md): `caw.config.json`, Umgebungen, Anmeldung, Rollen, `caw/.env`, `caw.md`
-- [Testdateien](docs/test-files.de.md): Format von Testplan und Aufnahme, offene Schritte, Zielbilder, Platzhalter
+- [Testdateien](docs/test-files.de.md): Format von Testplan und Aufnahme, offene Schritte, Platzhalter
 - Erweiterungen: [Overlay](docs/extensions/overlay.de.md) (lokaler Code auf einer ausgelieferten Umgebung), [ExtJS](docs/extensions/extjs.de.md)
 
 ## Mitmachen

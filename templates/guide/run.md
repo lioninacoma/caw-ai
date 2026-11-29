@@ -9,8 +9,7 @@ project folder (on Windows from PowerShell). Report the result including the pat
   `--explain` (only on such environments, not in CI) the agent gives recommendations right away on errors or warnings; that costs
   tokens, so add it only if the person wants it. Outside CI every run writes missing baselines into the recording and says so; in CI only `--learn` does.
   A step's effects (its controls, requests, answers and console) are learned over its first five healthy runs and then frozen:
-  no run changes them any more, only the person's "{{label:run.button.forgetEffect}}". While they learn (and a look over its two
-  runs) they live in `.caw/learning/<test>.json` on that machine, not in the recording: only the run that freezes them writes the
+  no run changes them any more, only the person's "{{label:run.button.forgetEffect}}". While they learn they live in `.caw/learning/<test>.json` on that machine, not in the recording: only the run that freezes them writes the
   recording, once, for the person to review and commit. One CI job never freezes them unless `.caw/learning` is cached. Pending steps (an unrecorded tail) do not
   fail a run; `--strict` makes them exit 4.
 - **CI:** `run --all --env <name> --headless` runs every test of that environment without chat. `--report junit=<file>`
@@ -18,7 +17,7 @@ project folder (on Windows from PowerShell). Report the result including the pat
   `--retry-env <n>` runs a test again only while it fails on the environment. `CAW_URL__<ENV>` points an environment at a
   preview address for one process (never production or an environment with `agent`). `caw audit <ref>` compares tests,
   recordings and config of the working tree with the merge base of `<ref>` and `HEAD` and exits 1 when a test got weaker (a check changed under an unchanged expected result,
-  a step removed, a retry added, a look taken off ...); a changed expected result is only listed.
+  a step removed, a retry added ...); a changed expected result is only listed.
 - **Reach a state** ("take me to where the cart is filled"): read `caw/tests/` and find the step `S<n>` the person wants to work
   in, the one after the step whose `expect` describes the state. `open <test>@S<n>` replays the steps before completely and of
   `S<n>` only its navigation, so the person lands at that step with its inputs open; `S<n>` is not judged. If `S<n>` has no

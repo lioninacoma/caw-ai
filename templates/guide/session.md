@@ -6,7 +6,7 @@ agent of its own: runs you start are attached to you (`--attach`, topic `attach`
 1. **Start:** `caw_start` with `command` (`run`, `record`, `open` or `reproduce`) and typed fields: `test`, `env`, `step` (e.g.
    `S3`, needs `test`: `record` re-records from there, `open` lands at its entry), `headless` (`run`, and `record` of a test
    with a plan: see 7.), `learn` and `promote` (only `run`; each only when the person asks), `strict` (only `run`: exit 4 while steps
-   are pending), `design` (only `open` with `test` and `step`: the comparison with the step's target design, topic `design`), `start`, `reset`; for `reproduce` `bug`, `from`, `role`, `ref` (topic `reproduce`). Or
+   are pending), `start`, `reset`; for `reproduce` `bug`, `from`, `role`, `ref` (topic `reproduce`). Or
    `args` as on the command line, not both. You are the agent: caw asks neither about tokens nor who demonstrates. `record`
    follows an existing plan without a demonstration; a new test without a plan starts with the person's demonstration,
    or with `description` from that text (topic `delta`).
@@ -21,10 +21,7 @@ agent of its own: runs you start are attached to you (`--attach`, topic `attach`
    answers there.
 4. **Write a test yourself:** write the plan (topic `tests`), check it with `caw_validate`, then `caw_start` with
    `command: "record"`: you follow the plan. Submit it unchanged with `plan`. A read-only plan you wrote needs no approval, the
-   person decides at the end whether the proven test is adopted; a writing or changed plan gets the approval card. A test
-   for a target design the person gave you ("write a test for this design"): topic `design`, "Write a test for a design"; a
-   link to a Design artifact: its artboard as a static page first, and in the app's style (same topic, "Take a draft from a
-   Design artifact"). A draft the person wants built test-first ("build it with TDD"): topic `design`, "Build a draft with TDD".
+   person decides at the end whether the proven test is adopted; a writing or changed plan gets the approval card.
 5. **Picked elements:** when the person picks an element with `/element` in the workbench chat while developing, `caw_selection`
    reads it: label, locator, component or source file and the step's requests. Start the code search there.
 6. **Reproduce a bug:** `caw_start` with `command: "reproduce"` and `bug`. You reproduce alone, without a plan or questions,

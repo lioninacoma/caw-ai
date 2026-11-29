@@ -5,7 +5,6 @@ const yamlMessage = (message) => String(message).replace(/\s*at line \d+, column
 
 export default {
 
-    // config.mjs: fragment from extends
 
     // config.mjs: URLs
     'config.origin.invalid': '"{value}" is not an address, e.g. "https://staging.example.com"',
@@ -107,7 +106,6 @@ export default {
     'config.patterns.invalid': '{key}: "{pattern}" is not a valid regular expression',
     'config.requestKeys': 'requestKeys must be a list of parameter names, e.g. ["action"], or top-level JSON body fields as json.<key>, e.g. ["json.method"]',
     'config.effects': 'effects.fail must be a list of {lists}, e.g. ["controls", "console"]',
-    'config.design': 'design.fail must be a list of {kinds} or [], e.g. ["target"]',
     'config.assetUrlPattern.group': '{key}: "{pattern}" needs a group ( ... ) that yields the file name as used in statics',
     'config.assetUrlPattern.type': '{key} must be a regular expression or a list of them, one per script source',
     'config.write.patch': 'The change must be an object, e.g. { "overlay": { "assetUrlPattern": ["…"] } }',
@@ -153,7 +151,6 @@ export default {
     'config.report.warning.retry': 'Retry',
     'config.report.warning.effect': 'Effect',
     'config.report.warning.note': 'Note',
-    'config.report.warning.design': 'Design',
     'config.report.decision.adopted': 'adopted',
     'config.report.decision.discarded': 'discarded',
     'config.report.decision.shown': 'shown',
@@ -220,7 +217,6 @@ export default {
     'config.report.note': 'Note: {note}',
     'config.report.pending': ({ ids, count }) => `Pending, not recorded yet: ${ids}. ${count === 1 ? 'This step' : 'These steps'} did not run.`,
     'config.report.results.header': '| Step | Expectation | Status | Evidence | Note |',
-    'config.report.designMet': 'Design met: {file}',
     'config.report.failures': 'Hard errors',
     'config.report.failures.at': ' at {at}',
     'config.report.warnings': 'Warnings',
@@ -315,11 +311,6 @@ export default {
     'config.test.knownMessages': 'knownMessages must be a list of strings or patterns {pattern: "<expression>"} with a valid expression.',
     'config.test.plan.heard': 'heard is a list of { note: H<n>, as: <{kinds}>, step: S<n> }; step only for note and retry.',
     'config.test.plan.object': 'The plan must be an object with notes and steps.',
-    'config.test.plan.humanOnly': '{key} is written only by a person into the test file, not in the plan; leave it out.',
-    'config.test.design': 'design names a file under design/ relative to the caw folder, ending in .html, e.g. design/order-form.html.',
-    'config.test.look': 'look is true or left out: true learns and compares the step\'s look (visual regression).',
-    'config.test.needs.list': 'needs is a list of locators, e.g. [\'getByRole("button", { name: "Save" })\'].',
-    'config.test.needs.locator': 'needs: {message}',
     'config.test.recordings.label': 'Recording',
     'config.test.recordings.object': 'The file must be an object with test and steps.',
     'config.test.recordings.stepId': 'Each entry needs a step ID like S1, the id of its step in the test file; if the recording was damaged, record the test again.',
@@ -449,12 +440,5 @@ export default {
     'config.report.proposals.item': '- {step}, action {number}: `{from}` → `{to}`',
     'config.test.redDraftOnly': 'red belongs to a draft in {dir} only: it proves the draft fails while the bug is there. Remove it here.',
     'config.test.red': 'red is { step, run, head?, dirty? }: a step of this draft, the run that showed it red, the commit checked out then (a short hash) and the files modified in the working tree then ([{ file, hash }]: path relative to the repository, git blob id or null when deleted).',
-    'config.test.originDraftOnly': 'origin belongs to a draft in {dir} only: it says the draft was written for a target design. Remove it here.',
-    'config.test.origin': 'origin is {origin} (a draft written for a target design), or leave it out (a draft from caw reproduce).',
-    'config.visual': 'visual must be an object with screenshots (true/false), e.g. { "screenshots": true }',
-    'config.visual.unknown': 'visual.{key} doesn\'t exist (allowed: {fields}){hint}',
-    'config.visualIgnore': 'visualIgnore must be a list of CSS selectors, e.g. ["#clock", ".avatar"]',
-    'config.test.visual': 'recording.visual needs runs (number), styles: [lines] and optionally basis and adopted (YYYY-MM-DD), as caw learns it.',
-    'config.report.warning.visual': 'Look',
     'config.report.warning.overlay': 'Local code',
 };

@@ -30,7 +30,7 @@ tested again without a click; once it passes, "{{label:run.button.promote}}". Wh
 before you start the next command.
 
 Drafts are not in `run --all`; `caw_list` and `caw_validate` list them under `drafts` (`caw_list` with `phase` and `next`). Never
-move or edit a draft from a reproduction yourself; a design draft (`origin: design`) is yours to write once (topic `design`).
+move or edit a draft from a reproduction yourself.
 
 **Tickets from another tool.** caw talks to no ticket system. When another MCP server in this session serves tickets and the
 person asks you to reproduce some, take one ticket at a time: its text as `bug`, its id as `ref` (up to 64 letters, digits and

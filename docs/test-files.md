@@ -63,9 +63,6 @@ Per step:
 | `expect` | yes | Exactly one result you can check. |
 | `note` | no | Context for this step only. |
 | `retry` | no | `{ times: 2, waitMs: 15000, from: S1 }`: reload and retry when the step fails for a known reason, e.g. a cold backend. Not for steps that submit data. |
-| `design` | no | Only written by a person: the step's target design, a file under `caw/design` relative to the caw folder (`design/order-form.html`), see [Target design](#target-design). |
-| `needs` | no | Only written by a person: locators that must be on the page before a pending step can be recorded, e.g. `['getByRole("button", { name: "Save" })']`. |
-| `look` | no | Only written by a person, by hand or by ticking a step the check run after a recording suggests: `true` learns the step's look and compares later runs against it ([visual regression](#visual-regression)). Only for steps whose screen shows fixed data. |
 
 Tips:
 
@@ -82,11 +79,11 @@ npx caw run create-ticket --env local       # exit 4: S2 changed, prints the rec
 npx caw record create-ticket@S2 --env local # re-record from S2 to the end, S1 stays
 ```
 
-`notes`, `role`, `writes`, `environments`, `start`, `retry`, `design`, `needs`, `look` and `caw/caw.md` are not part of the hash. To add a step at the end, write it and `record` the test from that step (`record <test>@S7`). From the step you name on, the agent may also delete, rename or reorder steps; the steps before it stay untouched.
+`notes`, `role`, `writes`, `environments`, `start`, `retry` and `caw/caw.md` are not part of the hash. To add a step at the end, write it and `record` the test from that step (`record <test>@S7`). From the step you name on, the agent may also delete, rename or reorder steps; the steps before it stay untouched.
 
 ## Pending steps
 
-Steps you write at the end without recording them yet are **pending**: the part of the test still to be built, e.g. while you develop the feature they describe. They are the unrecorded steps after the last recorded one. When the first of them has a [target design](#target-design), a run that ends healthy before it judges that design at its entry and names the verdict (`pendingDesign` in `result.json`: `step`, `file`, `verdict` and the deviations); that fails nothing.
+Steps you write at the end without recording them yet are **pending**: the part of the test still to be built, e.g. while you develop the feature they describe. They are the unrecorded steps after the last recorded one.
 
 ```bash
 npx caw run create-ticket --env local          # S1–S3 play, exit 0, "Pending, not recorded yet: S4, S5"
@@ -96,8 +93,6 @@ npx caw run create-ticket --env local --strict # exit 4 while anything is pendin
 ```
 
 `run` plays the recorded steps and passes without the pending ones; `list` shows `pending (S4, S5)`, `report.md` and `result.json` (`pending`, and `status: "pending"` under `steps`) name them, the workbench shows them as not reached. Only the tail counts: an unrecorded step before a recorded one, a step changed after recording and a test with nothing recorded still stop with exit 4, so editing a step's text never quietly drops its check from CI.
-
-When the first pending step has `needs`, a run that ends healthy checks them on the page (about 2 s each): all there, it says `S4 is ready to record: caw record create-ticket@S4 --env local`; otherwise it lists the missing ones, a `getByRole` with its name like a control line (`textbox "Note"`), any other locator as code, and the line about pending steps no longer says to record them yet. `result.json` has the locators as written under `needs`.
 
 ## Drafts
 
@@ -119,64 +114,8 @@ tracked files that were modified in the working tree then, as `[{ file, hash }]`
 content as a git blob id (`null` when deleted); without such files it is left out. The fix report also names a file from it whose
 content changed since, so a bug that existed only in the working tree is not lost; one whose content is still the same as at red
 is left out, even though it differs from `head`: the fix did not touch it. Only drafts may
-carry `red`; in `caw/tests` `validate` rejects it. The first red proof stays: red again later (recorded anew, or a design still not met after its step was recorded) does not replace it, so the fix report compares with the state before the fix. `run <id> --promote` moves a green draft
+carry `red`; in `caw/tests` `validate` rejects it. The first red proof stays: red again later (recorded anew) does not replace it, so the fix report compares with the state before the fix. `run <id> --promote` moves a green draft
 to `caw/tests` and `caw/recordings` without `red` ([commands](commands.md#promoting-a-draft)).
-
-**A design draft** is written for a target design ([guide](guide.md#build-a-draft-test-first)) and carries `origin: design` (only
-in `caw/drafts`, and no other value). Its red step is the last step with `design:`; before one is linked there is nothing to be
-red at. It is recorded like a test: its checks pass. Its `red` says that, with every step before it passed, a run found the
-design's controls (or the step's `needs`) missing at the step's entry while it is pending, or judged its design not met after
-the step's check. A design shows the screen after its step: it is met only after the check. A new plan keeps that `red` as long as the
-red step keeps its design and expected result. `--promote` needs the design met and moves the test without `origin` and `red`;
-the run gets `design-report.md`.
-
-## Target design
-
-A step can name the screen it should end on: `design: design/order-form.html`. Only people write `design` and `needs` into the test file (or have their Claude Code session link a design with `caw_design` when they ask); the agent's plan may not carry them, and when caw rewrites a step (fix, re-record) it keeps them.
-
-After the step's check passed, caw renders the `.html` design in a separate headless browser without scripts or network, at the step's recorded viewport less the room the app's scrollbars take (a window shows them, the headless design browser does not), and compares it with the app's page. A step whose design is met looks like the design, except for data:
-
-- **Structure:** controls (role, label, flags) and view lines (headings, buttons, links, landmarks). A missing or extra element is named once, as `button "Save"` or `link "← All todos"`, also when both its control and its view line differ.
-- **Static texts:** headings, labels, paragraphs and other texts that are not data. A different text in the same place is named as `text: heading "Note" → "Notes"`, a text that is gone as missing.
-- **Looks:** per control `font-size`, `font-weight`, `color`, `background-color`, `border-radius`, `padding` and its first `font-family`; per text its first `font-family`, `font-size`, `font-weight`, `font-style` and `color`; per block (an element with a background, a border or a shadow: cards, sections, chips, separators) its `background`, its border, `border-radius` and whether it has a `shadow`.
-- **Layout:** the elements in document order (controls, texts, blocks, images, data areas). For each neighbour pair the design's relation must hold (below, above, right of, left of, inside) with the same gap; an element below its neighbour keeps its indent in its block; controls keep their width and height (a select only its height: its width follows its options), blocks without data their width, images both. Lines read `gap button "Save" → block "Note": 19px → 43px`, `block "Note": below button "Save" → above button "Save"`, `textarea "Note": height 79px → 72px`. Positions are compared from neighbour to neighbour, never absolute: a title that wraps onto two lines makes everything below it move, but no gap changes. Within 1 CSS pixel a gap, indent or size counts as the same; the same design and the same app state rendered again differed by at most 0.01 px, the design and an app implementing it exactly by 0.01 px.
-
-Something missing, a changed text, a differing style or layout fails the step with kind `design`; controls that only the app has are reported but do not fail (a design usually leaves out the app's frame). The replay goes on, the step gets no retry and learns no effects in that run. With `design.fail: []` in the config it only warns.
-
-The app's page is measured once it settled: animations that end have ended and the DOM stayed unchanged for 300 ms, at most 3 s (a click's ripple or a label still moving in ExtJS Material otherwise showed as 12 deviations). A design may link files beside it in `caw/design` relatively, such as the stylesheets, fonts and images of a [snapshot](commands.md#design-snapshot) under `design/assets/<name>/`; only those are served, nothing else loads.
-
-#### Structure areas
-
-An element of the design marked `data-caw-match="structure"` is compared, with everything inside it, by structure only:
-
-- **compared:** presence (controls, view lines, texts, as above), static texts, order and the relation of each element to its neighbour (below, above, right of, left of, inside);
-- **not compared:** looks (fonts, colors, backgrounds, paddings, radii, borders and shadows of blocks), gaps, indents and sizes, and the gap from the element before the area into it and out of it.
-
-Outside the area everything stays exact. Use it for a part that may look as the app's framework draws it; a draft from a snapshot needs none. The deviation lines are the same as without it. Measured on ExtJS: a draft in CSS of its own differs from the app in 65 places (38 styles, 23 layout, 4 missing), with the whole screen marked as a structure area in 5 (the 4 missing are the app's buttons and checkbox without an accessible name, which a plain draft names; the fifth is a label that sits inside an empty field); swapped buttons, a changed title and a missing button are still caught. Adding an area to a design a step links changes that design: `caw audit` reports it as a weakening (`design-file-changed`) and names how many areas were added.
-
-#### What is data
-
-The same rule holds in the design and in the app. Data keeps its place in the layout and its font, but its text is not compared:
-
-- an **area**: a list or table with its rows and entries (`ul`, `ol`, `table`, `li`, `tr` and the roles `list`, `grid`, `table`, `listbox`, `tree`, `row`, `listitem`, `option`, …), and any element marked `data-caw-data` (in the design, in the app or both). It counts as one element; nothing inside it is compared, also not its controls;
-- a **value**: what a field holds, an `<output>`, and a text that is the value of a field on the same page (a saved note shown above its field);
-- a text with a **digit** (numbers, IDs, dates, counters, a title with `{{runTag}}`) or with a value the run remembered or its run tag; a heading or link named that way is left out of the view lines too.
-
-A sample text in the design that is data in the app but has no digit (a name, a status): mark it `data-caw-data` in the design and in the app.
-
-The run's secrets (the role's password, values remembered with `secret: true`) are masked as `••••` on both sides before the comparison: a design that shows such a value where the app shows it is met, and no verdict, report or comparison page contains it.
-
-`result.json` holds per judged step `design: { file, verdict, missing, extra, styleDiffs, layoutDiffs, textDiffs }` under `steps`. A passed step that met its design says so: in the terminal after its time (`✓ S5  Leave a note  2.6s · design met`), in `report.md` in its note (`Design met: design/note.html`). With `visual.screenshots` every passed step also gets `screenshot` (`step-S3.png` in the `agent` folder, the step's screen at its recorded viewport), with `look: true` `visual`: `verdict` (`learning`, `same` or `changed`) and the changed style lines as `styles`.
-
-### Visual regression
-
-A step with `look: true` in the test file learns what it looks like, like the [effects](#recording): its style lines. Only people set `look`, by hand or with a tick in the chat (below); the agent's plan may not carry it, caw keeps it when it rewrites the step, and it never makes a step stale. A style line is a role and a style (the same styles as for a target design) with how many controls have it, `button ×3: font-size 13px, font-weight 400, color #ffffff, …`; names are left out, they carry data. A look learns when the step passes in a run outside CI on the environment it was recorded on; in CI only with `--learn`. The style lines learn in every such run, in a window and headless alike: the first stores them, the second confirms them (`runs: 2`); a count that differs meanwhile becomes `×?` (any number is right). Until then the look learns on this machine in `.caw/learning/<test>.json`; the second run writes it into the recording, once.
-
-The look belongs to its basis, the previous step's recording time and the content of the step's design file: re-recording an earlier step or a new design makes it learn anew. Once learned, a run compares: a role and style that fewer or more controls have than learned, or that was not there (`1 button fewer with …`), fails the step with kind `visual` without stopping the replay (`design.fail` without `"visual"` only warns). A renamed button keeps its role and style: its look stays the same. If the new look is right, **Adopt new look** in the chat takes over the styles of every step whose look changed in that run, at once, and marks the day. `caw audit` lists the adoption (`look-adopted`); taking `look: true` off a step whose look was learned is a weakening (`look-off`).
-
-Visual regression is meant for steps whose screen shows fixed data: a state the test sets up itself, fixtures, a page without other people's records. Data that changes makes it noisy. The style lines leave out the controls inside table and grid rows (not header rows), options and tree items, list entries (`li`, `listitem`, not inside navigation, menus, tab lists and toolbars), cards (`article`) and what the config's `visualIgnore` finds, so a list whose number of entries changes keeps its look.
-
-After `caw record`, the check run without AI suggests steps for `look: true`. For each passed step it looks at where the visible text comes from: a text that contains a value from a JSON answer to one of the run's reads (a string, or a number as text, at least three characters, case and spaces ignored; also the content of text fields) means the step shows data from the server; rows, list entries, cards, numeric dates, remembered values or the run tag on the screen mean changing data. A step that hits neither and has no `look` yet appears in the "Check run passed" card with a checkbox, none ticked: these steps show no data from the server and no lists, caw cannot be sure. Ticked steps get `look: true` in `caw/tests/<test>.yaml` when you adopt the test plan, as an edit of that line (comments and format stay); discarding writes nothing. The values are compared in memory only and go into no file, report, `result.json` or log. Nothing is measured without a chat window (CI, `--no-chat`, `--headless`), when fixing a step or when re-recording from a step.
 
 ## Recording
 
@@ -228,7 +167,6 @@ steps:
 | `remember` | Reads a value the run creates, here the ticket number. Its `code` runs in the signed-in page like `check`, so read it before you commit. Later steps use it as `{{ticketnr}}`. Any value that is not empty; one shorter than four characters (an id like `7`) is replaced only in typed values, URLs, string literals of checks and target texts that are exactly that value. |
 | `network` | Requests per step from a healthy run. Used to tell app bugs from environment problems. |
 | `effects` | What each action changed on the page, learned from the first five healthy runs (`runs` counts them), then frozen. A change fails the step or shows as a warning. Only frozen effects are in the recording: while they learn they live on this machine in `.caw/learning/<test>.json` (not checked in), and the run that freezes them writes them here once, for you to review and commit. A recording that still has effects with `runs` below 5 (written before this rule) is where learning starts: the next run that learns moves them to `.caw/learning`, one last change of the file. Frozen effects that learn anew because an earlier step was recorded again (their basis changed) leave the recording with the first learning run: no run compares against them any more. |
-| `visual` | The step's learned look ([visual regression](#visual-regression)): `runs`, `styles` (lines), `basis`, and `adopted` (the day a person adopted it). Like `effects` only once frozen (`runs: 2`); before that in `.caw/learning`. |
 | `known` | The messages this step showed when it was recorded and that the test knows from then on (not errors). Each message stands once: under every step that showed it, otherwise in `knownMessages`. `caw audit` tells a step's first recording (its baseline, for information) from a step that knows more than before (a weakening). |
 | `knownMessages` | At the end of the file: the known messages no step's `known` names, such as patterns and texts you add by hand. The test knows these and those of its steps. |
 

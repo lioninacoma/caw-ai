@@ -60,7 +60,6 @@ Befehle:`,
                                          scheitern, statt dass er ohne sie besteht
       [--promote]                        Ein Entwurf aus caw/drafts: Besteht er und auch run --all auf derselben
                                          Umgebung, wandert er nach caw/tests, und der Laufordner bekommt fix-report.md
-                                         (ein Design-Entwurf: Zielbild erfüllt, design-report.md)
       [--start]                          Die Umgebung mit ihrem start-Befehl starten, wenn sie nicht antwortet, am Ende
                                          stoppen; mit --overlay auch die lokalen Code-Server der Teile
       [--reset] | [--no-reset]           Der reset der Umgebung läuft einmal vor dem ersten schreibenden Test; --reset
@@ -104,14 +103,6 @@ Befehle:`,
                                          und Entwurf; caw schlägt sie nie nach
       [--headless]                       Ohne Fenster
       [--agent local|docker] [--attach [<key>]]`,
-    'cli.help.design': `  design snapshot <test>@<S4>            Den Bildschirm am Einstieg in S4 (headless wie open, ohne Chat, lernt nichts) als
-      [--env <name>] [--name <name>]     Entwurfsseite caw/design/<name>.html (Standard <test>-S4) mit den eigenen
-                                         Stylesheets, Schriften und Bildern der App unter caw/design/assets/<name>/.
-                                         Ausgangspunkt für einen Entwurf im Stil der App; liest die App nur
-      [--replace]                        Ein Zielbild ersetzen, das ein Schritt verknüpft (sonst verweigert)
-      [--json]                           Das Ergebnis als eine JSON-Zeile
-      [--start] [--step-timeout <dauer>]  wie bei run
-      [--overlay[=<teile>]]              wie bei run`,
     'cli.help.list': `  list [<test>]                          Tests mit Umgebungen, Stand der Aufnahme (aufgenommen, veraltet, nicht
                                          aufgenommen) und ob sie schreiben; mit <test> je Schritt eine Zeile`,
     'cli.help.validate': '  validate                               Config und Tests offline prüfen, ohne Browser und ohne {agent} (CI, Pre-Commit)',
@@ -180,7 +171,6 @@ Browser:
     // The synopsis per command, shown below a usage error.
     'cli.synopsis.init': 'caw init [--url <adresse>] [--env <name>] [--language <kürzel>] [--explore-only] [--login | --no-login] [--yes] [--from <datei>] [--offline] [--insecure-tls] [--allow-http] [--no-mcp]',
     'cli.synopsis.export': 'caw export <test> [--env <name>] [--out <ordner>]',
-    'cli.synopsis.design': 'caw design snapshot <test>@<S4> [--env <name>] [--name <name>] [--replace] [--json]',
     'cli.synopsis.reproduce': 'caw reproduce "<fehlerbericht>" | --file <datei> | -  [--env <name>] [--role <rolle>] [--from <test>[@<S4>]] [--ref <id>] [--headless] [--agent local|docker] [--attach [<key>]]',
     'cli.descriptionMissing': 'Die Beschreibung ist leer. Sie sagt, was der Test belegen soll.',
     'cli.descriptionLong': 'Die Beschreibung ist länger als {max} Zeichen.',
@@ -212,18 +202,6 @@ Browser:
     'cli.synopsis.record': 'caw record <test> [--env <name>] [--role <rolle>] [--headless]  oder  caw record <test>@<S4> [--env <name>] [--agent local|docker | --attach [<key>]]',
     'cli.synopsis.open': 'caw open [--env <name>] [--role <rolle>]  oder  caw open <test>[@<S4>] [--env <name>] [--agent local|docker | --attach [<key>]]',
     'cli.synopsis.overlay': 'caw overlay status|check [--env <name>] [--part <teil>] [--apply] [--start] [--json]',
-    'cli.designAction': 'design kennt snapshot: caw design snapshot <test>@<S4> [--env <name>] [--name <name>] [--replace] [--json]. Nicht: „{action}“.',
-    'cli.designSnapshotProduction': '{target} ist Produktion: ein Snapshot legte ihre echten Daten nach caw/design. Nimm ihn auf einer Entwicklungs- oder Testumgebung.',
-    'cli.designSnapshotReplace': '{file} ist das Zielbild von {steps}: ein Snapshot darauf ändert, woran sie gemessen werden. Ersetze es mit --replace, oder nimm den Snapshot unter anderem Namen mit --name <name>.',
-    'cli.designSnapshotStep': 'design snapshot braucht einen Schritt: caw design snapshot {test}@S2 nimmt den Bildschirm am Einstieg in S2.',
-    'cli.designSnapshotName': '„{name}“ ist kein Name für eine Entwurfsseite: einfache Teile (Buchstaben, Ziffern, - _ .), z. B. --name bestellformular, nicht unter assets/.',
-    'cli.designSnapshotWritten': ({ file, count, assets }) => `Snapshot geschrieben: ${file}, ${count > 0 ? `${count} Dateien in ${assets}` : 'ohne externe Stylesheets oder Dateien'}. Entwurf davon ausgehend: Markup und Klassen behalten, nur Neues ergänzen.`,
-    'cli.designSnapshotNotReached': 'Kein Snapshot: Der Lauf hat den Einstieg in {step} von {test} nicht erreicht. Bericht: {report}',
-    'cli.designSnapshotNote.sheet': 'Ein Stylesheet einer anderen Herkunft war nicht lesbar (kein CORS) und fehlt: {detail}',
-    'cli.designSnapshotNote.file': 'Eine Datei, auf die die Seite verweist, wurde nicht gespeichert; offline fehlt sie: {detail}',
-    'cli.designSnapshotNote.limit': 'Grenze des Snapshots erreicht, nicht gespeichert: {detail}',
-    'cli.designSnapshotNote.frame': 'Ein Frame bleibt leer (sein Inhalt gehört nicht zum Snapshot): {detail}',
-    'cli.designSnapshotNote.scroll': 'Gescrollter Inhalt ({detail}) steht im Snapshot wieder oben.',
     'cli.usageLine': 'Aufruf: {synopsis}',
     'cli.errorCode': '(code: {code}, exit {exit})',
     'cli.reportOutside': '--report {kind}={file} muss eine Datei im Projekt nennen.',
@@ -390,7 +368,7 @@ Browser:
     'cli.modeCi': 'ohne Chat, weil die Variable CI gesetzt ist',
     'cli.modeChat': 'mit Chat{advice}',
     'cli.modeLearnsNo': 'nein',
-    'cli.modeLearnsYes': 'ja, fehlende Vergleichswerte in {file}; Effekte und Aussehen lernen in .caw/learning und kommen eingefroren hinein',
+    'cli.modeLearnsYes': 'ja, fehlende Vergleichswerte in {file}; Effekte lernen in .caw/learning und kommen eingefroren hinein',
     'cli.modeAdvice': ' und Empfehlungen von {agent} (--explain, verbraucht Token)',
     'cli.changed': 'Geändert: {files}',
     'cli.changedWhat': '{file} ({what})',
@@ -420,14 +398,9 @@ Browser:
     'cli.failedHint': '{step} ist gescheitert. Ursache klären im Lauf mit Chat: {caw} run {test} --env {target}',
     'cli.failedHintNoAgent': '{step} ist gescheitert. Die Ursache klärt ein Lauf mit Chat, auf einer Umgebung, auf der {agent} arbeiten darf (hier: {environments}).',
     'cli.untilHint': 'Bis zum Einstieg in den Schritt: {caw} open {test}@{step} --env {target}',
-    'cli.failedHintDesign': '{step} entspricht nicht seinem Zielbild: Ändern muss sich die App, nicht der Test. Setze es um, dann erneut prüfen: {caw} run {test} --env {target}',
-    'cli.untilHintDesign': 'Der Schritt neben seinem Zielbild, mit den Abweichungen: {caw} open {test}@{step} --env {target} --design',
     'cli.pendingSteps': ({ ids, count, test, step, target }) => (count === 1
         ? `Offen, noch nicht aufgenommen: ${ids}. Er lief nicht. Nimm ihn auf: {caw} record ${test}@${step} --env ${target}`
         : `Offen, noch nicht aufgenommen: ${ids}. Sie liefen nicht. Nimm sie auf: {caw} record ${test}@${step} --env ${target}`),
-    'cli.pendingStepsNotReady': ({ ids, count, step }) => (count === 1
-        ? `Offen, noch nicht aufgenommen: ${ids}. Er lief nicht. ${step} ist noch nicht bereit zur Aufnahme: Es fehlt noch, was oben steht.`
-        : `Offen, noch nicht aufgenommen: ${ids}. Sie liefen nicht. ${step} ist noch nicht bereit zur Aufnahme: Es fehlt noch, was oben steht.`),
     'cli.recordExists': 'Den Test {test} gibt es schon, seine Metadaten bleiben. --role und --read-only müssen zur Datei passen oder entfallen.',
     'cli.recordHeadless': '{test} auf {env} ohne Fenster aufnehmen: {agent} folgt dem Testplan; caw nimmt nur, was nichts an den Prüfungen ändert (den unveränderten Plan, die Übernahme desselben Plans, den roten Nachweis eines Entwurfs). Alles andere hält den Lauf an, schreibt nichts und endet mit Exit 5.',
     'cli.recordHeadlessPlan': 'record --headless braucht einen Test mit Plan: {file} hat keinen. Ohne Fenster zeigt und beschreibt niemand einen neuen Test; nimm ihn mit Fenster auf: {command}.',
@@ -624,8 +597,6 @@ Browser:
     'cli.uiNotReached': 'nicht erreicht',
     'cli.uiStatus.pass': 'Bestanden.',
     'cli.uiStatus.fail': 'Fehlgeschlagen.',
-    'cli.uiReplayedTo': 'Bis {step} abgespielt, um sein Zielbild zu zeigen; weder der Test noch das Zielbild wird hier bewertet.',
-    'cli.uiDesignMet': 'Zielbild erfüllt',
     'cli.uiStatus.error': 'Fehler.',
     'cli.uiStepsPassed': ({ passed, total }) => `${passed} von ${total} ${total === 1 ? 'Schritt' : 'Schritten'} bestanden.`,
     'cli.uiWarningCount': ({ count }) => `${count} ${count === 1 ? 'Warnung' : 'Warnungen'}`,
@@ -708,14 +679,8 @@ Browser:
     'cli.audit.kind.config-message-selectors': 'messageSelectors beobachtet nicht mehr: {list}.',
     'cli.audit.kind.config-effects-fail': 'effects.fail lässt einen Schritt nicht mehr fehlschlagen bei: {list}.',
     'cli.audit.kind.config-guarded': 'Geschützte Einstellungen geändert (Befehle, die caw ausführt, was wo laufen darf): {list}.',
-    'cli.audit.kind.config-visual-ignore': 'visualIgnore lässt weitere Bereiche aus jedem Look heraus: {list}.',
     'cli.audit.kind.config-ready-ignore': 'readyIgnore wartet nicht mehr darauf, dass weitere Bereiche ruhig werden: {list}.',
-    'cli.audit.kind.config-design-fail': 'design.fail lässt einen Schritt nicht mehr fehlschlagen bei: {list}.',
     'cli.audit.kind.action-removed': 'Aktion {number} von {step} ({action}) wurde entfernt: der Schritt führt sie nicht mehr aus.',
-    'cli.audit.kind.design-removed': '{step} wird nicht mehr an seinem Zieldesign {file} gemessen.',
-    'cli.audit.kind.design-changed': '{step} wird an einem anderen Zieldesign gemessen: {was} → {now}.',
-    'cli.audit.kind.design-file-changed': ({ file, step, structure = 0 }) => `Das Zieldesign ${file} von ${step} wurde geändert oder entfernt: der Schritt wird ab jetzt an etwas anderem gemessen.${structure > 0 ? ` Es hat ${structure} ${structure === 1 ? 'Bereich' : 'Bereiche'} mehr mit data-caw-match="structure": darin werden Aussehen, Abstände und Größen nicht mehr beurteilt.` : ''}`,
-    'cli.audit.kind.look-forgotten': 'Der gelernte Look von {step} wurde verworfen, look: true bleibt: bis er neu gelernt ist, scheitert ein anders aussehender Schritt nicht.',
     'cli.summaryWritten': 'Zusammenfassung: {file}',
     'cli.jsonWritten': 'JSON-Bericht: {file}',
     'cli.modeUrl': 'Adresse aus {variable}: {url}.',
@@ -734,11 +699,10 @@ Browser:
     'cli.listDrafts': 'Entwürfe in {dir} (nicht in run --all, bis sie übernommen sind):',
     'cli.listDraftRed': 'rot bei {step} (Lauf {run})',
     'cli.listDraftGreen': 'grün bei {step}, bereit zum Übernehmen',
-    'cli.listDraftDesign': 'Zielbild: {state}',
     'cli.listDraftNotRed': 'aufgenommen, noch nicht rot',
     'cli.validateDrafts': '{count} Entwurf/Entwürfe in {dir} ebenfalls geprüft.',
     'cli.draftGreen': 'Der Entwurf besteht jetzt, auch {step}: Der Fehler ist behoben. Übernimm ihn, sobald auch die Regressionstests bestehen: {caw} run {test} --promote --env {target}',
-    'cli.promoteNoDraft': 'Es gibt keinen Entwurf {test} in {dir}. --promote übernimmt einen Entwurf (aus caw reproduce oder für ein Zielbild geschrieben) nach caw/tests.',
+    'cli.promoteNoDraft': 'Es gibt keinen Entwurf {test} in {dir}. --promote übernimmt einen Entwurf (aus caw reproduce) nach caw/tests.',
     'cli.promoteExists': '{file} gibt es schon. Benenne den Entwurf oder den Test um; --promote überschreibt nie einen Test.',
     'cli.promoteNotRecorded': '{test} ist nicht ganz aufgenommen: Nimm ihn erst mit {caw} record {test} auf. Nichts übernommen.',
     'cli.promoteNotRed': '{test} war noch nie rot: Ohne den roten Lauf ist nicht belegt, dass der Test den Fehler fängt. Nimm ihn auf, solange der Fehler da ist: {caw} record {test}. Nichts übernommen.',
@@ -757,16 +721,4 @@ Browser:
     'cli.fixReport.knownDropped': 'Weggefallen (nur im roten Zustand): {list}',
     'cli.fixReport.knownKept': 'Geblieben: {list}',
     'cli.fixReport.knownNone': 'Keine gezeigt.',
-    'cli.designReport.title': 'Zielbild-Bericht: {test}',
-    'cli.designReport.red': 'Rot bei {step}: Zielbild {design} nicht erfüllt ({count} Abweichung(en)), Lauf {run}, Commit {head}',
-    'cli.designReport.redUnknown': 'Rot bei {step}: Zielbild {design} nicht erfüllt, Lauf {run}, Commit {head}',
-    'cli.designReport.green': 'Grün: Lauf {run}, Zielbild erfüllt',
-    'cli.designGreen': 'Der Entwurf erfüllt sein Zielbild bei {step}. Übernimm ihn, sobald auch die Regressionstests bestehen: {caw} run {test} --promote --env {target}',
-    'cli.designAdopted': '{test} übernommen: {files}. Zielbild-Bericht: {report}',
-    'cli.promoteDesignNotRed': '{test} war noch nie rot: Ohne einen Lauf, der sein Zielbild als nicht erfüllt beurteilt hat, ist nicht belegt, dass der Test fängt, was fehlt. Lass ihn laufen, solange das Zielbild nicht umgesetzt ist: {caw} run {test}. Nichts übernommen.',
-    'cli.promoteDesignNotMet': '{test} erfüllt sein Zielbild bei {step} noch nicht. Nichts übernommen.',
-    'cli.changedLooks': 'Aussehen {ids}',
-    'cli.audit.kind.look-adopted': 'Für {step} wurde am {day} ein neuer Look übernommen: seine Stile gelten ab jetzt.',
-    'cli.audit.kind.look-on': '{step} lernt und vergleicht jetzt sein Aussehen (look: true).',
-    'cli.audit.kind.look-off': '{step} vergleicht sein gelerntes Aussehen nicht mehr (look: true entfernt): Sieht der Schritt anders aus, scheitert er nicht mehr.',
 };

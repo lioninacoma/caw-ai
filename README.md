@@ -23,7 +23,6 @@ English · [Deutsch](README.de.md)
 - [Reproduce bugs](#reproduce-bugs)
 - [Reach any state and develop](#reach-any-state-and-develop)
 - [A box for the agent](#a-box-for-the-agent)
-- [Visual checks](#visual-checks)
 - [Drive it from Claude Code](#drive-it-from-claude-code)
 - Reference: [prerequisites](#prerequisites), [commands](#common-commands), [CI](#in-ci), [config](#config),
   [data and privacy](#data-and-privacy), [what caw is not](#what-caw-is-not), [FAQ](#faq), [docs](#docs)
@@ -38,8 +37,8 @@ adds what generated test code doesn't give you:
   expectation is your decision. When the evidence points at your app, caw shows the cause instead of offering a test edit.
 - **Judging without AI.** A failure is classed as test, app or environment (or unclear) from requests, console and learned
   effects; once five healthy runs have taught a step's effects, changed controls or console fail it by default.
-- **A target before the screen.** Steps not built yet stay pending, with a target design and what must be on the page. Runs
-  say without AI when a step is ready to record, and judge its screen against the design once it is recorded.
+- **A target before the screen.** Steps not built yet stay pending: runs play the rest and name them, and you record them
+  once the screen is built.
 - **A box for the agent** (when caw starts it): read-only tools or a firewalled container, a browser that reaches only your
   environments, production read-only.
 - **States, not just tests.** Any step of any test is a place to open, reproduce a bug from or develop in.
@@ -116,30 +115,23 @@ steps:
     name: Plan it
     do: Open the todo and move it to "Tomorrow".
     expect: 'The todo shows "When: Tomorrow".'
-    design: design/todo-detail.html
-    needs: ["getByRole('list', { name: 'Todos', exact: true })"]
 ```
 
 Each check belongs to its expected result. While the expectation stays, an agent that fixes or re-records the step must keep
 the check: caw refuses the recording otherwise. To change a check on purpose, change the expected result.
 
-**Target designs.** Write the next steps before the app can do them. Steps at the end that are not recorded yet are pending:
-`run` plays the rest and passes, and names them. A step can name the screen it should end on (`design:`, an `.html`
-in `caw/design`) and what must be on the page before it can be recorded (`needs:`). Only people write both. A run checks the
-first pending step's `needs` and says "S4 is ready to record" once they are there. Once S4 is recorded, every run judges its
-screen without AI after its check passed (controls, headings, a few styles per control): not met, the
-step fails with kind `design` until the screen matches. `caw open <test>@S4 --design` lays the design over the app.
+**Pending steps.** Write the next steps before the app can do them. Steps at the end that are not recorded yet are pending:
+`run` plays the rest and passes, and names them; `--strict` fails the run with exit 4 instead.
 
 ```bash
-npx caw run first-errand --env local              # S1–S3 play, S4 pending; "S4 is ready to record" once its needs are met
-npx caw open first-errand@S4 --design --env local # the design over the app, the deviations listed below
+npx caw run first-errand --env local              # S1–S3 play, S4 pending
 npx caw record first-errand@S4 --env local        # record S4 once the screen is built
 ```
 
 A recording stores each target as a Playwright locator (role, name, label, text) next to the plan. A test runs on every
 environment it fits (local dev server, staging, a CI stack caw starts itself), writing tests only where writing is allowed.
 Details: [Guide](docs/guide.md#plain-language-tests-record-once-replay-without-ai),
-[target design](docs/guide.md#develop-against-a-target-design), [pending steps](docs/test-files.md#pending-steps).
+[pending steps](docs/test-files.md#pending-steps).
 
 ## Test, app or environment, without AI
 
@@ -238,18 +230,10 @@ environments, `allowHosts` and `thirdPartyHosts`; everything else is blocked and
   never writes them, and the password is masked in everything the agent gets.
 - **Production is read-only:** a run on production sends no write requests, and production hosts are unreachable from every
   other environment. Limits: messages over a WebSocket and production reached by IP address are not blocked
-  ([Limits](docs/guide.md#limits), [Sandbox boundaries](docs/guide.md#sandbox-boundaries)).
+  ([Sandbox boundaries](docs/guide.md#sandbox-boundaries)).
 
 Sign-in: login forms, one-time codes, steps on an identity provider (e.g. Keycloak), HTTP Basic, stored sessions. What masking
 can and cannot do: [Data and privacy](#data-and-privacy).
-
-## Visual checks
-
-- **Per step:** `look: true` on a step (only people set it) learns its look: style lines per role over two passed runs.
-  A later change fails the step with kind `visual`; **Adopt new look** in the chat takes it over, and `caw audit` lists
-  that. After `caw record` the check run suggests steps whose screen shows no data from the server.
-
-Details: [Visual regression](docs/guide.md#visual-regression).
 
 ## Drive it from Claude Code
 
@@ -303,7 +287,6 @@ or for one run `CAW_AGENT_MODEL=haiku CAW_CLAUDE_BUDGET=0.5`. caw passes them to
 | Let the agent reproduce a bug report | `caw reproduce "<bug report>" --env local` |
 | Promote a green draft to a regression test | `caw run <draft> --env local --promote` |
 | Get the app to the start of a step and keep coding there | `caw open <test>@S3 --env local` |
-| Lay a step's target design over the app | `caw open <test>@S4 --design --env local` |
 | Open the app without a test | `caw open --env local` |
 | Let the agent explain failures right away | `caw run <test> --env local --explain` |
 | List what weakened a test since a branch | `caw audit origin/main` |
@@ -377,7 +360,7 @@ The trace contains page contents and network data including cookies; don't uploa
 
 - An autonomous exploratory tester: the agent follows your plan or your bug report.
 - A Playwright IDE: you don't write locators or code (`caw export` is the way out).
-- A visual testing service for whole sites: visual checks run only on steps you mark with `look: true` or give a design.
+- A visual testing service: caw compares no screenshots or styles.
 - An API, load or security testing tool: steps check what a user sees and does in the browser.
 - A cross-browser grid: Chromium only.
 - A network-mocking framework: tests run against the real backend.
@@ -425,7 +408,7 @@ It uses Playwright to drive your installed Chrome, and recordings store Playwrig
 - [Guide](docs/guide.md): every feature in detail, agents, workbench, chat, failure assessment, sandbox
 - [Commands](docs/commands.md): every command and option, exit and error codes
 - [Configuration](docs/configuration.md): `caw.config.json`, environments, sign-in, roles, `caw/.env`, `caw.md`
-- [Test files](docs/test-files.md): test plan and recording format, pending steps, target designs, placeholders
+- [Test files](docs/test-files.md): test plan and recording format, pending steps, placeholders
 - Extensions: [overlay](docs/extensions/overlay.md) (local code on a deployed environment), [ExtJS](docs/extensions/extjs.md)
 
 ## Contributing
