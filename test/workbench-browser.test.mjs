@@ -1594,20 +1594,6 @@ test('workbench: the guided flow names its five steps across the window from its
     return undefined;
 });
 
-test('workbench: a design draft has its own five steps and shows its name; without the guided flow there is no bar', async (t) => {
-    if (browser === null) return t.skip('no Chrome');
-    const { bench } = await open(t, { flow: { kind: 'design', title: 'note', at: 'fix' } });
-    assert.deepEqual(await barOf(bench.page), ['Entwurf ✓', 'Test erstellen ✓', 'Umsetzen *', 'Erneut testen', 'Übernehmen']);
-    assert.equal(await bench.page.getAttribute('#flow', 'aria-label'), 'Zielbild');
-    assert.equal(await bench.page.textContent('#crumbTest'), 'note');
-    const plain = await open(t);
-    plain.chat.phase('fix');
-    plain.chat.result({ kind: 'result', tone: 'info', title: 'Karte', phase: 'fix' });
-    await plain.bench.chatFrame().waitForSelector('#card .card');
-    assert.equal(await plain.bench.page.isVisible('#flow'), false);
-    return undefined;
-});
-
 test('workbench: in the guided flow the header says what it is about, no test, no mode; settings keep their title', async (t) => {
     if (browser === null) return t.skip('no Chrome');
     const long = `„${'Moving a todo to Tomorrow shows Someday. '.repeat(12)}“`;

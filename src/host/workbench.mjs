@@ -5,9 +5,9 @@
 // the prefs) or a step fails; then a narrow list on the left with the top-level steps, a click unfolds a step's actions.
 // On a production or read-only environment the address bar carries its badge (shield or lock, as in the settings page).
 //
-// In the guided flow (a bug from reproducing to adopting, or a design draft) a bar below the header names its five steps over
-// the whole width, in every window and from its start; the header then says what it is about (the bug as reported, the design
-// draft's name) instead of the test and its mode. The application alone (F8) and the comparison page cover it.
+// In the guided flow (a bug from reproducing to adopting) a bar below the header names its five steps over
+// the whole width, in every window and from its start; the header then says what it is about (the bug as reported) instead of
+// the test and its mode. The application alone (F8) covers it.
 //
 // No toolbars: the header holds the steps toggle, the product, the breadcrumb with the test (once) and a badge with the run's
 // mode (none without one, and none while the panel says what runs), the run facts and one ⋯ menu (also Ctrl+K) that lists every function with its key. F4 shows or
@@ -141,7 +141,7 @@ ${row(t('workbench.set.projectNotes'), `<span class="path"><code id="setProjectP
 
 /**
  * The workbench page. `appUrl` loads the iframe; the host sets everything else via `window.workbench`.
- * @param flow    the guided flow this window belongs to: { kind: 'fix' | 'design', title, at } (null without one)
+ * @param flow    the guided flow this window belongs to: { kind: 'fix', title, at } (null without one)
  * @param prefs   personal settings: animations 'on' | 'off', steps and chat 'open' | 'closed' (the steps hidden unless 'open'),
  *                mode 'system' | 'light' | 'dark'
  */
@@ -796,7 +796,7 @@ window.workbench={
   unscaled:(on)=>{document.body.classList.toggle('capture',on===true);return new Promise((resolve)=>requestAnimationFrame(()=>requestAnimationFrame(()=>resolve(true))));},
   // The guided flow this window belongs to: { kind, title, at }, at the step that runs (done: all of them), null for none.
   flow:(given)=>{const on=given!==null&&typeof given==='object';flowAt=on?given.at:null;acting();document.body.classList.toggle('flow-on',on);const bar=$('flow');bar.hidden=!on;if(!on){bar.replaceChildren();return;}
-    const kind=given.kind==='design'?'design':'fix',at=given.at==='done'?FLOW_STEPS.length:FLOW_STEPS.indexOf(given.at);
+    const kind='fix',at=given.at==='done'?FLOW_STEPS.length:FLOW_STEPS.indexOf(given.at);
     bar.setAttribute('aria-label',T['workbench.page.flow.'+kind]);
     bar.replaceChildren(...FLOW_STEPS.map((step,i)=>{const li=document.createElement('li');const no=document.createElement('span');no.className='no';no.setAttribute('aria-hidden','true');const nm=document.createElement('span');nm.className='nm';
       nm.textContent=li.title=T['workbench.page.flow.'+kind+'.'+step]??T['workbench.page.flow.'+step];li.append(no,nm);

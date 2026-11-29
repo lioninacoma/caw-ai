@@ -8,8 +8,8 @@ import { CONFIG_FILE, CONTEXT_FILE } from '../shared/names.mjs';
 import { positionalActions, replayOf, replayToEntry, replayUpToStale, withBaselines, withEffects, withoutEffects, withProposal } from './replay.mjs';
 import { LEARN_RUNS, isEffectCause } from './effects.mjs';
 import { locatorLabel, locatorText } from './locator.mjs';
-import { isDesignDraft, redStep, staleSteps } from './test-file.mjs';
-import { designAtEntry, designMet, designReady, designRed, designRedOf, redOf } from './bugfix.mjs';
+import { redStep, staleSteps } from './test-file.mjs';
+import { redOf } from './bugfix.mjs';
 import { LOOK_LEARN_RUNS, withAdoptedLooks, withLooks } from './visual.mjs';
 import { decide as decideOn } from './decisions.mjs';
 import { samePlanStep } from './test-plan.mjs';
@@ -58,10 +58,6 @@ const RETEST = button('retest', 'run.button.rerun', { primary: true });
 const TEST_AND_FIX = button('test-and-fix', 'run.button.testAndFix', { primary: true });
 const TEST_ONLY = button('test-only', 'run.button.testOnly');
 const PROMOTE = button('promote', 'run.button.promote', { primary: true });
-// A design draft: the same decisions (fix.guide), worded for building the target design.
-const BUILD_BY_AGENT = button('fix-by-agent', 'run.button.buildByAgent', { primary: true });
-const BUILD_AGAIN = button('fix-by-agent', 'run.button.buildAgain', { primary: true });
-const BUILD_MYSELF = button('fix-myself', 'run.button.buildMyself');
 
 const withoutDot = (text) => text.replace(/\.$/, '');
 /** The text as a closed sentence: a dot only when it does not end with . ! or ? already. */
@@ -89,15 +85,13 @@ const failureId = ({ design, look, useTarget, effectOnly }) => {
 };
 
 /**
- * The red step of a draft for a decision's context: step, expected result, check and suspected cause, as the card lists them;
- * of a design draft its design and what still deviates.
+ * The red step of a draft for a decision's context: step, expected result, check and suspected cause, as the card lists them.
  */
 const redContext = (red) => ({
     step: red.step,
     ...(red.expect === undefined ? {} : { expect: red.expect }),
     ...(red.check === undefined ? {} : { check: red.check }),
     ...(red.cause === undefined ? {} : { cause: red.cause }),
-    ...(red.design === undefined ? {} : { design: red.design, deviations: red.deviations }),
 });
 
 /** Why a run did not pass, in one sentence for the chat. */
@@ -323,8 +317,6 @@ const createFixer = ({ sandbox, openSandbox }) => {
  * did not throw), with every step before it passed?
  */
 const redAsExpected = (spec, failed, verdict) => {
-    // A design draft: its red step's design judged not met (after its passed check, or at its entry while pending).
-    if (isDesignDraft(spec)) return designRed(spec, verdict) && (failed === null || failed === undefined || failed.id === redStep(spec));
     const red = redStep(spec);
     if (red === undefined || failed?.id !== red || failed.evaluated !== true) return false;
     const before = spec.steps.slice(0, spec.steps.findIndex(({ id }) => id === red)).map(({ id }) => id);
@@ -334,8 +326,8 @@ const redAsExpected = (spec, failed, verdict) => {
 /**
  * The draft with its red proof: the step, the run that showed it, the commit checked out then (if git knows one) and the tracked
  * files modified in the working tree then (`head()` may give { head, dirty }). A draft red already keeps its first proof: red
- * again later (e.g. its design still not met after recording, the building in the working tree) the fix report must still
- * compare with the state before the fix, or every file built since counts as "dirty at red" and untouched.
+ * again later the fix report must still compare with the state before the fix, or every file changed since counts as "dirty at
+ * red" and untouched.
  */
 const withRed = (spec, run, head) => {
     if (spec.red !== undefined) return spec;
@@ -348,31 +340,10 @@ const withRed = (spec, run, head) => {
 /** The red step of a draft for the fix, also before its red proof is written: the step it must fail at. */
 const redBundle = (spec, cause) => redOf({ ...spec, red: spec.red ?? { step: redStep(spec) } }, cause);
 
-/**
- * The red step for card and agent: of a bug its expected result, check and cause; of a design draft its design and what still
- * deviates in this run (designRedOf).
- */
-const redFor = (spec, verdict, cause) => (isDesignDraft(spec) ? designRedOf(spec, verdict) : redBundle(spec, cause));
 
-// The deviations a card lists before it names how many more there are.
-const ROWS_SHOWN = 8;
-const DEVIATION = /^(missing|text|style|layout): ([\s\S]*)$/;
-
-/**
- * The red step as the fix card lists it: step, expected result, check (as code) and the suspected cause when there is one. For
- * a design draft the step, its design (as code) and each deviation with its kind.
- */
+/** The red step as the fix card lists it: step, expected result, check (as code) and the suspected cause when there is one. */
 const redRows = (red) => {
     const step = { label: t('run.guide.fixStep'), text: `${red.step} ${red.name ?? ''}`.trim() };
-    if (red.design !== undefined) {
-        const rows = red.deviations.slice(0, ROWS_SHOWN).map((line) => {
-            const [, kind, text] = DEVIATION.exec(line) ?? [];
-            if (kind === undefined) return { label: '–', text: line };
-            return { label: t(`run.guide.dev.${kind}`), text };
-        });
-        const more = red.deviations.length - ROWS_SHOWN;
-        return [step, { label: t('run.guide.buildDesign'), text: red.design, code: true }, ...rows, ...(more > 0 ? [{ label: '…', text: t('run.guide.devMore', { count: more }) }] : [])];
-    }
     return [
         step,
         ...(red.expect === undefined ? [] : [{ label: t('run.guide.fixExpect'), text: red.expect }]),
@@ -409,11 +380,6 @@ const changedRows = (changed) => (changed === null || changed === undefined || c
     items: changed.map(({ file, added, removed }) => ({ code: file, ...(added === undefined ? {} : { text: `+${added} −${removed}` }) })),
 }]);
 
-// The texts of the guide card: a bug to fix, or a target design to build.
-const GUIDE = {
-    fix: { captured: 'run.guide.capturedTitle', waitTitle: 'run.guide.waitTitle', noAgentText: 'run.guide.noAgentText', appliedText: 'run.guide.appliedText', nothingText: 'run.guide.nothingText', byAgent: FIX_BY_AGENT, again: FIX_AGAIN, myself: FIX_MYSELF },
-    design: { captured: 'run.guide.designCapturedTitle', waitTitle: 'run.guide.buildWaitTitle', waitText: 'run.guide.buildWaitText', noAgentText: 'run.guide.buildNoAgentText', appliedText: 'run.guide.buildAppliedText', nothingText: 'run.guide.buildNothingText', byAgent: BUILD_BY_AGENT, again: BUILD_AGAIN, myself: BUILD_MYSELF },
-};
 
 /** The command that goes on with a draft later, on the run's environment (guide.env) like every other hint. */
 /** A caw command on the run's environment, as every hint names it: `caw run <test> --env <env>`. */
@@ -424,8 +390,8 @@ const laterCommand = (guide, test, extra = '', command = 'run') => commandOn(gui
  * A draft red at its step, the bug still there: the person has the agent fix it, fixes it themselves, or stops. The agent's
  * changes to the app are applied at once (the person asked for them; they weaken no check) and listed in the chat, then the
  * draft is tested again without a click; only a server the person must restart first keeps the card with testing again. A
- * cause outside the project is fixed there. A design draft the same way, worded for building its target design (design).
- * @param red       redFor: the red step for the card and the agent's task
+ * cause outside the project is fixed there.
+ * @param red       redBundle: the red step for the card and the agent's task
  * @param later     the command that tests again later (laterCommand)
  * @param again     still red after a fix: fix again, test again or end
  * @param title     the card's head; by default "Bug captured in a test: S3 fails while the bug is there"
@@ -437,23 +403,22 @@ const laterCommand = (guide, test, extra = '', command = 'run') => commandOn(gui
  * @param reloadable (on) the workbench's F5 while the card of an applied change waits: the person may look at it first
  * @returns false to end the run, else { restart }: test again in a new window, caw restarting the server it started first
  */
-const guideFix = async (chat, { red, test, later, again = false, title, fixNow = false, adviseFix, store, design = false, server, reloadable }) => {
-    const texts = GUIDE[design ? 'design' : 'fix'];
-    const ask = { ...resultCard('next', title ?? t(texts.captured, { id: red.step })), rows: redRows(red) };
+const guideFix = async (chat, { red, test, later, again = false, title, fixNow = false, adviseFix, store, server, reloadable }) => {
+    const ask = { ...resultCard('next', title ?? t('run.guide.capturedTitle', { id: red.step })), rows: redRows(red) };
     let card = ask;
-    let options = again ? [texts.again, texts.myself, { ...RETEST, primary: false }, CLOSE] : [texts.byAgent, { ...texts.myself, ...BESIDE }, LATER];
+    let options = again ? [FIX_AGAIN, FIX_MYSELF, { ...RETEST, primary: false }, CLOSE] : [FIX_BY_AGENT, { ...FIX_MYSELF, ...BESIDE }, LATER];
     // An applied change to the app: who restarts its server (null: not needed), and F5 works while its card waits.
     let restart = null;
     let applied = false;
     const waiting = () => {
-        // The bar says what to do: the red step and, for a design, what must not be forgotten first.
-        card = bare({ ...resultCard('next', t(texts.waitTitle), texts.waitText === undefined ? undefined : t(texts.waitText), t('run.guide.laterHint', { command: later })), rows: redRows(red) });
+        // The bar says what to do: the red step.
+        card = bare({ ...resultCard('next', t('run.guide.waitTitle'), undefined, t('run.guide.laterHint', { command: later })), rows: redRows(red) });
         options = [RETEST, LATER];
         applied = false;
     };
     let chosen = fixNow ? FIX_BY_AGENT.id : undefined;
     for (;;) {
-        const context = { test, red: redContext(red), ...(design ? { origin: 'design' } : {}), ...(again ? { again: true } : {}) };
+        const context = { test, red: redContext(red), ...(again ? { again: true } : {}) };
         if (applied) await reloadable?.(true);
         let choice;
         try {
@@ -466,8 +431,8 @@ const guideFix = async (chat, { red, test, later, again = false, title, fixNow =
             chat.phase?.('fix');
             const advised = await adviseFix();
             if (advised === null) {
-                card = resultCard('warn', t('run.guide.noAgent'), t(texts.noAgentText));
-                options = [{ ...texts.myself, primary: true }, LATER];
+                card = resultCard('warn', t('run.guide.noAgent'), t('run.guide.noAgentText'));
+                options = [{ ...FIX_MYSELF, primary: true }, LATER];
                 continue;
             }
             store(advised);
@@ -482,7 +447,7 @@ const guideFix = async (chat, { red, test, later, again = false, title, fixNow =
                     chat.notice(t('run.guide.appliedAuto', { files: app.join(', ') }));
                     return { restart: restart === 'caw' };
                 }
-                const text = [t(texts.appliedText, { files: app.join(', '), id: red.step }), t(`run.flow.restart.${restart}`), t('run.flow.reloadFirst')].join(' ');
+                const text = [t('run.guide.appliedText', { files: app.join(', '), id: red.step }), t(`run.flow.restart.${restart}`), t('run.flow.reloadFirst')].join(' ');
                 card = resultCard('next', t('run.guide.appliedTitle'), text);
                 options = [RETEST, LATER];
             } else if (outside.length > 0) {
@@ -490,8 +455,8 @@ const guideFix = async (chat, { red, test, later, again = false, title, fixNow =
                 card = resultCard('warn', t('run.guide.outsideTitle'), outside.map(({ where, title: what }) => `${where}: ${withoutDot(what)}.`).join(' '));
                 options = [FIX_THERE, LATER];
             } else {
-                card = resultCard('info', t('run.guide.nothingTitle'), t(texts.nothingText));
-                options = [{ ...texts.myself, primary: true }, { ...RETEST, primary: false }, LATER];
+                card = resultCard('info', t('run.guide.nothingTitle'), t('run.guide.nothingText'));
+                options = [{ ...FIX_MYSELF, primary: true }, { ...RETEST, primary: false }, LATER];
             }
             continue;
         }
@@ -720,17 +685,12 @@ export const fixFlow = async ({ draft, target = null, changes: done = [], whole 
             ...(suggesting ? { suggestLooks: true } : {}),
             conclude: async (concluded) => {
                 const { verdict, failed, chat, runId } = concluded;
-                // Advice on the bug the draft catches would only cost tokens: fixing the app is the person's next step. A design
-                // draft the same: its design not met is the proof, building it the next step.
+                // Advice on the bug the draft catches would only cost tokens: fixing the app is the person's next step.
                 if (redAsExpected(current, failed, verdict)) {
                     red = true;
                     const id = redStep(current);
-                    const design = isDesignDraft(current);
-                    const shown = design ? designRedOf(current, verdict) : undefined;
-                    const proof = design
-                        ? resultCard('info', t('run.flow.designRedTitle', { id }), t(designAtEntry(verdict, id) ? 'run.flow.designRedEntryText' : 'run.flow.designRedText', { id, file: shown.design, count: shown.deviations.length }), t('run.flow.designRedMuted', { command: commandOn(env, current.id) }))
-                        : resultCard('info', t('run.flow.redTitle', { id }), t('run.flow.redText', { id }), t('run.flow.redMuted', { command: commandOn(env, current.id) }));
-                    const context = { test: current.id, step: id, run: runId, ...(design ? { origin: 'design', deviations: shown.deviations.length } : {}) };
+                    const proof = resultCard('info', t('run.flow.redTitle', { id }), t('run.flow.redText', { id }), t('run.flow.redMuted', { command: commandOn(env, current.id) }));
+                    const context = { test: current.id, step: id, run: runId };
                     choice = await decide(chat, 'red.proof', context, guide === undefined ? proof : inPhase('test', proof), [adoptButton(current.steps.length), DISCARD]);
                     if (choice !== ADOPT.id) return { outcome: t('run.flow.discarded') };
                     current = withRed(current, runId, head);
@@ -739,14 +699,14 @@ export const fixFlow = async ({ draft, target = null, changes: done = [], whole 
                         chat.notice(t('run.flow.saved', { file: saved }));
                         const adviseFix = async () => {
                             const ready = await fixer.open(chat, (message) => { chat.progress(t('run.flow.cannotAdvise', { message })); });
-                            return ready === null ? null : concluded.advise({ sandbox: ready, spec: current, fix: redFor(current, verdict, guide.cause) });
+                            return ready === null ? null : concluded.advise({ sandbox: ready, spec: current, fix: redBundle(current, guide.cause) });
                         };
                         // Adopted test advice goes into the draft at once: the red proof is saved already.
                         const store = (result) => {
                             current = result.spec;
                             if (result.touched.length > 0 || result.notes) log(t('run.flow.adviceAdopted', { file: adopt(current, new Set(result.touched), { withNotes: result.notes }) }));
                         };
-                        retest = await guideFix(chat, { red: redFor(current, verdict, guide.cause), design, test: current.id, later: laterCommand(guide, current.id), fixNow: guide.fixNow === true, adviseFix, store, server, reloadable: concluded.reloadable });
+                        retest = await guideFix(chat, { red: redBundle(current, guide.cause), test: current.id, later: laterCommand(guide, current.id), fixNow: guide.fixNow === true, adviseFix, store, server, reloadable: concluded.reloadable });
                         return retest ? { next: 'run' } : { outcome: t('run.guide.later', { command: laterCommand(guide, current.id) }) };
                     }
                     return { outcome: t('run.flow.saved', { file: saved }) };
@@ -754,10 +714,8 @@ export const fixFlow = async ({ draft, target = null, changes: done = [], whole 
                 offered = await takeAdvice(concluded);
                 if (offered !== null) return { next: 'claude' };
                 if (verdict.status === 'pass') {
-                    // A draft whose red step passes does not catch the bug (yet): the person decides with that in mind. A design
-                    // draft whose design is met already shows nothing missing.
-                    if (redStep(current) !== undefined && current.red === undefined && !isDesignDraft(current)) chat.notice?.(t('run.flow.notRed', { id: redStep(current) }));
-                    if (current.red === undefined && designMet(current, verdict)) chat.notice?.(t('run.flow.designNotRed', { id: redStep(current) }));
+                    // A draft whose red step passes does not catch the bug (yet): the person decides with that in mind.
+                    if (redStep(current) !== undefined && current.red === undefined) chat.notice?.(t('run.flow.notRed', { id: redStep(current) }));
                     // If a step is still stale after the check run, e.g. the second of two adjusted ones, it comes next.
                     const [stale] = staleSteps(current);
                     const again = stale === undefined ? null : { id: 'rerecord-next', label: t('run.button.rerecordStep', { id: stale.id }), primary: true };
@@ -824,7 +782,7 @@ export const fixFlow = async ({ draft, target = null, changes: done = [], whole 
         }
         if (red) {
             if (choice === ADOPT.id && saved !== null) {
-                log(t(isDesignDraft(current) ? 'run.flow.designRedSaved' : 'run.flow.redSaved', { file: saved, id: redStep(current), command: commandOn(env, current.id) }));
+                log(t('run.flow.redSaved', { file: saved, id: redStep(current), command: commandOn(env, current.id) }));
                 if (retest === false) return EXIT.pass;
                 if (retest.restart) await server.restart();
                 return guide.rerun();
@@ -1062,27 +1020,25 @@ export const runFlow = async (options) => {
             },
             conclude: async (concluded) => {
                 const { failed, chat, verdict, reloadable } = concluded;
-                // A draft still red at its step: the bug is not fixed yet (a design draft: its design not met yet). Nothing in
+                // A draft still red at its step: the bug is not fixed yet. Nothing in
                 // the test to fix or to ask about; the red proof is written after the run (also without a chat).
                 if (redAsExpected(current, failed, verdict)) {
                     const id = redStep(current);
                     const known = current.red !== undefined;
-                    const design = isDesignDraft(current);
-                    const red = redFor(current, verdict, guide?.cause);
-                    const title = design ? t(known ? 'run.flow.designStillRedTitle' : 'run.flow.designRedTitle', { id }) : t(known ? 'run.flow.stillRedTitle' : 'run.flow.redTitle', { id });
+                    const red = redBundle(current, guide?.cause);
+                    const title = t(known ? 'run.flow.stillRedTitle' : 'run.flow.redTitle', { id });
                     if (guide !== undefined) {
                         const adviseFix = async () => {
                             const ready = await fixer.open(chat, (message) => { chat.progress(t('run.flow.cannotAdvise', { message })); });
                             return ready === null ? null : concluded.advise({ sandbox: ready, spec: current, fix: red });
                         };
-                        const retest = await guideFix(chat, { red, design, test: current.id, later: laterCommand(guide, current.id), again: known, ...(known ? { title } : {}), adviseFix, store: (advised) => keep(advised, chat, { offer: false }), server, reloadable });
+                        const retest = await guideFix(chat, { red, test: current.id, later: laterCommand(guide, current.id), again: known, ...(known ? { title } : {}), adviseFix, store: (advised) => keep(advised, chat, { offer: false }), server, reloadable });
                         rerun = retest !== false;
                         restartFirst = rerun && retest.restart;
                         return rerun ? windowAfter() : { outcome: t('run.guide.later', { command: laterCommand(guide, current.id) }) };
                     }
-                    const entryKey = designAtEntry(verdict, id) ? 'EntryText' : 'Text';
-                    const text = design ? t(known ? `run.flow.designStillRed${entryKey}` : `run.flow.designRed${entryKey}`, { id, file: red.design, count: red.deviations.length }) : t(known ? 'run.flow.stillRedText' : 'run.flow.redText', { id });
-                    await decide(chat, 'red.still', { test: current.id, step: id }, resultCard('info', title, text, t(design ? 'run.flow.designStillRedMuted' : 'run.flow.stillRedMuted', { command: commandOn(env, current.id) })), [ONLY_CLOSE]);
+                    const text = t(known ? 'run.flow.stillRedText' : 'run.flow.redText', { id });
+                    await decide(chat, 'red.still', { test: current.id, step: id }, resultCard('info', title, text, t('run.flow.stillRedMuted', { command: commandOn(env, current.id) })), [ONLY_CLOSE]);
                     return undefined;
                 }
                 /** After Claude's advice. @returns true if that settles everything */
@@ -1111,22 +1067,13 @@ export const runFlow = async (options) => {
                 };
                 const advised = advise ? await fixer.advise(concluded, current) : null;
                 if (await afterAdvice(advised)) return windowAfter();
-                // A proven red draft passes: the bug is fixed (a design draft: its design is met). Adopting it promotes the
-                // draft, after every other test on the environment passed too, while this window waits.
-                const design = isDesignDraft(current);
-                // A design draft whose pending red step has its design's controls at its entry: a design shows the screen after its
-                // step, so the step is recorded next; the run after that judges it, green only then.
-                if (!failed && guide !== undefined && current.red !== undefined && design && designReady(current, verdict)) {
-                    const id = current.red.step;
-                    const record = laterCommand(guide, current.id, '', 'record');
-                    await decide(chat, 'design.record', { test: current.id, step: id, origin: 'design' }, inPhase('fix', resultCard('next', t('run.guide.designReadyTitle', { id }), t('run.guide.designReadyText', { id }), t('run.guide.laterHint', { command: record }))), [ONLY_CLOSE]);
-                    return { outcome: t('run.guide.later', { command: record }) };
-                }
-                if (!failed && guide !== undefined && current.red !== undefined && (design ? designMet(current, verdict) : verdict.status === 'pass')) {
+                // A proven red draft passes: the bug is fixed. Adopting it promotes the draft, after every other test on the
+                // environment passed too, while this window waits.
+                if (!failed && guide !== undefined && current.red !== undefined && verdict.status === 'pass') {
                     const id = current.red.step;
                     const changed = changedRows(guide.changed?.());
-                    const green = { ...resultCard('next', t(design ? 'run.guide.designGreenTitle' : 'run.guide.greenTitle')), ...(changed.length === 0 ? {} : { rows: changed }) };
-                    if (await decide(chat, 'fix.green', { test: current.id, step: id, ...(design ? { origin: 'design' } : {}) }, inPhase('adopt', green), [PROMOTE, LATER]) !== PROMOTE.id) {
+                    const green = { ...resultCard('next', t('run.guide.greenTitle')), ...(changed.length === 0 ? {} : { rows: changed }) };
+                    if (await decide(chat, 'fix.green', { test: current.id, step: id }, inPhase('adopt', green), [PROMOTE, LATER]) !== PROMOTE.id) {
                         return { outcome: t('run.guide.later', { command: laterCommand(guide, current.id, ' --promote') }) };
                     }
                     learnFrom(concluded);
@@ -1134,7 +1081,7 @@ export const runFlow = async (options) => {
                     const promoted = await guide.promote({ runId: concluded.runId });
                     if (promoted.ok) {
                         // All done: the test moved, the report written.
-                        chat.result?.(inPhase('done', resultCard('info', t('run.guide.adoptedTitle', { test: current.id }), t(design ? 'run.guide.designAdopted' : 'run.guide.promoted', promoted))));
+                        chat.result?.(inPhase('done', resultCard('info', t('run.guide.adoptedTitle', { test: current.id }), t('run.guide.promoted', promoted))));
                         return undefined;
                     }
                     await decide(chat, 'fix.refused', { test: current.id }, inPhase('adopt', resultCard('fail', t('run.guide.refusedTitle'), closed(withoutDot(promoted.reason)), t('run.guide.refusedMuted', { test: current.id }))), [ONLY_CLOSE]);
@@ -1199,7 +1146,7 @@ export const runFlow = async (options) => {
     const knownRed = current.red !== undefined;
     if (redNow && !knownRed) {
         current = withRed(current, played.runId, head);
-        log(t(isDesignDraft(current) ? 'run.flow.designRedSaved' : 'run.flow.redSaved', { file: adopt(current, undefined, {}), id: redStep(current), command: commandOn(env, current.id) }));
+        log(t('run.flow.redSaved', { file: adopt(current, undefined, {}), id: redStep(current), command: commandOn(env, current.id) }));
     }
     if (rerun) {
         if (restartFirst) await server.restart();
@@ -1212,7 +1159,7 @@ export const runFlow = async (options) => {
     }
     if (target !== null) return fixFlow({ ...shared, draft: current, target });
     if (redNow) {
-        if (knownRed) log(t(isDesignDraft(current) ? 'run.flow.designStillRedLog' : 'run.flow.stillRedLog', { id: redStep(current), command: commandOn(env, current.id) }));
+        if (knownRed) log(t('run.flow.stillRedLog', { id: redStep(current), command: commandOn(env, current.id) }));
         return played.exitCode;
     }
     // After every failure the next commands; without a chat also where the cause can be clarified.

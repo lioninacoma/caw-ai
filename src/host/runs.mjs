@@ -1,8 +1,8 @@
 // The run folders in .caw/runs: every run and every open leaves one (report, trace, chat log). caw keeps the newest ones
 // (keepRuns, default 30) and deletes older ones when a run starts; a run whose process still lives is never deleted, nor a
 // reproduction whose draft is still in caw/drafts: it holds the suspected cause the guided fix shows (bugfix.mjs), nor the red
-// run a draft names (red.run): the design report counts its deviations from it. A run with a fix or design report (a promoted
-// draft's proof) and the reproduction its test came from stay until the person deletes them.
+// run a draft names (red.run), its proof. A run with a fix report (a promoted draft's proof) and the reproduction its test came
+// from stay until the person deletes them.
 
 import { existsSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 import { join, relative } from 'node:path';
@@ -13,9 +13,8 @@ import { DRAFT_DIR, RUN_DIR } from '../shared/names.mjs';
 import { isAlive } from '../shared/session-agent.mjs';
 
 export const DEFAULT_KEEP_RUNS = 30;
-/** What promoting a draft writes into its green run's folder: a bug fix's report, a design draft's. */
+/** What promoting a draft writes into its green run's folder: the bug fix's report. */
 export const FIX_REPORT = 'fix-report.md';
-export const DESIGN_REPORT = 'design-report.md';
 const ALIVE_FILE = '.alive';
 
 /** Marks a run folder as belonging to this process, so no other run deletes it while it is open. */
@@ -37,7 +36,7 @@ const draftStillThere = (root, dir, name) => {
 };
 
 /** Does this run folder hold a promoted draft's report? */
-const hasReport = (dir) => [FIX_REPORT, DESIGN_REPORT].some((file) => existsSync(join(dir, file)));
+const hasReport = (dir) => existsSync(join(dir, FIX_REPORT));
 
 /** A reproduction whose draft was promoted: its id is the test of a run with a report (`reported`). */
 const reportedReproduction = (dir, name, reported) => {

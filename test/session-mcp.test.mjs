@@ -693,11 +693,8 @@ test('caw_reproductions: rows from the reproduce run folders, newest first, by r
     assert.equal((await call('caw_reproductions', { refs: ['a b'] })).isError, true);
 });
 
-test('caw_start: promote names both reports, fix-report.md of a bug draft and design-report.md of a design draft', async (t) => {
+test('caw_start: promote names the fix report, fix-report.md', async (t) => {
     const handler = sessionMcpHandler({ root: project(t), probes: PROBES });
     const start = (await handler({ jsonrpc: '2.0', id: 1, method: 'tools/list' })).result.tools.find(({ name }) => name === 'caw_start');
-    for (const text of [start.description, start.inputSchema.properties.promote.description]) {
-        assert.match(text, /fix-report\.md|fix report/);
-        assert.match(text, /design-report\.md/);
-    }
+    for (const text of [start.description, start.inputSchema.properties.promote.description]) assert.match(text, /fix-report\.md/);
 });

@@ -30,8 +30,8 @@ import { textMatcher } from './patterns.mjs';
 import { projectPath } from './project-path.mjs';
 import { aboutRun, descriptionItems, readDescription } from './delta.mjs';
 import { changedFiles, changedLines, dirtyFiles, shortHead } from './git.mjs';
-import { brokenChain, checkTest, draftIds, draftPath, environmentProblems, isDesignDraft, loadDraft, loadTest, pendingSteps, recordingHints, setStepLooks, staleSteps, testExists, testPath, withDefaults, writeTest } from './test-file.mjs';
-import { DESIGN_REPORT, FIX_REPORT, designMet, designOf, deviationsOf, fixState } from './bugfix.mjs';
+import { brokenChain, checkTest, draftIds, draftPath, environmentProblems, loadDraft, loadTest, pendingSteps, recordingHints, setStepLooks, staleSteps, testExists, testPath, withDefaults, writeTest } from './test-file.mjs';
+import { FIX_REPORT, fixState } from './bugfix.mjs';
 import { withLearning } from './learning.mjs';
 
 const TOOL_DIR = fileURLToPath(new URL('../../', import.meta.url));
@@ -735,9 +735,8 @@ export const list = (root, args, { out = console.log } = {}) => {
             else if (state === 'stale') text = t('cli.listStale', { ids: staleIds.join(', ') || chain });
             else if (state === 'pending') text = t('cli.listPending', { ids: staleIds.join(', ') });
             if (draft && state === 'recorded') text = draftState(root, spec);
-            // A draft's red proof also while steps are pending (a design draft's red step), and where a design draft came from.
+            // A draft's red proof also while steps are pending.
             else if (draft && spec.red !== undefined) text = `${text}, ${draftState(root, spec)}`;
-            if (draft && isDesignDraft(spec)) text = t('cli.listDraftDesign', { state: text });
             return [id, (spec.runsOn ?? spec.environments ?? []).join(', '), text, writesText(spec)];
         } catch (error) {
             // The table stays narrow, the reason goes below it; validate lists all findings.
@@ -1161,9 +1160,8 @@ export const runOne = async (root, options, deps = {}, loaded = undefined) => {
     if (canFix || learns) ui.info(tracker.summary());
     // After the result, so the pending steps are not mistaken for a failure; a batch names them in its table instead.
     if (pending.length > 0 && !quiet) ui.info(pendingLine(pending, { test, target, verdict: played?.verdict }));
-    // A draft proven red that passes now: the bug is fixed, promoting proves it against all other tests. A design draft once
-    // its design is met after the check of its recorded step (a design shows the screen after its step).
-    const green = !quiet && !handover && existsSync(draftPath(root, test)) ? draftGreenLine(spec, { code, verdict: played?.verdict, target, promoting: options.promote === true }) : undefined;
+    // A draft proven red that passes now: the bug is fixed, promoting proves it against all other tests.
+    const green = !quiet && !handover && existsSync(draftPath(root, test)) ? draftGreenLine(spec, { code, target, promoting: options.promote === true }) : undefined;
     if (green !== undefined) ui.info(green);
     // The batch reports carry the playback's verdict (diagnosis, steps) and its report.md.
     return { code, failed, verdict: played?.verdict, report: played?.report, pending };
@@ -1613,26 +1611,23 @@ const changedSinceRed = (root, red, git = gitDefault) => {
     }
 };
 
-/** A draft as a test for caw/tests: without the draft mark, its origin and the red proof. */
-const asTest = ({ draft: _draft, origin: _origin, red: _red, ...test }) => test;
+/** A draft as a test for caw/tests: without the draft mark and the red proof. */
+const asTest = ({ draft: _draft, red: _red, ...test }) => test;
 
 /** The run id of a report path `.caw/runs/<run>/report.md`. */
 const runOf = (report) => basename(dirname(report));
 
 /**
  * The fix report of a promoted draft: red at its step before (run, commit), green now (run), the files changed since the red
- * commit outside caw/ and .caw/, and how many other tests passed on the environment. Of a design draft (design: { file,
- * count? }) the design report: red with the design not met and its number of deviations in the red run, green with it met.
+ * commit outside caw/ and .caw/, and how many other tests passed on the environment.
  */
-export const fixReport = ({ id, red, green, target, others, changed, design, known }) => {
+export const fixReport = ({ id, red, green, target, others, changed, known }) => {
     const head = red.head ?? '–';
-    let redLine = t('cli.fixReport.red', { step: red.step, run: red.run, head });
-    if (design !== undefined) redLine = t(design.count === undefined ? 'cli.designReport.redUnknown' : 'cli.designReport.red', { step: red.step, design: design.file, count: design.count, run: red.run, head });
     const lines = [
-        `# ${t(design === undefined ? 'cli.fixReport.title' : 'cli.designReport.title', { test: id })}`,
+        `# ${t('cli.fixReport.title', { test: id })}`,
         '',
-        `- ${redLine}`,
-        `- ${t(design === undefined ? 'cli.fixReport.green' : 'cli.designReport.green', { run: green })}`,
+        `- ${t('cli.fixReport.red', { step: red.step, run: red.run, head })}`,
+        `- ${t('cli.fixReport.green', { run: green })}`,
         `- ${t('cli.fixReport.others', { count: others, target })}`,
         '',
         `## ${t('cli.fixReport.changed', { head: red.head ?? '–' })}`,
@@ -1664,15 +1659,13 @@ export const pendingLine = (pending, { test, target, verdict }) => {
 };
 
 /**
- * The line after a green run of a draft proven red: the bug is fixed (a design draft: its design met after the check of its
- * recorded step), promote it. Not while promoting: that is the command it would name.
+ * The line after a green run of a draft proven red: the bug is fixed, promote it. Not while promoting: that is the command it
+ * would name.
  * @returns the line, or undefined
  */
-export const draftGreenLine = (spec, { code, verdict, target, promoting = false }) => {
+export const draftGreenLine = (spec, { code, target, promoting = false }) => {
     if (promoting || spec.draft !== true || spec.red === undefined || code !== EXIT.pass) return undefined;
-    if (!isDesignDraft(spec)) return t('cli.draftGreen', { test: spec.id, step: spec.red.step, target });
-    const recorded = spec.steps.find(({ id }) => id === spec.red.step)?.recording !== undefined;
-    return recorded && designMet(spec, verdict) ? t('cli.designGreen', { test: spec.id, step: spec.red.step, target }) : undefined;
+    return t('cli.draftGreen', { test: spec.id, step: spec.red.step, target });
 };
 
 /**
@@ -1718,16 +1711,14 @@ const promote = async (root, options, deps) => {
         ui.warn(t('cli.promoteNotRecorded', { test }));
         return EXIT.needsRecording;
     }
-    const design = isDesignDraft(spec);
     if (spec.red === undefined) {
-        ui.warn(t(design ? 'cli.promoteDesignNotRed' : 'cli.promoteNotRed', { test }));
+        ui.warn(t('cli.promoteNotRed', { test }));
         return EXIT.needsRecording;
     }
     const red = { ...spec.red };
     const played = await withLifecycle(lifecycleOf(root, config, target, options, 'run'), async (lifecycle) => (deps.runOne ?? runOne)(root, { ...options, target, lifecycle, guided: false }, deps));
-    // A design draft adopts only with its design met: with design.fail without target a design not met passes the run.
-    if (played.code !== EXIT.pass || (design && !designMet(spec, played.verdict))) {
-        ui.warn(t(design ? 'cli.promoteDesignNotMet' : 'cli.promoteDraftFailed', { test, step: red.step }));
+    if (played.code !== EXIT.pass) {
+        ui.warn(t('cli.promoteDraftFailed', { test, step: red.step }));
         return EXIT.fail;
     }
     const promoted = await promoteGreen(root, options, deps, { config, test, target, red, report: played.report });
@@ -1763,7 +1754,6 @@ const promoteGreen = async (root, options, deps, { config, test, target, red, re
     }
     // The draft as the green run left it, learned baselines included, becomes the test; red stays in the fix report only.
     const loaded = loadDraft(root, test);
-    const design = isDesignDraft(loaded) ? { file: loaded.steps.find(({ id }) => id === red.step)?.design, ...redDeviations(root, red) } : undefined;
     // The red recording knew the bug's messages: the red step knows what the green run showed there instead.
     const { draft, known } = withGreenKnown(loaded, red.step, greenMessages(root, report, red.step));
     const written = writeTest(root, withLearning(root, asTest(draft)));
@@ -1778,11 +1768,10 @@ const promoteGreen = async (root, options, deps, { config, test, target, red, re
         }
     }
     const runDir = dirname(join(root, report));
-    const text = inLanguage(teamLanguage(config), () => fixReport({ id: test, red, green: runOf(report), target, others: others.length, changed, ...(design === undefined ? {} : { design }), ...(known === undefined ? {} : { known }) }));
-    const name = design === undefined ? FIX_REPORT : DESIGN_REPORT;
-    writeFileSync(join(runDir, name), text);
-    const shownReport = posix.join(dirname(report), name);
-    ui.success(t(design === undefined ? 'cli.promoted' : 'cli.designAdopted', { test, files: written, report: shownReport }));
+    const text = inLanguage(teamLanguage(config), () => fixReport({ id: test, red, green: runOf(report), target, others: others.length, changed, ...(known === undefined ? {} : { known }) }));
+    writeFileSync(join(runDir, FIX_REPORT), text);
+    const shownReport = posix.join(dirname(report), FIX_REPORT);
+    ui.success(t('cli.promoted', { test, files: written, report: shownReport }));
     return { ok: true, test, files: written, report: shownReport, others: others.length, target };
 };
 
@@ -1819,16 +1808,6 @@ export const withGreenKnown = (draft, step, shown) => {
         draft: { ...draft, steps },
         known: { step, added: now.filter((message) => !before.includes(message)), dropped: before.filter((message) => !now.includes(message)), kept: now.filter((message) => before.includes(message)) },
     };
-};
-
-/** How many deviations the red run of a design draft judged at its red step: { count }, or {} once its run folder is gone. */
-const redDeviations = (root, red) => {
-    try {
-        const judged = designOf(JSON.parse(readFileSync(join(root, RUN_DIR, 'runs', red.run, 'result.json'), 'utf8')), red.step);
-        return judged === undefined ? {} : { count: deviationsOf(judged).length };
-    } catch {
-        return {};
-    }
 };
 
 /** The name a reproduction runs under: report and window title. */

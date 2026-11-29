@@ -721,18 +721,9 @@ test('drafts: rewriting a draft (its red proof, a recording) keeps the person\'s
     assert.deepEqual(loadDraft(root, 'bug-c').red, { step: 'S2', run: 'r1', head: 'abc1234' });
 });
 
-test('composeTest: a new plan keeps the origin; a design draft keeps its red proof while its red step keeps design and expected result', () => {
-    const designed = { ...plain('S2'), design: 'design/note.html' };
-    const draft = { ...meta, draft: true, origin: 'design', red: { step: 'S2', run: 'r1', head: 'abc1234' }, steps: [plain('S1'), designed] };
-    const again = composeTest(draft, { notes: '', steps: [plain('S1'), designed] });
-    assert.equal(again.origin, 'design');
-    assert.deepEqual(again.red, { step: 'S2', run: 'r1', head: 'abc1234' });
-    assert.equal(composeTest(draft, { notes: '', steps: [plain('S1'), { ...designed, expect: 'Anders.' }] }).red, undefined, 'another expected result');
-    assert.equal(composeTest(draft, { notes: '', steps: [plain('S1'), { ...designed, design: 'design/other.html' }] }).red, undefined, 'another design');
-    assert.equal(composeTest(draft, { notes: '', steps: [plain('S1')] }).red, undefined, 'the step is gone');
-    // A draft from caw reproduce loses its red proof with a new plan, as before.
+test('composeTest: a draft loses its red proof with a new plan', () => {
     const bug = { ...meta, draft: true, red: { step: 'S2', run: 'r1' }, steps: [plain('S1'), plain('S2')] };
     const plan = composeTest(bug, { notes: '', steps: [plain('S1'), plain('S2')] });
+    assert.equal(plan.draft, true);
     assert.equal(plan.red, undefined);
-    assert.equal(plan.origin, undefined);
 });

@@ -451,7 +451,7 @@ export const sessionTools = ({ root, spawnRun, run, execCli = execCliIn(root), p
             + 'overlay (true, "build", "dev", a dev server URL or parts like "orders,admin:dev": local code on a deployed environment, only if the human wants it), headless (run; record of a test with a plan, without step: '
             + 'caw takes only what changes nothing the test checks, anything else stops the run, writes nothing and caw_status names it as openDecision; '
             + 'while it waits for a decision that needs the person, answer it with caw_decide), '
-            + 'learn (run: write missing baselines into the recording; only when the human asks), promote (run of a draft from caw/drafts: green and run --all green, then it moves to caw/tests with a fix report, fix-report.md, or of a design draft design-report.md; only when the human asks), start (run the environment\'s configured start command if it does not '
+            + 'learn (run: write missing baselines into the recording; only when the human asks), promote (run of a draft from caw/drafts: green and run --all green, then it moves to caw/tests with a fix report, fix-report.md; only when the human asks), start (run the environment\'s configured start command if it does not '
             + 'answer and stop it afterwards; not with overlay), reset (run the environment\'s configured reset first). '
             + 'Or args as on the command line, not both. You are the agent, so no extra tokens and no token question; record follows an existing '
             + 'test plan (caw/tests/<test>.yaml) without asking the human to demonstrate; a new test without a plan starts with their demonstration, or with description (a test for a ticket or a delta: topic delta). '
@@ -478,7 +478,7 @@ export const sessionTools = ({ root, spawnRun, run, execCli = execCliIn(root), p
                 headless: { type: 'boolean' },
                 learn: { type: 'boolean', description: 'run: learn missing baselines and effects (--learn); only when the human asks' },
                 strict: { type: 'boolean', description: 'run: fail with exit 4 while the test has pending steps (--strict)' },
-                promote: { type: 'boolean', description: 'run of a draft in caw/drafts (--promote): it must pass and so must run --all on the same env; then it moves to caw/tests and the run folder gets fix-report.md (a design draft: its design met, design-report.md). Only when the human asks' },
+                promote: { type: 'boolean', description: 'run of a draft in caw/drafts (--promote): it must pass and so must run --all on the same env; then it moves to caw/tests and the run folder gets fix-report.md. Only when the human asks' },
                 start: { type: 'boolean', description: 'Start the environment with its configured start command if it does not answer, stop it at the end (--start)' },
                 reset: { type: 'boolean', description: 'Run the environment\'s configured reset before the first test (--reset)' },
                 args: { type: 'array', items: { type: 'string' }, description: 'Raw command line instead of the typed fields' },
@@ -551,8 +551,7 @@ export const sessionTools = ({ root, spawnRun, run, execCli = execCliIn(root), p
         description: 'Shows whether a run is waiting for you as the agent (with its task) and the last lines of its output. As data: the last run '
             + '(result with status, code, reason, steps, failures, warnings; last step; artefacts such as report.md, trace and logs), explore '
             + 'suggestions after caw_init with mode explore and the last overlay check. For a reproduction with a draft and for a run of a draft: phase '
-            + '(reproduced, red, green, promoted) and next, the step after it (topic reproduce); a design draft has origin design and the phases draft, '
-            + 'red, green, adopted (topic design, "Build a draft with TDD"). When a run waits for you, waiting.guide names the caw_guide topics for it. While a run is going, pass wait (seconds, up to 120): the call returns '
+            + '(reproduced, red, green, promoted) and next, the step after it (topic reproduce). When a run waits for you, waiting.guide names the caw_guide topics for it. While a run is going, pass wait (seconds, up to 120): the call returns '
             + 'as soon as the run needs you, ends or reports something new, instead of you asking again and again.',
         inputSchema: { type: 'object', properties: { wait: { type: 'integer', minimum: 0, maximum: MAX_STATUS_WAIT_S } }, additionalProperties: false },
         call: async (input = {}) => {
@@ -698,13 +697,13 @@ export const sessionTools = ({ root, spawnRun, run, execCli = execCliIn(root), p
     {
         name: 'caw_list',
         description: 'caw list as data: per test the start path, role, the environments it runs on, whether it writes, and the recording state of each step. '
-            + 'Drafts in caw/drafts under drafts, each with red, phase and next like caw_status (origin design for a design draft). No tokens.',
+            + 'Drafts in caw/drafts under drafts, each with red, phase and next like caw_status. No tokens.',
         inputSchema: EMPTY,
         call: async () => {
             const { listProject } = await import('./project-data.mjs');
             const { fixState } = await import('./bugfix.mjs');
             const listed = listProject(root);
-            // Each draft with where it stands and what comes next: a bug on its way to a fix, a design draft to its design met.
+            // Each draft with where it stands and what comes next on its way to a fix.
             const data = { ...listed, drafts: listed.drafts.map((row) => (row.error === undefined ? { ...row, ...fixState(root, row.id) } : row)) };
             return answer(t('run.mcp.list', { count: data.tests.length }), data);
         },
