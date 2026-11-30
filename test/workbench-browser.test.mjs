@@ -21,13 +21,21 @@ import { launchChrome } from './chrome.mjs';
 
 /**
  * Runs in the application frame, same origin as the workbench: removes the chat iframe's sandbox and reloads it, then keeps
- * looking for the chat's token in the chat document and, once found, decides as the human (abort) with it.
+ * looking for the chat's token in the chat document and, once found, decides as the human (abort) with it. A reload before the
+ * frame's first document has committed can be dropped by Chrome (the frame stays sandboxed, the chat is written there, unreadable):
+ * the application tries again until it can read the frame, as a real one would.
  */
 function TAMPER() {
     const chat = top.document.getElementById('chat');
-    chat.removeAttribute('sandbox');
-    chat.srcdoc = '<p>x</p>';
+    const reload = () => {
+        chat.removeAttribute('sandbox');
+        chat.srcdoc = '<p>x</p>';
+    };
+    reload();
+    let ticks = 0;
     setInterval(() => {
+        ticks += 1;
+        if (chat.contentDocument === null && ticks % 40 === 0) reload();
         let html = '';
         try {
             html = chat.contentDocument?.documentElement?.innerHTML ?? '';
