@@ -904,6 +904,19 @@ summarize();${sourceTag}</script></body></html>`;
  * @param refuse ({ method, url, headers, postData }) => true for a top-window POST that must not be sent (see interceptDocuments)
  * @returns { page, view, show } `view` is the application in the iframe with the interface of a page
  */
+/**
+ * Loads the workbench, a second time if the first load was aborted: a Vite dev server reloads the next page that opens after a code
+ * change made while no page was open, and that reload aborts the load (net::ERR_ABORTED). Any other error stays.
+ */
+export const loadWorkbench = async (page, url) => {
+    try {
+        await page.goto(url, { waitUntil: 'domcontentloaded' });
+    } catch (error) {
+        if (!/net::ERR_ABORTED/.test(String(error?.message))) throw error;
+        await page.goto(url, { waitUntil: 'domcontentloaded' });
+    }
+};
+
 export const openWorkbench = async (context, { appUrl, hosts, title = 'caw', flow = null, rewrite, refuse, onUnrewritten }) => {
     const page = context.pages()[0];
     // Only the workbench itself may save and refresh, not the application in the iframe and not the chat. writePref validates the values.
@@ -980,7 +993,7 @@ export const openWorkbench = async (context, { appUrl, hosts, title = 'caw', flo
     bench.html = (url) => workbenchHtml({ appUrl: url, title, flow: flowNow, prefs: readPrefs() });
     bench.refresh = null;
     bench.rebuild = null;
-    await page.goto(appUrl, { waitUntil: 'domcontentloaded' });
+    await loadWorkbench(page, appUrl);
     // Chrome starts on a blank tab with the cursor in its address bar and keeps it there when the workbench loads: keys
     // (F8, F1, typing) would go to the address bar until the person clicks. Bringing the page to the front focuses its content.
     await page.bringToFront().catch(() => {});

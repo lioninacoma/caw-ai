@@ -4,9 +4,25 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { test } from 'node:test';
 
-import { CHAT_KEYS, workbenchHtml } from '../src/host/workbench.mjs';
+import { CHAT_KEYS, loadWorkbench, workbenchHtml } from '../src/host/workbench.mjs';
 import { badgeOf, benchFacts, benchSettings, titleOf } from '../src/host/run.mjs';
 import { languageSource } from '../src/shared/i18n.mjs';
+
+test('loadWorkbench: a load aborted by a reload (Vite after a change) is loaded again once; other errors and a second abort stay', async () => {
+    const pageFailing = (...failures) => {
+        const calls = [];
+        return { calls, goto: async (url) => { calls.push(url); const failure = failures.shift(); if (failure !== undefined) throw new Error(failure); } };
+    };
+    const once = pageFailing('page.goto: net::ERR_ABORTED at http://localhost:4174/login');
+    await loadWorkbench(once, 'http://localhost:4174/login');
+    assert.deepEqual(once.calls, ['http://localhost:4174/login', 'http://localhost:4174/login']);
+    const refused = pageFailing('page.goto: net::ERR_CONNECTION_REFUSED at http://localhost:4174/');
+    await assert.rejects(loadWorkbench(refused, 'http://localhost:4174/'), /ERR_CONNECTION_REFUSED/);
+    assert.equal(refused.calls.length, 1);
+    const twice = pageFailing('net::ERR_ABORTED', 'net::ERR_ABORTED');
+    await assert.rejects(loadWorkbench(twice, 'http://localhost:4174/'), /ERR_ABORTED/);
+    assert.equal(twice.calls.length, 2);
+});
 
 test('workbench: the steps are hidden unless the person chose them open; without an own choice a failed step shows them', () => {
     const free = workbenchHtml({ appUrl: 'about:blank', title: 't' });
