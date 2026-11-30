@@ -94,7 +94,7 @@ const menuItems = (ctrl, still) => [
     ['msg', t('workbench.page.hideChat'), 'F6', 'id="fChat" data-press="F6"'],
     ['expand', t('workbench.solo'), 'F8', 'data-solo data-press="F8"'],
     null,
-    ['wave', t('workbench.still'), 'F10', `id="still" role="menuitemcheckbox" aria-checked="${still}" data-press="F10" title="${esc(t('workbench.stillTitle'))}"`],
+    ['wave', t('workbench.still'), 'F10', `id="still" role="menuitemcheckbox" aria-checked="${still}" data-press="F10"`],
     ['gear', t('workbench.page.settings'), `${ctrl} ,`, 'id="mSettings" data-press="Ctrl+,"'],
     ['keyboard', t('workbench.shortcuts'), '?', 'id="mKeys" data-press="?"'],
 ];
@@ -118,22 +118,22 @@ const settingsView = (ctrl, prefs) => {
 <div class="scont" id="scont"><div class="sin">
 <section data-sec="general" id="set-general"><h2 tabindex="-1" id="setHead">${t('workbench.set.general')}</h2><p class="lede" id="setLede"></p></section>
 <section><h3 class="sgrp-h">${t('workbench.set.appearance')}</h3><div class="sgrp">
-${row(t('workbench.set.mode'), t('workbench.set.modeHint'), `<div class="seg" id="setMode" role="group" aria-label="${t('workbench.set.mode')}">${mode('system', 'monitor')}${mode('light', 'sun')}${mode('dark', 'moon')}</div>`)}
-${row(t('workbench.set.animations'), t('workbench.set.animationsHint'), keyed('F10', 'setStill', t('workbench.set.animations')))}
-${row(t('workbench.set.language'), t('workbench.set.languageHint'), `<span class="stack"><span id="setLang"></span><span class="ro-tag" id="setLangSrc"></span></span>`)}
+${row(t('workbench.set.mode'), '', `<div class="seg" id="setMode" role="group" aria-label="${t('workbench.set.mode')}">${mode('system', 'monitor')}${mode('light', 'sun')}${mode('dark', 'moon')}</div>`)}
+${row(t('workbench.set.animations'), '', keyed('F10', 'setStill', t('workbench.set.animations')))}
+${row(t('workbench.set.language'), '', `<span class="stack"><span id="setLang"></span><span class="ro-tag" id="setLangSrc"></span></span>`)}
 </div></section>
 <section><h3 class="sgrp-h">${t('workbench.set.layout')}</h3><div class="sgrp">
-${row(t('workbench.set.stepsPanel'), t('workbench.set.panelHint'), keyed('F4', 'setSteps', t('workbench.set.stepsPanel')))}
-${row(t('workbench.set.chatPanel'), t('workbench.set.panelHint'), keyed('F6', 'setChat', t('workbench.set.chatPanel')))}
+${row(t('workbench.set.stepsPanel'), '', keyed('F4', 'setSteps', t('workbench.set.stepsPanel')))}
+${row(t('workbench.set.chatPanel'), '', keyed('F6', 'setChat', t('workbench.set.chatPanel')))}
 ${row(t('workbench.set.autoClose'), '', `<button type="button" class="switch" role="switch" id="setAutoClose" aria-checked="${prefs.autoClose !== 'off'}" aria-label="${esc(t('workbench.set.autoClose'))}"></button>`)}
 </div></section>
 <section data-sec="claude" id="set-claude"><h3 class="sgrp-h">${t('workbench.set.claude')}</h3><div class="sgrp">
-${row(t('workbench.set.token'), t('workbench.set.tokenHint'), `<span class="stack"><span id="setToken"></span>${ro()}</span>`)}
-${row(t('workbench.set.agent'), t('workbench.set.agentHint'), `<span class="stack"><code id="setAgent"></code><span class="ro-tag">${icon('lock')}<span>${t('workbench.page.setFromCommand')}</span></span></span>`, ' id="setAgentRow" hidden')}
+${row(t('workbench.set.token'), '', `<span class="stack"><span id="setToken"></span>${ro()}</span>`)}
+${row(t('workbench.set.agent'), '', `<span class="stack"><code id="setAgent"></code><span class="ro-tag">${icon('lock')}<span>${t('workbench.page.setFromCommand')}</span></span></span>`, ' id="setAgentRow" hidden')}
 </div></section>
 <section data-sec="notes" id="set-notes"><h3 class="sgrp-h">${t('workbench.set.notes')}</h3><div class="sgrp">
-${row(t('workbench.set.personal'), `${t('workbench.set.personalHint')}<span class="path"><code id="setPersonalPath"></code><span id="setPersonalLines"></span></span>`, `<button type="button" class="lnk" id="setCopy">${icon('copy')}<span>${t('workbench.page.setCopy')}</span></button>`)}
-${row(t('workbench.set.projectNotes'), `<span class="path"><code id="setProjectPath"></code><span id="setProjectLines"></span></span>${t('workbench.set.projectNotesHint')}`, ro())}
+${row(t('workbench.set.personal'), `<span class="path"><code id="setPersonalPath"></code><span id="setPersonalLines"></span></span>`, `<button type="button" class="lnk" id="setCopy">${icon('copy')}<span>${t('workbench.page.setCopy')}</span></button>`)}
+${row(t('workbench.set.projectNotes'), `<span class="path"><code id="setProjectPath"></code><span id="setProjectLines"></span></span>`, ro())}
 </div></section>
 <div class="two"><section data-sec="keys" id="set-keys"><h3 class="sgrp-h">${t('workbench.set.keys')}</h3><div class="sgrp pad"><div class="keys">${keyList(ctrl).map(([label, key]) => `<span>${label}</span><kbd>${key}</kbd>`).join('')}</div></div></section>
 <section data-sec="run" id="set-run"><h3 class="sgrp-h">${t('workbench.set.run')} ${ro()}</h3><div class="sgrp pad"><dl class="kv" id="setRun"></dl></div></section></div>

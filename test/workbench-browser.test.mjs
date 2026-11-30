@@ -560,7 +560,7 @@ test('chat: any click stops the close countdown; the window then waits for "Clos
     const lingering = chat.linger(1500).then(() => { done = true; });
     assert.ok(await until(() => frame.isVisible('#closeWindow')));
     assert.equal(await frame.isVisible('#input'), true, 'the input stays reachable under the end card');
-    assert.match(await frame.getAttribute('#input', 'placeholder'), /Ein Klick hier hält das Fenster offen/);
+    assert.equal(await frame.getAttribute('#input', 'placeholder'), 'Der Lauf ist beendet.');
     await frame.click('#nextTitle');
     assert.ok(await until(async () => (await frame.textContent('#closeWindow')).trim() === 'Fenster schließen'), 'a click anywhere stops it');
     assert.equal(await frame.evaluate(() => document.getElementById('input').readOnly), true, 'nothing listens after the run');

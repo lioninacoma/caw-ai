@@ -699,7 +699,6 @@ footer{flex:none;position:relative;display:flex;flex-direction:column;gap:10px;p
 #histBtn{display:flex;align-items:center;gap:8px;width:100%;padding:9px 12px;border:1px solid var(--line);border-radius:var(--r2);background:var(--bg);color:var(--muted);font:500 12.5px/1.3 var(--font);text-align:left}
 #histBtn:hover{color:var(--text);border-color:var(--line2)}#histBtn .hb{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}#histBtn .i{width:14px;height:14px}
 #histCount{font-weight:400;color:var(--faint)}#histCount:empty{display:none}
-#pickNote{margin:0;font-size:12px;color:var(--accent-text)}
 #ask{display:flex;flex-direction:column;gap:5px}
 #inputLabel{font-size:12px;color:var(--muted)}
 form{position:relative;display:flex;flex-direction:column;gap:8px;margin:0;padding:8px 10px;border-radius:var(--r2);background:var(--panel);border:1px solid var(--line2)}
@@ -751,11 +750,11 @@ details.activity li{overflow-wrap:anywhere}
 <div id="cancel"><button id="abort" class="btn btn-s btn-sm" type="button" title="${t('chat.page.abortTitle')}">${t('chat.page.abort')}</button><button id="abortNo" class="btn btn-s btn-sm" type="button" hidden>${t('chat.page.no')}</button></div>
 <div id="next" class="card" role="region" aria-label="${t('chat.page.nextStep')}"><strong id="nextHead"><span id="nextIcon"></span><span id="nextTitle">${t('chat.page.nextStep')}</span></strong><p id="nextText"></p><div id="nextRepro"></div><div class="cmd" id="nextCmd"></div>
 <div class="acts" id="nextActs"><button id="closeWindow" type="button" class="btn btn-s" hidden></button><button id="report" type="button" class="btn btn-s">${t('chat.page.openReport')}</button></div></div></main>
-<footer><p id="pickNote" hidden>${t('chat.page.picking')}</p>
+<footer>
 <button id="histBtn" type="button" aria-haspopup="dialog" aria-expanded="false" aria-controls="history"><span class="hb">${t('chat.page.history')} <span id="histCount"></span></span>${icon('chev-r')}</button>
 <div id="ask"><label id="inputLabel" for="input"></label><form id="form"><div id="slash" class="pop" role="listbox" aria-label="${t('chat.page.commands')}" hidden><div class="pop-h">${t('chat.page.commands')}</div>${slash}<div id="slashEmpty" hidden>${t('chat.page.noCommand')}</div></div>
 <div id="chip"><span id="chipText"></span><button id="chipRemove" type="button" aria-label="${t('chat.page.removeElement')}" title="${t('chat.page.removeElement')}">${icon('x')}</button></div>
-<div class="inp-row"><textarea id="input" rows="1" aria-controls="slash" aria-autocomplete="list" placeholder="${t('chat.page.placeholder')}"></textarea><button id="send" type="submit" aria-label="${t('chat.page.send')}" title="${t('chat.page.send')} (Enter)" disabled>${icon('up')}</button></div></form></div></footer>
+<div class="inp-row"><textarea id="input" rows="1" aria-controls="slash" aria-autocomplete="list"></textarea><button id="send" type="submit" aria-label="${t('chat.page.send')}" title="${t('chat.page.send')} (Enter)" disabled>${icon('up')}</button></div></form></div></footer>
 <section id="history" role="dialog" aria-modal="true" aria-labelledby="histTitle" hidden><header class="h-top"><h2 id="histTitle" tabindex="-1">${t('chat.page.history')}</h2><button id="histClose" type="button" class="lnk" title="Esc">${t('chat.page.historyClose')}</button></header><ol id="hist"></ol></section>
 <script>
 const T=${json(texts('chat.page.'))};
@@ -792,7 +791,7 @@ const pick=$('pick'),chip=$('chip');
 const PICK_STATES=["paused","asking","showing","planning","discussing","developing"];
 const pickAllowed=()=>PICK_STATES.includes(stateNow());
 $('chipRemove').addEventListener('click',()=>{window.setChip(null);send('unpick');});
-window.setPicking=(on)=>{pick.classList.toggle('on',on);$('pickNote').hidden=!on;};
+window.setPicking=(on)=>{pick.classList.toggle('on',on);};
 window.setChip=(label)=>{chip.classList.toggle('on',label!==null);$('chipText').textContent=label??'';input.focus();};
 // Cancelling is possible while something runs; deciding, talking, developing and the end have no cancel.
 let sure=false,stopping=false,unsure=null;
