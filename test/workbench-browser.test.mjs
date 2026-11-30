@@ -916,13 +916,15 @@ test('workbench: the ⋯ menu lists every function with its key; arrows, Enter a
     assert.equal(await page.evaluate(() => document.body.classList.contains('still')), true);
     assert.equal(await page.getAttribute('#still', 'aria-checked'), 'true');
     assert.ok(await until(() => readPrefs({ CAW_AI_HOME: home }).animations === 'off'), 'remembered');
-    // A click on an item: the console opens; the count in the status line closes it again, Esc too.
+    // A click on an item: the console opens, its tab carries the counts and the status line goes; the tab closes it again, Esc too.
     await page.click('#more');
     await page.click('#menu [data-tabkey=console]');
     assert.equal(await page.getAttribute('[data-tab=console]', 'aria-selected'), 'true');
     assert.equal(await page.isVisible('#drawer'), true);
-    await page.click('.afoot [data-tabkey=console]');
+    assert.equal(await page.isVisible('.afoot'), false, 'the counts once: in the tabs');
+    await page.click('[data-tab=console]');
     assert.equal(await page.isVisible('#drawer'), false);
+    assert.equal(await page.isVisible('.afoot'), true);
     await page.click('.afoot [data-tabkey=requests]');
     assert.equal(await page.getAttribute('[data-tab=requests]', 'aria-selected'), 'true');
     await page.keyboard.press('Escape');

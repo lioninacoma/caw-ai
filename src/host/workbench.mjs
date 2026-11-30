@@ -309,7 +309,7 @@ grid-template-areas:"steps browser chat"}
 .tabs button[aria-selected=true]{color:var(--text);font-weight:600;box-shadow:inset 0 -2px 0 var(--accent)}
 .tabs .count{font:500 11px/1 var(--font-mono);color:inherit}.tabs .count.bad{color:var(--fail)}
 .tabs .end{margin-left:auto;display:inline-flex;align-items:center;gap:6px;font:400 11px/1 var(--font-mono);color:var(--faint)}
-#drawerClose{border:0;background:none;padding:0;font:inherit;color:inherit;cursor:pointer}#drawerClose:hover{color:var(--text)}
+#drawerClose{display:grid;place-items:center;width:24px;height:24px;border:0;border-radius:var(--r1);background:none;padding:0;color:var(--muted);cursor:pointer}#drawerClose:hover{color:var(--text);background:var(--panel2)}#drawerClose .i{width:14px;height:14px}
 .panel{height:26vh;min-height:110px;overflow:auto;background:var(--panel)}
 table{width:100%;border-collapse:collapse;table-layout:fixed;font:400 11.5px/1.3 var(--font-mono)}
 td{padding:6px 14px;border-top:1px solid var(--line);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
@@ -319,7 +319,7 @@ td.m{width:64px;color:var(--muted)}td.m.w{color:var(--warn)}td.p{width:auto;colo
 .cline{padding:4px 14px;border-top:1px solid var(--line);font:11.5px/1.45 var(--font-mono);white-space:pre-wrap;overflow-wrap:anywhere}.cline:first-child{border-top:0}.cline.fail{color:var(--fail)}.cline.warn{color:var(--warn)}
 .afoot{flex:none;display:flex;align-items:center;gap:10px;height:34px;padding:0 14px;border-top:1px solid var(--line);font:400 11.5px/1 var(--font-mono);color:var(--muted);white-space:nowrap;overflow:hidden}
 .afoot button{border:0;background:none;padding:0;font:inherit;color:inherit;cursor:pointer}.afoot button:hover{color:var(--text)}
-.afoot .sep{color:var(--line2)}.afoot .keys{margin-left:auto;color:var(--faint)}
+.afoot .sep{color:var(--line2)}.drawer.open~.afoot{display:none}
 #chat{flex:1;width:100%;min-height:0;border:0;display:block;background:var(--panel)}
 /* Application only (F8): one line stays for the way back. */
 .soloBar{display:none;align-items:center;gap:12px;height:36px;padding:0 14px;white-space:nowrap;overflow:hidden;background:var(--nav);color:var(--nav-text);border-bottom:1px solid var(--line)}
@@ -346,7 +346,6 @@ td.m{width:64px;color:var(--muted)}td.m.w{color:var(--warn)}td.p{width:auto;colo
 #stateDlg>.dlg{width:min(860px,calc(100vw - 32px));height:min(600px,calc(100vh - 48px));display:flex;flex-direction:column;background:var(--panel);border:1px solid var(--line2);border-radius:var(--r3);box-shadow:var(--shadow-lg);overflow:hidden}
 .dlg-h{flex:none;display:flex;align-items:center;gap:10px;padding:14px 16px;border-bottom:1px solid var(--line)}
 .dlg-h h2{margin:0;font:600 15px/1.2 var(--font);letter-spacing:-.01em}
-.dlg-h .sub{font-size:12px;color:var(--muted);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0}
 .dlg-h .lnk{margin-left:auto;font-size:12px;flex:none}
 .scols{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.15fr);flex:1;min-height:0}
 .scol{display:flex;flex-direction:column;min-height:0;min-width:0;padding:14px;gap:6px}.scol+.scol{border-left:1px solid var(--line)}
@@ -424,14 +423,14 @@ td.m{width:64px;color:var(--muted)}td.m.w{color:var(--warn)}td.p{width:auto;colo
 <section class="pa-steps win" id="stepsCard" aria-label="${t('workbench.steps')}"><p id="leftNote" hidden></p><div id="track"><ol id="steps" aria-label="${t('workbench.steps')}"></ol></div></section>
 <section class="pa-browser win" aria-label="${t('workbench.app')}"><div class="appbar"><span id="url"></span><span id="envBadge" class="bdg" hidden></span><span id="vp" hidden></span></div>
 <div id="appBox"><iframe id="app" name="${APP_FRAME}" title="${t('workbench.app')}" src="${esc(appUrl)}" allow="clipboard-write"></iframe></div>
-<div class="drawer" id="drawer"><div class="tabs" role="tablist"><button type="button" role="tab" data-tab="requests" aria-selected="false">${t('workbench.requests')}<span class="count" data-count="requests">0</span></button><button type="button" role="tab" data-tab="console" aria-selected="false">${t('workbench.console')}<span class="count" data-count="console">0</span></button><span class="end"><span>F2 · F3 ·</span><button type="button" id="drawerClose" aria-label="${t('workbench.drawerCloseLabel')}">${t('workbench.drawerEsc')}</button></span></div>
+<div class="drawer" id="drawer"><div class="tabs" role="tablist"><button type="button" role="tab" data-tab="requests" aria-selected="false">${t('workbench.requests')}<span class="count" data-count="requests">0</span></button><button type="button" role="tab" data-tab="console" aria-selected="false">${t('workbench.console')}<span class="count" data-count="console">0</span></button><span class="end"><button type="button" id="drawerClose" aria-label="${t('workbench.drawerCloseLabel')}" title="${t('workbench.drawerCloseLabel')} (Esc)">${icon('x')}</button></span></div>
 <div class="panel" id="panel"></div></div>
-<div class="afoot"><button type="button" id="footRequests" data-tabkey="requests" data-press="F2" title="${t('workbench.requests')} (F2)"></button><span class="sep">·</span><button type="button" id="footConsole" data-tabkey="console" data-press="F3" title="${t('workbench.console')} (F3)"></button><span class="keys">F2 · F3</span></div></section>
+<div class="afoot"><button type="button" id="footRequests" data-tabkey="requests" data-press="F2" title="${t('workbench.requests')} (F2)"></button><span class="sep">·</span><button type="button" id="footConsole" data-tabkey="console" data-press="F3" title="${t('workbench.console')} (F3)"></button></div></section>
 <section class="pa-chat win" id="chatCard" aria-label="${t('workbench.chatLabel')}">${pane('chat', t('workbench.chat'), t('workbench.chatFold'), t('workbench.chatUnfold'), 'F6', 'chev-r', 'chev-l', `<button class="ib" id="chatHide" type="button" data-press="Ctrl+J" aria-label="${t('workbench.page.hideChat')}" title="${t('workbench.page.hideChat')} (${ctrl} J · Esc)">${icon('x')}</button>`)}<iframe id="chat" name="${CHAT_FRAME}" title="${t('workbench.chatLabel')}" sandbox="${CHAT_SANDBOX}" allow="clipboard-write" srcdoc="${esc(chatPlaceholder(prefs.mode))}"></iframe></section>
 </main>
 ${settingsView(ctrl)}
 </div></div>
-<div id="stateDlg" hidden role="dialog" aria-modal="true" aria-label="${t('workbench.stateTitle')}"><div class="dlg"><div class="dlg-h">${icon('play')}<h2>${t('workbench.stateTitle')}</h2><span class="sub">${t('workbench.stateSub')}</span><button type="button" class="lnk lnk-m" id="sclose">${t('workbench.close')}<kbd>Esc</kbd></button></div>
+<div id="stateDlg" hidden role="dialog" aria-modal="true" aria-label="${t('workbench.stateTitle')}"><div class="dlg"><div class="dlg-h">${icon('play')}<h2>${t('workbench.stateTitle')}</h2></div>
 <div class="scols"><div class="scol"><div class="sec">${t('workbench.page.stateTest')}</div><label class="field sfilter">${icon('search')}<input id="sq" type="search" autocomplete="off" spellcheck="false" placeholder="${t('workbench.page.stateSearch')}" aria-label="${t('workbench.page.stateSearch')}"></label><div class="slist" id="stests" role="listbox" aria-label="${t('workbench.page.stateTest')}"></div></div>
 <div class="scol"><div class="sec" id="sstepsHead">${t('workbench.page.stateSteps')}</div><div class="slist" id="ssteps" role="listbox" aria-label="${t('workbench.page.stateSteps')}"></div></div></div>
 <div class="sfoot"><p id="sfoot"></p><button type="button" class="lnk lnk-m" id="scancel">${t('workbench.page.stateCancel')}</button><button type="button" class="btn btn-p" id="sgo" disabled>${t('workbench.page.stateGo')}<kbd>↵</kbd></button></div></div></div>
@@ -643,7 +642,7 @@ const goState=()=>{const test=STATES.find((entry)=>entry.id===sTest);if(!test)re
   try{const result=window.${STATE_BINDING}?.(test.id,sStep);result?.catch?.(()=>{});}catch{}};
 $('sq').addEventListener('input',renderStates);
 $('sq').addEventListener('keydown',(event)=>{if(event.key==='Enter'&&!$('sgo').disabled){event.preventDefault();goState();}});
-$('scancel').addEventListener('click',()=>openStates(false));$('sclose').addEventListener('click',()=>openStates(false));$('sgo').addEventListener('click',goState);
+$('scancel').addEventListener('click',()=>openStates(false));$('sgo').addEventListener('click',goState);
 stateDlg.addEventListener('click',(event)=>{if(event.target===stateDlg)openStates(false);});
 
 // Settings (Ctrl+,): a view of the workbench. Only the cosmetic prefs change here, through the host (cawPref), which
