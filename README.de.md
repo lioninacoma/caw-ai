@@ -13,7 +13,7 @@
 > caw sagt dir, ob ein Fehlschlag am Test, an der App oder an der Umgebung liegt, führt einen Fehlerbericht bis zum belegten
 > Fix und schreibt den Test zur Änderung eines Tickets.
 
-<a href="docs/media/record.mp4"><img src="docs/media/record-teaser.webp" width="100%" alt="Ein Test im Chat beschrieben, der Plan freigegeben, einmal vom Agenten aufgenommen, ohne KI abgespielt und als Playwright-Test exportiert"></a>
+<a href="docs/media/record.mp4"><img src="docs/media/record-video.webp" width="100%" alt="Ein Test im Chat beschrieben, der Plan freigegeben, einmal vom Agenten aufgenommen, ohne KI abgespielt und als Playwright-Test exportiert"></a>
 
 - **Tests, die man lesen kann.** Jeder Schritt sagt, was ein Nutzer tut und was danach stimmen soll. Der Agent geht ihn
   einmal in deinem Browser; danach spielt Playwright ihn ab, lokal und in CI, deterministisch und ohne Token.
@@ -82,7 +82,7 @@ gegen das Erwartete und einem Hinweis auf die Ursache. Im Fenster führt eine Le
 Beheben › Erneut testen › Übernehmen. Der Test scheitert, solange der Fehler da ist, besteht mit dem Fix und wird erst zum
 Regressionstest, wenn auch alle anderen Tests bestehen.
 
-<a href="docs/media/reproduce.mp4"><img src="docs/media/reproduce-teaser.webp" width="100%" alt="caw reproduce: ein Fehlerbericht im Errand-Beispiel mit Ursache nachgestellt, ein Test, der am Fehler scheitert, die Behebung, derselbe Test grün, als Regressionstest übernommen; danach dasselbe aus einer Claude-Code-Session"></a>
+<a href="docs/media/reproduce.mp4"><img src="docs/media/reproduce-video.webp" width="100%" alt="caw reproduce: ein Fehlerbericht im Errand-Beispiel mit Ursache nachgestellt, ein Test, der am Fehler scheitert, die Behebung, derselbe Test grün, als Regressionstest übernommen; danach dasselbe aus einer Claude-Code-Session"></a>
 
 Details: [Einen Fehler nachstellen](docs/guide.de.md#einen-fehler-nachstellen-reproduce).
 

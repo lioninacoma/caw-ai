@@ -13,10 +13,10 @@
 //   Or just ask your Claude Code session             a drawn console with what a real session did (shortened from a recorded
 //                                                    take): the request, reproduced, red, the fix, green, caw's form, promoted
 // The window part is filmed from the Errand example with a scripted agent; waiting is cut. It writes reproduce.mp4 (H.264)
-// and reproduce-teaser.webp, the key moments as a short loop.
+// and reproduce-video.webp, the whole video as an animated WebP for the README.
 // e2e is the second video, a plain end-to-end test: described in the chat, the plan approved, recorded once by the agent,
 // replayed without AI in the terminal, exported as a Playwright test shown in outline, on one screen: the test and each step with
-// its first line (record.mp4, record-teaser.webp).
+// its first line (record.mp4, record-video.webp).
 // The stills come from flows of their own, in windows of the video's size, so they have its zoom: plan (create), triage and fix
 // (breaks), reproduce, states (the F1 dialog), develop. --media writes the files elsewhere than docs/media.
 //
@@ -243,17 +243,16 @@ const still = async (bench, name) => {
 /**
  * Films whichever workbench follow() names, in real time: screenshots in a loop, each frame lasting until the next, none longer
  * than 2.5 s. Nothing is sped up; only waiting is left out: hold() stops filming, and the step to the next shot is a cut. fit()
- * gives a window the video's size without filming it. freeze(bench, seconds, teaser) holds what the window shows now, also in
- * the teaser for `teaser` seconds. insert() adds frames made elsewhere (the terminal, a card, the console), each with its own
+ * gives a window the video's size without filming it. freeze(bench, seconds) holds what the window shows now. insert() adds
+ * frames made elsewhere (the terminal, a card, the console), each with its own
  * duration, captions among them. caption(text) puts a label over the picture from now on ("2/4|Text"; null clears it). stop()
- * appends the logo and writes the MP4 and the teaser.
+ * appends the logo and writes the MP4 and the same video as an animated WebP.
  */
 const film = (name) => {
     const dir = join(out, `${name}-frames`);
     rmSync(dir, { recursive: true, force: true });
     mkdirSync(dir, { recursive: true });
     const frames = [];
-    const teaser = [];
     let session = null;
     let filmed = null;
     /** Stops filming; with a workbench only while that one is filmed. */
@@ -296,19 +295,15 @@ const film = (name) => {
                 if (!bench.isClosed()) throw error;
             });
         },
-        freeze: async (bench, seconds, teaserSeconds) => {
+        freeze: async (bench, seconds) => {
             await hold();
             const path = join(dir, `z${String(frames.length).padStart(5, '0')}.jpg`);
             await bench.screenshot({ path, type: 'jpeg', quality: 92 });
             frames.push({ path, seconds }, { cut: true });
-            if (teaserSeconds !== undefined) teaser.push({ path, seconds: teaserSeconds });
         },
-        insert: async (made, teaserSeconds) => {
+        insert: async (made) => {
             await hold();
             frames.push(...made, { cut: true });
-            // A made frame into the teaser: the last picture of what was added.
-            const last = made.findLast((frame) => frame.path !== undefined);
-            if (teaserSeconds !== undefined && last !== undefined) teaser.push({ path: last.path, seconds: teaserSeconds });
         },
         caption: (text) => {
             frames.push({ caption: text });
@@ -358,8 +353,8 @@ const film = (name) => {
                 ])];
             const frameList = concat('frames.txt', timed).slice(0, -4);
             encode([...frameList, ...inputs, '-filter_complex', chain.join(';'), '-map', `[v${captions.length}]`, '-c:v', 'libx264', '-preset', 'slow', '-crf', '18', '-pix_fmt', 'yuv420p', '-movflags', '+faststart'], `${name}.mp4`);
-            // The teaser: the marked moments, the logo once, as a loop.
-            if (teaser.length > 0) webp([...concat('teaser.txt', [...teaser, closing.at(-1)]), '-loop', '0', '-c:v', 'libwebp_anim', '-quality', '75'], `${name}-teaser`);
+            // The same video as an animated WebP, for the README (GitHub and npm show it in place): 15 frames a second, a loop.
+            webp(['-i', join(media, `${name}.mp4`), '-vf', 'fps=15', '-loop', '0', '-c:v', 'libwebp_anim', '-quality', '75'], `${name}-video`);
             return timed.length;
         },
     };
@@ -715,7 +710,7 @@ const flows = {
                     await chat.locator('#choices button', { hasText: 'Create test and fix' }).waitFor({ timeout: AGENT_MS });
                     await sleep(800);
                     if (filming) cam.caption('1/4|Reproduced, with its cause');
-                    await cam.freeze(bench, 4, 3.5);
+                    await cam.freeze(bench, 4);
                     await shot('reproduce', bench);
                     await choose(chat, 'Create test and fix');
                     return;
@@ -726,7 +721,7 @@ const flows = {
                     await bench.locator('#flow [aria-current=step]', { hasText: /^\s*3\s*Fix\s*$/ }).waitFor({ timeout: AGENT_MS });
                     await sleep(600);
                     if (filming) cam.caption('2/4|A test that fails on the bug');
-                    await cam.freeze(bench, 3.5, 2.5);
+                    await cam.freeze(bench, 3.5);
                     return;
                 }
                 if (which === 4) {
@@ -737,12 +732,12 @@ const flows = {
                     await chat.locator('#choices button', { hasText: /^Adopt$/ }).waitFor({ timeout: AGENT_MS });
                     await sleep(800);
                     if (filming) cam.caption('3/4|Fixed: the same test passes');
-                    await cam.freeze(bench, 4.5, 4);
+                    await cam.freeze(bench, 4.5);
                     await choose(chat, 'Adopt');
                     await bench.locator('#flow li.done').nth(4).waitFor({ timeout: AGENT_MS });
                     await sleep(800);
                     if (filming) cam.caption('4/4|Kept as a regression test');
-                    await cam.freeze(bench, 3.5, 3);
+                    await cam.freeze(bench, 3.5);
                     await bench.close();
                 }
             }),
@@ -820,7 +815,7 @@ const flows = {
                     await stateOf(chat, 'planning');
                     await sleep(1500);
                     cam.caption('2/4|Approve the plan');
-                    await cam.freeze(bench, 4.5, 4);
+                    await cam.freeze(bench, 4.5);
                     await chat.locator('#approve').click();
                     await cam.follow(bench);
                     await sleep(3000);
@@ -830,7 +825,7 @@ const flows = {
                     await chat.locator('#choices button.primary').waitFor({ timeout: AGENT_MS });
                     await sleep(800);
                     cam.caption('3/4|Recorded once, checked');
-                    await cam.freeze(bench, 3.5, 3);
+                    await cam.freeze(bench, 3.5);
                     await chat.locator('#choices button.primary').click();
                     await sleep(1200);
                 }
@@ -842,14 +837,14 @@ const flows = {
         const grep = (text, pattern) => text.split('\n').filter((line) => pattern.test(line)).join('\n');
         const replayed = grep(cawIn(p.dir, 'run', id, ...ENV, '--headless'), /check S\d|: pass|: fail/);
         cam.caption('4/4|Replayed without AI');
-        await cam.insert(await terminal(cam.dir, [{ command: `npx caw run ${id} --env local --headless | grep -E "check S|: pass"`, output: replayed, hold: 4 }]), 3.5);
+        await cam.insert(await terminal(cam.dir, [{ command: `npx caw run ${id} --env local --headless | grep -E "check S|: pass"`, output: replayed, hold: 4 }]));
         const exported = cawIn(p.dir, 'export', id, ...ENV);
         const spec = readFileSync(join(p.dir, `caw/export/playwright/${id}.spec.mjs`), 'utf8');
         cam.caption('Export to Playwright');
         await cam.insert(await terminal(cam.dir, [{ command: `npx caw export ${id} --env local`, output: exported, hold: 2.5 }]));
         // The exported test in outline, on one screen: its imports, the test and every step with its first line; the rest
         // of a step as "…", long lines cut with "…". Without line numbers, since lines are left out.
-        await cam.insert(await codeView(cam.dir, { file: `caw/export/playwright/${id}.spec.mjs`, code: outline(spec), numbers: false, hold: 6 }), 4);
+        await cam.insert(await codeView(cam.dir, { file: `caw/export/playwright/${id}.spec.mjs`, code: outline(spec), numbers: false, hold: 6 }));
         cam.caption(null);
     },
     // The F1 dialog with the example's test and its steps.

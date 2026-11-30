@@ -13,7 +13,7 @@ English · [Deutsch](README.de.md)
 > caw tells you whether a failure is the test, the app or the environment, takes a bug report to a proven fix, and writes the
 > test for a ticket's change.
 
-<a href="docs/media/record.mp4"><img src="docs/media/record-teaser.webp" width="100%" alt="A test described in the chat, the plan approved, recorded once by the agent, replayed without AI and exported as a Playwright test"></a>
+<a href="docs/media/record.mp4"><img src="docs/media/record-video.webp" width="100%" alt="A test described in the chat, the plan approved, recorded once by the agent, replayed without AI and exported as a Playwright test"></a>
 
 - **Tests you can read.** Each step says what a user does and what should then be true. The agent walks it once in your
   browser; from then on Playwright replays it, locally and in CI, deterministic and without tokens.
@@ -79,7 +79,7 @@ The agent signs in as a test role, walks the report and says whether the bug is 
 expected and a hint at the cause. In the window a bar leads on: Reproduce › Create test › Fix › Test again › Adopt. The test
 fails while the bug is there, passes with the fix, and becomes a regression test only when every other test passes too.
 
-<a href="docs/media/reproduce.mp4"><img src="docs/media/reproduce-teaser.webp" width="100%" alt="caw reproduce: a bug report in the Errand example reproduced with its cause, a test that fails on it, the fix, the same test passing, kept as a regression test; then the same from a Claude Code session"></a>
+<a href="docs/media/reproduce.mp4"><img src="docs/media/reproduce-video.webp" width="100%" alt="caw reproduce: a bug report in the Errand example reproduced with its cause, a test that fails on it, the fix, the same test passing, kept as a regression test; then the same from a Claude Code session"></a>
 
 Details: [Reproducing a bug](docs/guide.md#reproducing-a-bug-reproduce).
 
