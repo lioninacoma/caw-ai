@@ -1812,3 +1812,25 @@ test('workbench: updates keep the running spinner turning, a new row takes over 
     assert.ok(Math.min(apart, 1 - apart) < 0.1, `one angle: ${JSON.stringify({ first, next })}`);
     return undefined;
 });
+
+test('workbench: narrow, the chat comes before the app while it waits for a decision, and folds into a bar of its own', async (t) => {
+    if (browser === null) return t.skip('no Chrome');
+    const { bench } = await open(t);
+    const { page } = bench;
+    await page.setViewportSize({ width: 800, height: 900 });
+    const order = async () => {
+        const [chat, app] = [await page.locator('#chatCard').boundingBox(), await page.locator('.pa-browser').boundingBox()];
+        return chat.y < app.y ? 'chat first' : 'app first';
+    };
+    await bench.chatState('running');
+    assert.ok(await until(async () => await order() === 'app first'), 'while something runs the app comes first');
+    await bench.chatState('deciding');
+    assert.ok(await until(async () => await order() === 'chat first'), 'a decision waits: the chat first');
+    // Folding stays (F6, or the menu): the chat becomes a bar of its own.
+    await page.keyboard.press('F6');
+    assert.equal(await page.isVisible('#chatStrip'), true, 'folded: a bar');
+    assert.equal(await page.isVisible('#chat'), false);
+    await page.click('#chatStrip');
+    assert.equal(await page.isVisible('#chat'), true, 'unfolded again');
+    return undefined;
+});

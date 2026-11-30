@@ -401,13 +401,17 @@ td.m{width:64px;color:var(--muted)}td.m.w{color:var(--warn)}td.p{width:auto;colo
 .fold-chat .panes{--col-chat:44px}
 .fold-chat .pa-chat>:not(#chatStrip){display:none}
 .fold-chat #chatStrip{display:flex}}
-/* Narrow: the app over the full width, the panel below it, the steps (when shown) above it. */
+/* Narrow: the app over the full width, the panel below it, the steps (when shown) above it. While the chat waits for a decision
+   it comes before the app. Folding stays: the folded chat is a bar of its own. */
 @media (max-width:999px){
-.fold{display:none}.pane-tb{cursor:default}
+.fold{opacity:1}
 .pa{height:auto;min-height:100vh}
 /* The page scrolls here: the bar stays in sight when a card takes the focus. */
 .flow{position:sticky;top:0;z-index:20}
 .panes{grid-template-columns:minmax(0,1fr);grid-template-rows:none;grid-template-areas:"steps" "browser" "chat"}
+.waits .panes{grid-template-areas:"steps" "chat" "browser"}
+.fold-chat .pa-chat{min-height:0}.fold-chat .pa-chat>:not(#chatStrip){display:none}
+.fold-chat #chatStrip{display:flex;writing-mode:horizontal-tb;padding:10px 16px;height:auto}
 .pa-steps{max-height:40vh}.pa-browser{height:70vh}.pa-chat{height:auto;min-height:60vh}
 .win+.win{border-left:0}.pa-browser,.pa-chat{border-top:1px solid var(--line)}
 .top{padding:6px 16px}.top-r{margin-left:0}}
@@ -785,6 +789,8 @@ const acting=()=>{document.body.classList.toggle('acting',(flowAt==='start'&&cha
 const FLOW_STEPS=['start','test','fix','again','adopt'];
 // The states whose panel has a heading (chat.mjs): it says what runs.
 const SAYING=['running','pausing','paused','handing','verifying','testing','preparing','advising'];
+// The chat waits for the person: a card to decide, a plan, the end card.
+const WAITING=['choosing','planning','discussing','deciding','reviewing','closed'];
 // The badge shows "Settings" while the settings page is open; the run's title waits here.
 let titleNodes=[];
 window.workbench={
@@ -843,7 +849,7 @@ window.workbench={
     if(value==='ask'){if(!asking&&document.body.classList.contains('fold-chat'))fold('chat',false,false);asking=true;}else if(['wait','fail','done','aborted'].includes(value))asking=false;
     if(value==='fail')showSteps();summarize();},
   // The chat's state: while its panel names what runs, the header's badge would say it twice.
-  chatState:(value)=>{chatState=typeof value==='string'?value:null;document.body.classList.toggle('saying',chatState==='starting'?document.body.classList.contains('saying'):SAYING.includes(chatState));acting();summarize();},
+  chatState:(value)=>{chatState=typeof value==='string'?value:null;document.body.classList.toggle('waits',WAITING.includes(chatState));document.body.classList.toggle('saying',chatState==='starting'?document.body.classList.contains('saying'):SAYING.includes(chatState));acting();summarize();},
   // Application only, set by the host: automatically after the hand-over, again after a reload.
   solo:(on)=>{if(on===true)openSettings(false);showSolo(on===true);},
   // The chat over the app, set by the host: after a reload, or because the chat needs a decision while App only is on.
