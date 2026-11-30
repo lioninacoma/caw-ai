@@ -12,7 +12,7 @@ cd caw-ai
 npm ci
 npm run lint          # ESLint (recommended rules of ESLint and eslint-plugin-n)
 npm test              # unit tests, no tokens; the *-browser, login and explore tests start a headless Chrome
-npm run pack:check    # what `npm pack` would ship: no secrets, no tests, no project terms
+npm run pack:check    # what `npm pack` would ship: no secrets, no tests, no project terms (CAW_PACK_TERMS)
 ```
 
 Without Chrome the browser tests are skipped locally. CI sets `CAW_REQUIRE_CHROME=1`: with it, a browser test must fail instead of skipping when Chrome is missing.
@@ -46,7 +46,7 @@ npx caw doctor
 - Code, names and comments are in English. UI texts live in `src/shared/locales/` (de and en).
 - User-facing text goes into both `src/shared/locales/en` and `src/shared/locales/de`. Keep it short.
 - Workbench, chat, report page and the explore card share one look from `src/host/style.mjs`: its tokens for light and dark, fonts, icons and base components. Use them instead of own colours, and check a UI change in both modes.
-- Add a line under `[Unreleased]` in `CHANGELOG.md`.
+- Add a line under `[Unreleased]` in `CHANGELOG.md` when the change matters to users; small fixes go to the release notes.
 - caw stays framework-independent. Framework specifics belong in `src/host/framework/`.
 - Nothing in the package may depend on one particular project or company.
 
@@ -58,23 +58,36 @@ On Windows the E2E runs best from PowerShell via `e2e/watchdog.ps1`: the watchdo
 
 ## Tested frameworks and platforms
 
-caw has been tried with ExtJS 6.5.3 Modern, React 19 (Vite dev server), Vue 3.5 and Angular 19. `e2e/frameworks` tests React 19 (Vite 8), Vue 3.5 (Vite 8), Angular 21 (zoneless and with Zone.js), Next.js 16 and Nuxt 4, each on the dev server, as a production build over HTTPS and, where possible, with `--overlay` (`node e2e/frameworks/matrix.mjs`). Windows and Linux are officially supported as hosts; macOS is untested. For the `docker` agent, Docker in WSL has been tried; Docker Desktop is untested: firewall in the container, write permissions in the agent folder and the channel over its file sharing.
+caw has been tried with ExtJS 6.5.3 Modern. `e2e/frameworks` tests React 19 (Vite 8), Vue 3.5 (Vite 8), Angular 21 (zoneless and with Zone.js), Next.js 16 and Nuxt 4, each on the dev server, as a production build over HTTPS and, where possible, with `--overlay` (`node e2e/frameworks/matrix.mjs`). Windows and Linux are officially supported as hosts; macOS is untested. For the `docker` agent, Docker in WSL has been tried; Docker Desktop is untested: firewall in the container, write permissions in the agent folder and the channel over its file sharing.
+
+## Media
+
+`node scripts/capture-media.mjs` records the README's video and stills from the Errand example, with a scripted agent (no
+tokens). It needs ffmpeg on `PATH` and Chrome. Review every frame before you commit `docs/media/`.
 
 ## Releases
 
 Maintainers only.
 
-1. Move the `[Unreleased]` entries in `CHANGELOG.md` to a new version section and update the compare links at the bottom.
-2. Set `version` in `package.json` (`npm version 0.3.0 --no-git-tag-version`) and commit.
-3. Tag and push: `git tag v0.3.0 && git push origin v0.3.0`.
+1. Run the whole end-to-end suite (`gh workflow run CI --ref main`) and see CI green on `main`.
+2. In `CHANGELOG.md`, rename `[Unreleased]` to the version with its date (`## [1.0.0] - 2026-12-01`) and add an empty
+   `[Unreleased]` above it. The CHANGELOG keeps the highlights; the detailed list goes to `.github/release-notes/<version>.md`.
+3. Set `version` in `package.json` (`npm version 1.0.0 --no-git-tag-version`) and commit.
+4. Tag and push: `git tag v1.0.0 && git push origin v1.0.0`.
 
-The tag starts `.github/workflows/release.yml`: a first job checks that the tag matches `package.json` and runs `npm ci --ignore-scripts`, lint, tests and `pack:check`; only then a second job, the only one with the OIDC token (`id-token: write`) and without a dependency cache, installs with `npm ci --ignore-scripts` and runs `npm stage publish --provenance --access public`. A version with a pre-release part (`v0.3.0-beta.1`) is staged under the `next` dist-tag. A staged version goes live only once a maintainer approves it with 2FA: on npmjs.com under **Staged Packages**, or with `npm stage list` and `npm stage approve <stage-id>`.
+The tag starts `.github/workflows/release.yml`. A gate checks that the tag matches `package.json`, the commit is on `main`,
+`CHANGELOG.md` has the version's section and CI passed for the commit; `verify` runs lint, the tests and `pack:check` on Linux
+and Windows with Node 22.4, 22 and 24 and installs the packed package in an empty project. Only then `publish`, the only job
+with the OIDC token (`id-token: write`), waits for the approval in the GitHub environment `npm`, installs with
+`npm ci --ignore-scripts` and runs `npm stage publish --provenance --access public`; last, `notes` creates the GitHub release
+from the CHANGELOG section and the detailed list. A version with a pre-release part (`v1.1.0-beta.1`) is staged under the
+`next` dist-tag. A staged version goes live only once a maintainer approves it with 2FA: on npmjs.com under **Staged Packages**, or with `npm stage list` and `npm stage approve <stage-id>`.
 
-Publishing uses npm [trusted publishing](https://docs.npmjs.com/trusted-publishers), no token: on npmjs.com, package `caw-ai` → Settings → Trusted publisher → GitHub Actions, repository `lioninacoma/caw-ai`, workflow `release.yml`, no environment, direct publishing left unchecked (staging only). The workflow installs exactly npm 11.15.0 (`npm stage` needs 11.15.0 or later); raise it there on purpose. Once it works, set the package to require 2FA and disallow tokens.
+Publishing uses npm [trusted publishing](https://docs.npmjs.com/trusted-publishers), no token: on npmjs.com, package `caw-ai` → Settings → Trusted publisher → GitHub Actions, repository `lioninacoma/caw-ai`, workflow `release.yml`, environment `npm`, direct publishing left unchecked (staging only). The workflow installs exactly npm 11.15.0 (`npm stage` needs 11.15.0 or later); raise it there on purpose. Once it works, set the package to require 2FA and disallow tokens.
 
 ## Security
 
-Please don't open a public issue for security problems (for example a way around the host allowlist or a credential leak). Use GitHub's private vulnerability reporting on this repository instead.
+Please don't open a public issue for security problems; see [SECURITY.md](SECURITY.md).
 
 ## License
 
