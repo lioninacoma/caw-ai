@@ -340,15 +340,15 @@ current one highlighted. The header names the bug as you reported it; the panel 
   `reproduced.test`). **Create test and fix** records the draft as `caw record <id>` would: the agent
   follows the draft's plan, caw approves that plan (it is the draft's own) and saves the red proof of the check run (`red.proof`
   by `auto` in the decision log). Neither changes what a test checks; a plan the agent changed still waits for you. Then the
-  agent fixes the bug at once, as if you had chosen that on the next card. **Only create test** stops at that card; **Later** ends the run with the draft.
+  agent fixes the bug at once, as if you had chosen that on the next card. **Create test only** stops at that card; **Later** ends the run with the draft.
 - The test created: the card **Bug captured in a test: S3 fails while the bug is there** lists the red step, its expected result, its
   check and, when known, the cause the reproduction suspected (from the reproduction's run folder, which `keepRuns` keeps while the draft exists; the agent recording it also finds it at the start of the draft's `notes`, which the recorded plan may rewrite). It offers
-  **Let the agent fix it** as the main action, **I fix it myself** and **Later** beside it. The agent, of every kind (local, Docker, your attached
+  **Let the agent fix it** as the main action, **I’ll fix it myself** and **Later** beside it. The agent, of every kind (local, Docker, your attached
   session), fixes the app: caw applies its code changes at once and lists each in the chat (you asked for them; they change no
   check), then tests the draft again in a new window without a click. Only when the change is in a server you must restart
   yourself does the card **Change applied** wait for **Test again** (F5 shows the change first). caw's own agent never writes
   code; a change to the test still comes as a card for you. If the cause lies outside the project (another repository, a
-  service, the environment), its card says where, there is nothing to apply, and **I fix it there** waits like **I fix it
+  service, the environment), its card says where, there is nothing to apply, and **I’ll fix it there** waits like **I fix it
   myself** until you **Test again**.
 - Still failing: fix again, test again or end the run. Passing: **Bug fixed** lists the changed files with the changed lines, and **Adopt** promotes the
   draft as `--promote` does, while the window waits; the chat names the fix report. If another test fails, the card says so

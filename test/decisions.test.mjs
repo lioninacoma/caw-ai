@@ -163,7 +163,7 @@ test('Desk: the plan card approved through the session; a question in between a 
     const dir = tempDir(t);
     const desk = createDesk({ ...trust, dir, pollMs: 5 });
     const chat = createChat({ desk });
-    const planned = decide(chat, { id: 'plan.approve', via: 'plan', context: { changed: false, writes: false }, card: { steps: [{ id: 'S1', name: 'a', expect: 'b' }] }, options: [{ id: 'approve', label: 'Plan freigeben' }, { id: 'revise', label: 'Änderung erbitten' }] });
+    const planned = decide(chat, { id: 'plan.approve', via: 'plan', context: { changed: false, writes: false }, card: { steps: [{ id: 'S1', name: 'a', expect: 'b' }] }, options: [{ id: 'approve', label: 'Plan freigeben' }, { id: 'revise', label: 'Änderungen anfordern' }] });
     const waiting = readDecision(dir);
     assert.equal(waiting.id, 'plan.approve');
     answerAs(dir, { seq: waiting.seq, id: 'plan.approve', option: 'revise', message: 'S1 genauer', by: 'session' });
@@ -187,7 +187,7 @@ test('Desk with a window: the decisions it is told to take (a draft recorded in 
     const settled = [];
     const desk = createDesk({ ...trust, dir, pollMs: 5, autoIds: ['plan.approve', 'red.proof'], onSettled: (entry) => settled.push(entry) });
     const chat = createChat({ desk });
-    const plan = [{ id: 'approve', label: 'Plan freigeben' }, { id: 'revise', label: 'Änderung erbitten' }];
+    const plan = [{ id: 'approve', label: 'Plan freigeben' }, { id: 'revise', label: 'Änderungen anfordern' }];
     assert.deepEqual(await decide(chat, { id: 'plan.approve', via: 'plan', context: { changed: false, writes: true }, card: { steps: [] }, options: plan }), { approved: true });
     assert.equal(await decide(chat, { id: 'red.proof', context: { test: 'bug-x', step: 'S3' }, card: { kind: 'result', title: 'S3' }, options: [{ id: 'adopt', label: 'Übernehmen' }, { id: 'discard', label: 'Verwerfen' }] }), 'adopt');
     assert.deepEqual(settled.map(({ id, option: chosen, by }) => [id, chosen, by]), [['plan.approve', 'approve', 'auto'], ['red.proof', 'adopt', 'auto']]);

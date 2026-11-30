@@ -76,7 +76,7 @@ const runQuietly = async (id, extra = [], root = native) => {
 const followAndAdopt = async (page) => {
     const deadline = Date.now() + 240000;
     while (Date.now() < deadline) {
-        const follow = page.locator('#choices button', { hasText: 'Claude Code geht dem Testplan nach' });
+        const follow = page.locator('#choices button', { hasText: 'Claude Code folgt dem Testplan' });
         const adopt = page.locator('#choices button', { hasText: 'Testplan übernehmen' });
         if (await adopt.count().catch(() => 0) > 0) {
             await clickChoice(page, adopt);
@@ -1145,7 +1145,7 @@ scenario('N15', 'Reproduce → red draft → fix (server switch) → green → p
         let learnNotice = '';
         const redCard = async (chat) => {
             await adoptRed(chat);
-            verify('(2) the fix card has one main action (the agent), fixing myself and later beside it', await chat.locator('#choices button.btn-p', { hasText: /beheben lassen/ }).count() === 1 && await chat.locator('#choices button.btn-p').count() === 1 && await chat.locator('#choices button.btn-s', { hasText: 'Ich behebe selbst' }).isVisible() && await chat.locator('#choices button', { hasText: 'Später' }).count() === 1);
+            verify('(2) the fix card has one main action (the agent), fixing myself and later beside it', await chat.locator('#choices button.btn-p', { hasText: /beheben lassen/ }).count() === 1 && await chat.locator('#choices button.btn-p').count() === 1 && await chat.locator('#choices button.btn-s', { hasText: 'Ich behebe es selbst' }).isVisible() && await chat.locator('#choices button', { hasText: 'Später' }).count() === 1);
             await decide(chat, 'Später');
             learnNotice = await inChat(chat, /Vergleichswerte gespeichert|Wirkungen behalten jetzt/, 5000).then(() => entries(chat, /Vergleichswerte gespeichert|Wirkungen behalten jetzt/).first().textContent(), () => '');
         };
@@ -1179,7 +1179,7 @@ scenario('N15', 'Reproduce → red draft → fix (server switch) → green → p
     }
 });
 
-scenario('N15b', 'Guided bug fix in one process: reproduce in a window → Nur Test erstellen → Ich behebe selbst → server switch → Erneut testen → passes → Übernehmen promotes with a fix report', async () => {
+scenario('N15b', 'Guided bug fix in one process: reproduce in a window → Nur Test erstellen → Ich behebe es selbst → server switch → Erneut testen → passes → Übernehmen promotes with a fix report', async () => {
     await fixSetup();
     try {
         // One process, one script for both agents: the reproduction and the recording.
@@ -1209,14 +1209,14 @@ fi`;
             verify('(2) the fix card names the red step, its expectation, its check and the suspected cause', /SchrittS2 Summe/.test(fix) && /ErwartungDie Summe zeigt Total: 5/.test(fix) && /Prüfungdocument\.getElementById\('sum'\)\.textContent==='Total: 5'/.test(fix) && /Ursacheserve\.mjs: \/api\/total antwortet 0/.test(fix), fix);
             verify('(2) the test is created: the bar marks Beheben', await atStep(chat, 'Beheben'));
             redProof = loadTest(fixRoot, FIX_ID).red;
-            await decide(chat, 'Ich behebe selbst');
+            await decide(chat, 'Ich behebe es selbst');
             await findCard(chat, 'Behebe den Fehler, dann teste erneut');
             // The person's fix: the server computes the total again.
             await switchBug(false);
             await decide(chat, 'Erneut testen');
         };
         // Windows: the reproduction, the recording (plan approved by caw), the check run (captured, fix), the run after the fix:
-        // the person's clicks are "Nur Test erstellen", "Ich behebe selbst", "Erneut testen" and "Übernehmen".
+        // the person's clicks are "Nur Test erstellen", "Ich behebe es selbst", "Erneut testen" and "Übernehmen".
         const h = humans(reproduced, watchOnly, fixMyself, greenWindow('promote'));
         const code = await reproduce(fixRoot, ['Die Summe zeigt 0 statt 5.', '--env', 'test'], { interactive: true, containerCommand: ['bash', '-c', agent], onChatOpen: h.onChatOpen });
         verify('(1–3) one process, four windows, exit 0', await h.done() === 4 && code === 0, String(code));
@@ -1441,7 +1441,7 @@ ${finishOf(['S1'])}`;
     };
     try {
         const follow = async (chat) => {
-            const button = chat.locator('#choices button', { hasText: 'Claude Code geht dem Testplan nach' });
+            const button = chat.locator('#choices button', { hasText: 'Claude Code folgt dem Testplan' });
             await button.waitFor({ state: 'attached', timeout: 60000 });
             await clickChoice(chat, button);
         };

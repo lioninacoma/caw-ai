@@ -64,7 +64,7 @@ Scheitert ein Schritt, nennt caw die Seite, die wahrscheinlich schuld ist, aus d
 
 - **Gewollte Änderung, gleiche Erwartung**, etwa ein umbenannter Knopf: Behebe den Schritt („Schritt beheben“ im Chat oder `caw record <test>@S3`). Die Prüfung bleibt, wie sie ist; der Agent sucht nur den neuen Weg. Für ein umbenanntes Ziel schlägt caw das neue vielleicht schon mit Beleg vor („… verwenden“, [Umbenannte Ziele](guide.de.md#umbenannte-ziele)). Eine geänderte Wirkung übernimmst du mit „Neue Wirkung übernehmen“.
 - **Gewollte Änderung des Verhaltens:** Ändere das `expect` des Schritts selbst. Der Schritt ist dann veraltet, der Agent nimmt eine neue Prüfung dafür auf, und `caw audit` listet die Änderung.
-- **Die Einschätzung zeigt auf die Anwendung:** Kläre die Ursache, bevor du etwas änderst. Ein angepasster Test würde den Fehler nur verdecken. Deshalb ist „Ursache von Claude Code untersuchen lassen“ dann der Hauptknopf, und „Schritt beheben“ steht an zweiter Stelle, mit diesem Hinweis.
+- **Die Einschätzung zeigt auf die Anwendung:** Kläre die Ursache, bevor du etwas änderst. Ein angepasster Test würde den Fehler nur verdecken. Deshalb ist „Von Claude Code untersuchen lassen“ dann der Hauptknopf, und „Schritt beheben“ steht an zweiter Stelle, mit diesem Hinweis.
 
 ## Was caw nicht ist
 

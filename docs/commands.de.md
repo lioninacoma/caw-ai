@@ -154,7 +154,7 @@ Nimmt den Testplan aus `caw/tests/create-ticket.yaml` auf, oder legt einen neuen
 Entwurf aus [`reproduce`](#reproduce) (`caw/drafts/<id>.yaml`) wird genauso aufgenommen und bleibt in seiner einen Datei; sein
 letzter Schritt muss scheitern, solange der Fehler da ist ([vom Fehler zum belegten Fix](guide.de.md#vom-fehler-zum-belegten-fix)). Chrome öffnet sich mit Werkbank und Chat:
 
-1. Du führst den Ablauf vor, oder der Agent geht dem Testplan nach.
+1. Du führst den Ablauf vor, oder der Agent folgt dem Testplan.
 2. Der Agent zeigt einen Plan im Chat. Du gibst ihn frei oder schreibst, was sich ändern soll.
 3. Der Agent geht den Ablauf durch und prüft jeden Schritt.
 4. caw spielt die Aufzeichnung ohne den Agenten ab.

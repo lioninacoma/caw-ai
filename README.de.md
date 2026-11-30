@@ -64,7 +64,7 @@ aufnimmst. Details: [Handbuch](docs/guide.de.md#tests-in-normaler-sprache-einmal
 ## Test, App oder Umgebung, ohne KI
 
 Bricht ein Schritt, nennt caw die wahrscheinliche Seite, aus den Requests und der Konsole, die es gesehen hat, und den
-Wirkungen, die es über fünf gesunde Läufe gelernt hat. Zeigt der Befund auf deine App, steht „Ursache von Claude Code
+Wirkungen, die es über fünf gesunde Läufe gelernt hat. Zeigt der Befund auf deine App, steht „Von Claude Code
 untersuchen lassen“ vorn: Der Agent nennt die Ursache in deinem Code und bietet die Änderung an, die du übernimmst oder lässt. Einen
 umbenannten Knopf belegt caw ohne KI und bietet ihn als neues Ziel an.
 

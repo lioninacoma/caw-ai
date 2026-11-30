@@ -2,7 +2,7 @@
 // reload by the human aborts the test. Skipped without Chrome.
 import assert from 'node:assert/strict';
 /* global caw -- the workbench's console object, inside page.evaluate callbacks */
-import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 import { createServer } from 'node:http';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -11,7 +11,7 @@ import { after, before, test } from 'node:test';
 
 
 import { decideReproduced } from '../src/host/flows.mjs';
-import { openChat } from '../src/host/chat.mjs';
+import { chatPage, openChat } from '../src/host/chat.mjs';
 import { WORKBENCH_MARK_SCRIPT, interceptDocuments } from '../src/host/app-view.mjs';
 import { withoutIntegrity } from '../src/ext/overlay/local-build.mjs';
 import { CHAT_FRAME, openWorkbench } from '../src/host/workbench.mjs';
@@ -397,8 +397,14 @@ test('chat: Esc first clears the field, then only asks to abort, only a second E
     assert.equal(await frame.inputValue('#input'), '', 'the field is empty');
     assert.equal(await frame.evaluate(() => document.getElementById('abort').classList.contains('sure')), false, 'nothing asked');
     await bench.page.keyboard.press('Escape');
-    assert.match(await frame.textContent('#abort'), /Wirklich abbrechen\? \(Esc\)/);
+    assert.equal((await frame.textContent('#abort')).trim(), 'Lauf abbrechen?', 'the key stays in the tooltip');
     assert.equal(await frame.isVisible('#abortNo'), true, 'with "Nein"');
+    // The question takes the bar's row: question and "Nein" side by side, of equal height, whole and inside the panel.
+    assert.equal(await frame.isVisible('#toggle'), false, 'the main action steps aside while asking');
+    const [sure, no, bar] = await Promise.all(['#abort', '#abortNo', '#ctl'].map((selector) => frame.locator(selector).boundingBox()));
+    assert.ok(Math.abs(sure.y - no.y) < 1 && Math.abs(sure.height - no.height) < 1 && Math.abs(sure.width - no.width) < 2, JSON.stringify([sure, no]));
+    assert.ok(no.x + no.width <= bar.x + bar.width, 'inside the panel');
+    assert.ok(await frame.evaluate(() => ['abort', 'abortNo'].every((id) => { const b = document.getElementById(id); return b.scrollWidth <= b.clientWidth && b.scrollHeight <= b.clientHeight; })), 'no label cut off');
     await pause(300);
     assert.equal(aborts(), 0, 'one Esc does not abort');
     await bench.page.keyboard.press('Escape');
@@ -1039,6 +1045,41 @@ test('workbench: a hovered step offers to open its state only when F1 offers thi
 });
 
 /** A chat with the page ready; `frame` is the chat document. */
+// Every button label of the chat, in both languages, with sample values for its placeholders.
+const BUTTON_KEYS = /^(run\.button\.|chat\.decision\.|run\.tokens\.(go|always|withoutClaude|cancelRun)$|chat\.page\.(abort|abortSure|approvePlan|no|closeNow|closeIn|openReport|more)$|chat\.status\.[a-z]+\.button$|cli\.choice)/;
+const SAMPLE = { agent: 'Claude Code', count: 12, n: 60, time: '14:05', name: 'Add todo', id: 'S12', step: 'S12' };
+const buttonLabels = async (lang) => {
+    const locales = new URL(`../src/shared/locales/${lang}/`, import.meta.url);
+    const all = {};
+    for (const file of readdirSync(locales)) for (const value of Object.values(await import(new URL(file, locales).href))) if (value && typeof value === 'object') Object.assign(all, value);
+    return Object.entries(all).filter(([key]) => BUTTON_KEYS.test(key)).map(([key, text]) => [key, (typeof text === 'function' ? text(SAMPLE) : text).replace(/\{(\w+)\}/g, (_, name) => String(SAMPLE[name]))]);
+};
+
+test('chat: no button label wraps in the narrowest panel (300 px), German and English', async (t) => {
+    if (browser === null) return t.skip('no Chrome');
+    const context = await browser.newContext();
+    t.after(() => context.close());
+    const page = await context.newPage();
+    await page.setContent(chatPage(''));
+    // The panel's content: 300 px less 2 x 18 px padding. Every button in the base size, as the main action takes it.
+    const tooWide = [];
+    for (const lang of ['de', 'en']) {
+        const widths = await page.evaluate((labels) => labels.map(([key, text]) => {
+            const b = document.createElement('button');
+            b.className = 'btn btn-p';
+            b.style.cssText = 'position:absolute;white-space:nowrap;padding:0 15px';
+            b.textContent = text;
+            document.body.append(b);
+            const width = b.getBoundingClientRect().width;
+            b.remove();
+            return [key, text, width];
+        }), await buttonLabels(lang));
+        tooWide.push(...widths.filter(([, , width]) => width > 264).map(([key, text, width]) => `${lang} ${key} "${text}" ${Math.ceil(width)} px`));
+    }
+    assert.deepEqual(tooWide, []);
+    return undefined;
+});
+
 const chatReady = async (t, options) => {
     const opened = await open(t, options);
     const frame = opened.bench.chatFrame();
@@ -1157,14 +1198,18 @@ test('chat: the main action sits above the input with Ctrl+Enter; while Claude C
     assert.equal(await frame.getAttribute('#toggle', 'title'), `${MOD} ↵`);
     const [toggle, form] = await Promise.all([frame.locator('#toggle').boundingBox(), frame.locator('#form').boundingBox()]);
     assert.ok(toggle.y + toggle.height <= form.y, 'above the input');
-    // Beside cancelling, at the same width; together as wide as the input.
+    // Cancelling under it, both as wide as the input (side by side only "Pause" and cancelling).
     const abortBox = await frame.locator('#abort').boundingBox();
-    assert.ok(Math.abs(toggle.width - abortBox.width) < 2 && Math.abs(abortBox.x + abortBox.width - toggle.x - form.width) < 2, JSON.stringify([toggle, abortBox, form]));
+    assert.ok(Math.abs(toggle.width - form.width) < 2 && Math.abs(abortBox.width - form.width) < 2 && abortBox.y >= toggle.y + toggle.height, JSON.stringify([toggle, abortBox, form]));
     const next = chat.operator.nextLine().then((line) => lines.push(line));
     await frame.focus('#input');
     await bench.page.keyboard.press('ControlOrMeta+Enter');
     await next;
     assert.deepEqual(lines, [''], 'Ctrl+Enter is "Fertig"');
+    // Describing: the long label "An Claude Code übergeben" is shown whole.
+    chat.enter('describing');
+    assert.ok(await until(() => frame.evaluate(() => document.body.dataset.state === 'describing')));
+    assert.ok(await frame.evaluate(() => { const b = document.getElementById('toggle'); return b.scrollWidth <= b.clientWidth; }), 'the label is not cut off');
     // Planning: "Plan freigeben" is the one main action, Ctrl+Enter approves it.
     let answer;
     const planned = chat.plan({ steps: [{ id: 'S1', name: 'Eins', do: 'Klick', expect: 'Da' }] }).then((value) => { answer = value; });
@@ -1728,9 +1773,23 @@ test('chat: the card after reproducing: the facts and three buttons, the title o
     await frame.waitForSelector('#choices .btn');
     assert.deepEqual(await frame.$$eval('#card .kv > *', (list) => list.map((node) => node.textContent)), ['Beobachtet', 'When: Someday', 'Erwartet', 'When: Tomorrow', 'Ursache', 'server.mjs:215']);
     assert.deepEqual(await frame.$$eval('#choices .btn', (list) => list.map((b) => [b.textContent, b.classList.contains('btn-p')])), [['Test erstellen und beheben', true], ['Nur Test erstellen', false], ['Später', false]], 'all visible, one main action');
-    const boxes = await frame.$$eval('#choices .btn', (list) => list.map((b) => ({ y: b.getBoundingClientRect().y, width: b.getBoundingClientRect().width })));
+    // The main action over the full width; the other two side by side under it where both fit on one line (here: 340 px panel).
+    const layout = () => frame.$$eval('#choices .btn', (list) => list.map((b) => {
+        const r = b.getBoundingClientRect();
+        const cs = getComputedStyle(b);
+        const text = r.height - parseFloat(cs.paddingTop) - parseFloat(cs.paddingBottom) - parseFloat(cs.borderTopWidth) - parseFloat(cs.borderBottomWidth);
+        return { y: Math.round(r.y), width: Math.round(r.width), oneLine: text < 1.5 * parseFloat(cs.lineHeight) };
+    }));
+    assert.ok(Math.abs(await frame.evaluate(() => document.getElementById('choices').getBoundingClientRect().width) - 304) < 2, 'the panel at 340 px');
+    let boxes = [];
+    assert.ok(await until(async () => { boxes = await layout(); return boxes[1].y === boxes[2].y; }), 'side by side');
+    assert.ok(boxes[0].y < boxes[1].y && Math.abs(boxes[1].width - boxes[2].width) <= 1 && Math.abs(boxes[0].width - 2 * boxes[1].width - 8) <= 1, JSON.stringify(boxes));
+    assert.ok(boxes.every(({ oneLine }) => oneLine), 'no label wraps');
+    // Narrower (300 px): "Nur Test erstellen" does not fit half the width, so they stand one under the other, each on one line.
+    await frame.evaluate(() => { document.body.style.width = '300px'; });
+    assert.ok(await until(async () => { boxes = await layout(); return boxes[0].y < boxes[1].y && boxes[1].y < boxes[2].y; }), JSON.stringify(boxes));
     assert.equal(new Set(boxes.map(({ width }) => width)).size, 1, 'the same width');
-    assert.ok(boxes[0].y < boxes[1].y && boxes[1].y < boxes[2].y, 'one under the other');
+    assert.ok(boxes.every(({ oneLine }) => oneLine), 'no label wraps');
     const title = await frame.$eval('#card .card > strong', (node) => [node.textContent, node.getBoundingClientRect().width]);
     assert.deepEqual([title[0], title[1] <= 2], ['Fehler nachgestellt', true], 'the bar says it');
     assert.match((await barOf(bench.page)).join(' '), /Nachstellen ✓ Test erstellen \*/);
@@ -1789,18 +1848,18 @@ test('chat: the terminal names the token notice it waits for', async (t) => {
 test('chat: a choice marked beside stays a secondary button next to the one main action', async (t) => {
     if (browser === null) return t.skip('no Chrome');
     const { chat, frame } = await chatReady(t);
-    const beside = { id: 'self', label: 'Ich behebe selbst', beside: true };
+    const beside = { id: 'self', label: 'Ich behebe es selbst', beside: true };
     const agent = { id: 'agent', label: 'Beheben lassen', primary: true };
     const first = chat.choose('deciding', 'Text', [agent, beside, { id: 'later', label: 'Später' }], { title: 'Festgehalten' });
     assert.ok(await until(() => frame.isVisible('#choices button.btn-p')));
     const shown = () => frame.$$eval('#choices button', (all) => all.filter((b) => b.checkVisibility()).map((b) => `${b.textContent}|${b.classList.contains('btn-p') ? 'p' : 's'}`));
-    assert.deepEqual(await shown(), ['Beheben lassen|p', 'Ich behebe selbst|s', 'Später|s']);
+    assert.deepEqual(await shown(), ['Beheben lassen|p', 'Ich behebe es selbst|s', 'Später|s']);
     await frame.click('#choices button:text-is("Später")');
     assert.equal(await first, 'later');
     const second = chat.choose('deciding', 'Text', [agent, beside, { id: 'a', label: 'A' }, { id: 'b', label: 'B' }], { title: 'Festgehalten' });
     assert.ok(await until(() => frame.isVisible('#choicesMore')));
-    assert.deepEqual((await shown()).slice(0, 2), ['Beheben lassen|p', 'Ich behebe selbst|s']);
-    await frame.click('#choices button:text-is("Ich behebe selbst")');
+    assert.deepEqual((await shown()).slice(0, 2), ['Beheben lassen|p', 'Ich behebe es selbst|s']);
+    await frame.click('#choices button:text-is("Ich behebe es selbst")');
     assert.equal(await second, 'self');
     return undefined;
 });

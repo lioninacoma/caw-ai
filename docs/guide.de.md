@@ -35,7 +35,7 @@ Ein Test ist ein Plan in normaler Sprache. Du gehst ihn einmal im Browser durch,
 | Befehl | Was passiert | KI und Chat | Umgebung |
 |---|---|---|---|
 | `record <test> --env <umgebung>` | Testplan neu aufnehmen oder ablösen | immer | nur Umgebungen mit `agent` |
-| `run <test> --env <umgebung>` | Testlauf nach Plan | Chat auf Umgebungen mit `agent` von Anfang an daneben; der Agent erst nach deiner Nachricht, deinem Klick auf „Ursache von Claude Code untersuchen lassen“ oder „Schritt beheben“, oder mit `--explain` | alle |
+| `run <test> --env <umgebung>` | Testlauf nach Plan | Chat auf Umgebungen mit `agent` von Anfang an daneben; der Agent erst nach deiner Nachricht, deinem Klick auf „Von Claude Code untersuchen lassen“ oder „Schritt beheben“, oder mit `--explain` | alle |
 | `record <test>@S4 --env <umgebung>` | Ab S4 bis zum Ende neu aufnehmen. S1 bis S3 laufen ohne den Agenten, dann folgt der Agent dem alten Plan ab S4; einen Prüflauf vorher gibt es nicht, die Ursache klärst du also mit `run` | immer | nur Umgebungen mit `agent` |
 
 `open --env <umgebung>` öffnet die Anwendung angemeldet, mit Werkbank und Chat, aber ohne Test, siehe [Befehle](commands.de.md#open). `open <test>` spielt vorher einen Test ab, `open <test>@S4` hält am Einstieg in S4 an, siehe [Zustand herstellen und übernehmen](#zustand-herstellen-und-übernehmen).
@@ -72,7 +72,7 @@ In Claude Code reicht ein Satz: „bring mich dahin, wo der Warenkorb gefüllt i
 
 Die Rolle nennst du nur beim ersten Mal; das Tool schreibt `role` und `writes` (`true`, außer mit `--read-only`), nie `environments`. Bei einer Neuaufnahme bleiben sie erhalten. Claude Code bzw. Docker, Token und Image werden vorab geprüft, damit deine Vorführung nicht umsonst ist.
 
-1. **Start.** Chrome und der Chat gehen auf, du bist angemeldet. Bei einem neuen Test fragt der Chat: „Selbst vorführen“ oder „Beschreiben, Claude Code nimmt auf“. Beim Beschreiben schreibst du in den Chat, was der Test tun soll; du kannst dabei zu der Seite gehen, um die es in einem Satz geht, und jede Nachricht behält die Seite, auf der sie entstand; der Chat bestätigt sie mit ihrer Nummer (H1, H2 …), wie die Freigabekarte sie zeigt. Klicks werden nicht aufgenommen, „An Claude Code übergeben“ beendet es, und der Agent findet den Weg selbst. Bei einem bestehenden Test fragt der Chat: selbst vorführen oder der Agent geht dem Testplan nach.
+1. **Start.** Chrome und der Chat gehen auf, du bist angemeldet. Bei einem neuen Test fragt der Chat: „Selbst vorführen“ oder „Beschreiben, Claude Code nimmt auf“. Beim Beschreiben schreibst du in den Chat, was der Test tun soll; du kannst dabei zu der Seite gehen, um die es in einem Satz geht, und jede Nachricht behält die Seite, auf der sie entstand; der Chat bestätigt sie mit ihrer Nummer (H1, H2 …), wie die Freigabekarte sie zeigt. Klicks werden nicht aufgenommen, „An Claude Code übergeben“ beendet es, und der Agent findet den Weg selbst. Bei einem bestehenden Test fragt der Chat: selbst vorführen oder der Agent folgt dem Testplan.
 2. **Ablaufplan.** Der Agent legt den Entwurf als Karte im Chat vor: je Testschritt ID, Titel, Aktion und ein erwartetes Ergebnis, dazu Hinweise mit Annahmen und offenen Fragen. Der Plan ist die spätere Testdatei ohne Aufzeichnung, YAML mit `notes` und `steps`. Metadaten oder Aufzeichnungen, die der Agent dort einträgt, wirft das Tool weg. Du gibst frei oder schreibst, was anders sein soll, und der Agent legt eine neue Fassung vor. Bis zur Freigabe weist der Host jede Aktion in der Anwendung als `plan-required` ab, Lesen geht.
 3. **Ausführen.** Der Agent geht den Weg in einem frischen Browser. Du kannst pausieren, schreiben, Elemente markieren und klicken. Ändert sich der Weg grundlegend, legt der Agent eine neue Fassung vor. Alle Aktionen seit der letzten Prüfung gehören zum nächsten Schritt des Plans, deshalb muss der Agent in dieser Reihenfolge prüfen (`step-order`).
 4. **Bereinigen.** Der Agent geht von sich aus die Aktionen durch und nennt im Chat, was wegfällt, ohne dass du freigeben musst. Screenshots und das erste von zwei `fill` aufs selbe Feld streicht das Tool selbst.
@@ -184,7 +184,7 @@ Ohne Fix-Parameter kostet nichts Token, solange du nicht schreibst oder klickst:
 
 | Lauf | Wann |
 |---|---|
-| `run` und „Ursache von Claude Code untersuchen lassen“ | Ein Schritt ist gescheitert, du klickst den Knopf im Chat. Lautet die Einschätzung „Anwendung“, ist er der Hauptknopf, sonst steht er neben „Schritt beheben“. Danach wie mit `--explain`: Karten, bei übernommener Änderung an der Anwendung „Erneut testen“ |
+| `run` und „Von Claude Code untersuchen lassen“ | Ein Schritt ist gescheitert, du klickst den Knopf im Chat. Lautet die Einschätzung „Anwendung“, ist er der Hauptknopf, sonst steht er neben „Schritt beheben“. Danach wie mit `--explain`: Karten, bei übernommener Änderung an der Anwendung „Erneut testen“ |
 | `run … --explain` | Ohne Klick: Ein Schritt scheitert, ein harter Fehler tritt auf oder es gibt Warnungen, auch in einem bestandenen Lauf. Für Läufe, deren Ergebnis du dir erst später ansiehst. Nur auf Umgebungen mit `agent` und mit Chat (nicht in CI), sonst Exit 3 |
 | `record <test>@<S4>` und „Schritt beheben“ | Fehler oder Warnungen beim Neuaufnehmen oder Beheben und im Prüflauf danach |
 | `record` | erst, wenn du im Prüflauf „Schritt beheben“ wählst |
@@ -349,14 +349,14 @@ wie du ihn gemeldet hast; das Panel zeigt die aktuelle Tätigkeit mit ihrer Zeit
   Karte gewählt. **Nur Test erstellen** hält an dieser Karte; **Später** beendet den Lauf mit dem Entwurf.
 - Der Test ist erstellt: Die Karte **Fehler im Test festgehalten: S3 scheitert, solange der Fehler da ist** listet den roten Schritt,
   sein erwartetes Ergebnis, seine Prüfung und, wenn bekannt, die Ursache, die das Nachstellen vermutet hat (aus dem Laufordner des Nachstellens, den `keepRuns` behält, solange der Entwurf da ist; der Agent, der ihn aufnimmt, findet sie auch am Anfang der `notes` des Entwurfs, die der aufgenommene Plan umschreiben darf). Sie bietet
-  **Vom Agenten beheben lassen** als Hauptaktion an, **Ich behebe selbst** und **Später** daneben. Der Agent, jeder Art (lokal, Docker, deine
+  **Vom Agenten beheben lassen** als Hauptaktion an, **Ich behebe es selbst** und **Später** daneben. Der Agent, jeder Art (lokal, Docker, deine
   verbundene Session), behebt die App: caw übernimmt seine Codeänderungen sofort und listet jede im Chat (du hast sie verlangt;
   sie ändern keine Prüfung), dann testet caw den Entwurf ohne Klick in einem neuen Fenster erneut. Nur wenn die Änderung in
   einem Server steckt, den du selbst neu starten musst, wartet die Karte **Änderung übernommen** auf **Erneut testen** (F5
   zeigt die Änderung vorher). caws eigener Agent schreibt nie Code; eine Änderung am Test kommt weiter als Karte zu dir. Liegt
   die Ursache außerhalb des Projekts (ein anderes Repository, ein Dienst, die Umgebung), sagt seine Karte wo, es gibt nichts
-  zu übernehmen, und **Ich behebe es dort** wartet wie **Ich behebe selbst**, bis du **Erneut testen** klickst.
-- Scheitert noch: erneut beheben lassen, erneut testen oder den Lauf beenden. Besteht: **Fehler behoben** listet die geänderten Dateien mit den geänderten Zeilen,
+  zu übernehmen, und **Ich behebe es dort** wartet wie **Ich behebe es selbst**, bis du **Erneut testen** klickst.
+- Scheitert noch: nachbessern lassen, erneut testen oder den Lauf beenden. Besteht: **Fehler behoben** listet die geänderten Dateien mit den geänderten Zeilen,
   und **Übernehmen** übernimmt den Entwurf wie `--promote`, während das Fenster wartet; der Chat nennt den Fix-Bericht.
   Scheitert ein anderer Test, sagt die Karte das, und der Entwurf bleibt.
 - `caw record <id>` und `caw run <id>` mit Fenster steigen an ihrem Schritt ein. Headless, `--no-chat` und CI laufen wie bisher.

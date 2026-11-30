@@ -437,7 +437,7 @@ echo '{"status":"error","reason":"Check refused"}' > /tmp/e.json; $A finish --fi
     // The test is recorded already: caw asks how in a window of its own; Claude follows the plan in the next one.
     const follow = async (page) => {
         await stateOf(page, 'choosing');
-        await decide(page, 'geht dem Testplan nach');
+        await decide(page, 'folgt dem Testplan');
     };
     const first = humans(follow, async (page) => {
         await approve(page);
@@ -1037,7 +1037,7 @@ ${finishOf(['S1'])}`;
         const app = page.context().pages()[0];
         // Scenario A just demonstrated: the recording offers that demonstration, but a new demonstration is chosen.
         await stateOf(page, 'choosing');
-        verify('Last demonstration is offered', await page.locator('#choices button', { hasText: 'Letzte Vorführung verwenden' }).count() === 1);
+        verify('Last demonstration is offered', await page.locator('#choices button', { hasText: 'Vorführung von' }).count() === 1);
         await decide(page, 'Selbst vorführen');
         await stateOf(page, 'showing');
         await app.locator('#weiter').click();

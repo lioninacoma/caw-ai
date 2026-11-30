@@ -652,13 +652,19 @@ body:has(#card:not(:empty)) #work,[data-state=closed] #work{display:none}
 .diff-h b{color:var(--text);font:500 11px/1.3 var(--font-mono)}.diff-h .i{width:13px;height:13px}.diff-h span{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .prompt{display:flex;flex-direction:column;gap:6px;padding:9px 10px;border-radius:var(--r1);background:var(--panel2);font-size:12px;color:var(--muted)}
 .prompt .ptext{white-space:pre-wrap;overflow-wrap:break-word;max-height:200px;overflow:auto}.prompt .lnk{font-size:12px;align-self:flex-start}
-#cancel{display:none;align-items:center;gap:8px}body.arming #cancel,body.stopping #cancel{display:flex}
+#cancel{display:none;align-items:stretch;gap:8px}body.arming #cancel,body.stopping #cancel{display:flex}
 body:not(:has(#card:not(:empty))):is([data-state=running],[data-state=pausing],[data-state=paused],[data-state=asking],[data-state=showing],[data-state=describing],[data-state=handing],[data-state=verifying],[data-state=testing],[data-state=preparing],[data-state=advising]) #cancel{display:flex}
 #abort.sure{background:var(--fail);color:var(--on-accent);border-color:transparent}
 #toggle{display:none}
-/* The run's controls: a bar of their own above the footer, always in the same place, the buttons of equal width. */
-#ctl{flex:none;display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);gap:8px;padding:0 18px}#ctl>#toggle,#ctl>#cancel{min-width:0;margin-bottom:12px}
-#ctl .btn{height:auto;min-height:36px;padding:9px 15px;justify-content:center}#cancel .btn{flex:1}
+/* The run's controls: a bar of their own above the footer, always in the same place. The main action over the full width with
+   cancelling under it; "Pause" and cancelling side by side at the same width (.pair, set where both labels fit on one line).
+   Asking whether to cancel takes the row: the question and "No" side by side, under each other where they do not fit. */
+#ctl{flex:none;display:grid;grid-template-columns:minmax(0,1fr);column-gap:8px;padding:0 18px}#ctl.pair{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}#ctl>#toggle,#ctl>#cancel{min-width:0;margin-bottom:12px}
+#ctl .btn{height:auto;min-height:36px;padding:9px 15px;justify-content:center;white-space:normal;line-height:1.25;text-align:center}#cancel .btn{flex:1;min-width:0}
+body.arming #ctl>#toggle{display:none}body.arming #ctl{grid-auto-flow:row;grid-template-columns:minmax(0,1fr)}
+#cancel.stack{flex-direction:column}
+/* A wide panel (the narrow window puts the chat over the full width): the content keeps the width of a card. */
+@media (min-width:700px){#now,#ctl,footer{box-sizing:border-box;width:100%;max-width:640px;margin-left:auto;margin-right:auto}}
 :is([data-state=running],[data-state=pausing]) #toggle{display:flex}
 :is([data-state=paused],[data-state=asking],[data-state=showing],[data-state=describing]) #toggle{display:flex;width:100%}
 #toggle.busy .i{display:none}#toggle.busy::before{content:"";width:10px;height:10px;border-radius:50%;border:2px solid currentColor;border-right-color:transparent;animation:caw-spin .9s linear infinite}
@@ -668,8 +674,10 @@ body.flow:not(:has(#card:not(:empty))):is([data-state=running],[data-state=pausi
 #choices{display:none;flex-direction:column;gap:8px}
 :is([data-state=choosing],[data-state=deciding],[data-state=reviewing],[data-state=discussing],[data-state=developing],[data-state=planning]) #choices{display:flex}
 .acts{position:relative;display:flex;flex-direction:column;align-items:stretch;gap:8px}.acts>*{flex:none}.acts>.btn,.acts .more>.btn{width:100%}
+/* Where their labels fit on one line (.pair): the main action over the full width, the others two by two under it; one alone
+   takes the full width. */
+.acts.pair{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr)}.acts.pair>.btn-p,.acts.pair>:last-child:nth-child(even){grid-column:1/-1}
 #choices .btn,#next .btn{white-space:normal;height:auto;min-height:36px;padding:9px 15px;line-height:1.25;text-align:center}
-#choices .rest>.btn-p{font-size:14px}
 .flow #choices .rest>.btn,.flow .more>.btn{padding:13px 15px}
 #choices button.sure{background:var(--fail);color:var(--on-accent);border-color:transparent}
 #choices button:disabled{cursor:progress;opacity:.55}#choices button.busy{opacity:1}
@@ -825,6 +833,17 @@ const arrange=(box,id,primary,rest)=>{for(const b of primary){b.classList.remove
   const beside=rest.filter((b)=>b.classList.contains('beside')),others=rest.filter((b)=>!b.classList.contains('beside'));
   if(primary.length===1&&others.length>1){for(const b of beside)b.classList.add('btn','btn-s');box.replaceChildren(...primary,...beside,more(id,others));return;}
   for(const b of rest){b.classList.remove('pop-i','btn-p');b.removeAttribute('role');b.removeAttribute('tabindex');b.classList.add('btn','btn-s');}box.replaceChildren(...primary,...rest);};
+
+// Two buttons side by side only where both labels fit on one line at half the width; else one under the other.
+const naturalWidth=(node)=>{const b=node.matches('button')?node:node.querySelector('button');if(b===null||b.offsetParent===null)return 0;const width=b.style.width,space=b.style.whiteSpace;b.style.width='max-content';b.style.whiteSpace='nowrap';const w=b.getBoundingClientRect().width;b.style.width=width;b.style.whiteSpace=space;return w;};
+const contentWidth=(box)=>{const cs=getComputedStyle(box);return box.clientWidth-parseFloat(cs.paddingLeft)-parseFloat(cs.paddingRight);};
+const fitTwo=(box,items)=>{const half=(contentWidth(box)-8)/2;return items.every((n)=>naturalWidth(n)<=half+.5);};
+const fitPairs=()=>{for(const row of document.querySelectorAll('#choices .acts')){const rest=[...row.children].filter((n)=>!n.classList.contains('btn-p'));row.classList.toggle('pair',rest.length>=2&&fitTwo(row,rest));}
+  const working=['running','pausing'].includes(document.body.dataset.state)&&!document.body.classList.contains('arming');
+  $('ctl').classList.toggle('pair',working&&fitTwo($('ctl'),[toggleButton,abort]));$('cancel').classList.toggle('stack',!fitTwo($('ctl'),[abort,abortNo]));};
+let fitQueued=false;const fitSoon=()=>{if(fitQueued)return;fitQueued=true;requestAnimationFrame(()=>{fitQueued=false;fitPairs();});};
+new ResizeObserver(fitSoon).observe(document.body);new MutationObserver(fitSoon).observe(document.body,{attributes:true,attributeFilter:['data-state','class']});
+for(const id of ['choices','ctl'])new MutationObserver(fitSoon).observe($(id),{childList:true,subtree:true,characterData:true});
 
 const clock=(at)=>{if(!at)return null;const d=new Date(at);return el('small','',String(d.getHours()).padStart(2,'0')+':'+String(d.getMinutes()).padStart(2,'0'));};
 const whoLine=(who,at,extra)=>{const line=el('span','who '+(who==='claude'?'c':'h'));const name=el('span','',who==='claude'?AGENT:T['chat.page.you']);name.dataset.who=who;line.append(ic(who==='claude'?'agent':'you'),name);if(extra)line.append(extra);const time=clock(at);if(time)line.append(time);return line;};

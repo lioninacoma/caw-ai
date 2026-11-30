@@ -97,7 +97,7 @@ Everything else is in **History**, a button at the bottom with the counts ("3 do
 - **Mark element:** During demonstration, plan, pause, question and failure clarification, `/element` picks the component you mean: a ring with a label (role and name, e.g. `button "Add todo" in dialog "New todo"`) shows what a click would pick, and a band at the top of the application says that the click does nothing there and Esc cancels. The click isn't recorded. The element shows as a chip above the input (× removes it) and is attached to your next message; the agent gets its description.
 - **Questions:** The agent asks via `ask-operator`. Your answer or "Done" releases the run.
 - **Step back:** There is no rewind. Tell the agent what was wrong: it goes to the right state and drops the detour with `omit`. What was submitted stays in the application; then only a new run helps.
-- **Cancel:** Esc (or `/cancel`, ⋯ → Cancel run) asks "Really cancel? (Esc)"; a second Esc or a click on it within 4 seconds confirms and ends everything immediately with `error`. Closing the chat has the same effect; without it there is neither approval nor decision.
+- **Cancel:** Esc (or `/cancel`, ⋯ → Cancel run) asks "Cancel run?" (beside it "No"); a second Esc or a click on it within 4 seconds confirms and ends everything immediately with `error`. Closing the chat has the same effect; without it there is neither approval nor decision.
 
 The human's time counts toward the agent's limit, so the default here is 60 minutes (`--agent-timeout 60m`).
 

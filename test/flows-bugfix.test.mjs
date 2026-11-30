@@ -94,7 +94,7 @@ test('Recording a draft guided: the bug captured in a test, the card shows step,
     ]);
     assert.equal(fix.card.muted, undefined, 'no sentence that only explains the buttons');
     assert.deepEqual(fix.options, ['fix-by-agent', 'fix-myself', 'later']);
-    assert.deepEqual(fix.labels, ['Von Claude Code beheben lassen', 'Ich behebe selbst', 'Später']);
+    assert.deepEqual(fix.labels, ['Von Claude Code beheben lassen', 'Ich behebe es selbst', 'Später']);
     assert.deepEqual(fix.primary, ['fix-by-agent'], 'one main action');
     const waiting = h.questions[2];
     assert.equal(waiting.card.title, 'Behebe den Fehler, dann teste erneut');
@@ -270,7 +270,7 @@ test('Test run of a red draft guided: still red offers fixing again, testing aga
     const still = h.questions[0];
     assert.equal(still.card.title, 'S2 scheitert noch: der Fehler ist noch da');
     assert.deepEqual(still.options, ['fix-by-agent', 'fix-myself', 'retest', 'close']);
-    assert.deepEqual(still.labels, ['Von Claude Code erneut beheben lassen', 'Ich behebe selbst', 'Erneut testen', 'Lauf beenden']);
+    assert.deepEqual(still.labels, ['Von Claude Code nachbessern lassen', 'Ich behebe es selbst', 'Erneut testen', 'Lauf beenden']);
     assert.equal(still.card.phase, 'fix');
     assert.equal(still.card.rows[0].text, 'S2 Summe');
     assert.equal(still.card.muted, undefined, 'no sentence that only explains the buttons');
