@@ -253,7 +253,7 @@ export const openRunSession = async ({ root, config, spec, checked, runDir, head
     const overlay = checked.source === 'overlay' ? await (await import('../ext/overlay/overlay.mjs')).prepareOverlay({ root, config, checked, info }) : null;
     // Imported only here so that validate works without the browser code.
     const { openBrowserSession } = await import('./browser-session.mjs');
-    info(t('run.openingChrome'));
+    ui.transient(t('run.openingChrome'));
     let session;
     try {
         session = await openBrowserSession({
@@ -1910,7 +1910,7 @@ ${text}`, count])), failures: (session.failures?.() ?? []).length };
     };
 
     if (replay !== undefined) {
-        if (replay.steps.length > 0) ui.info(t('run.replaying', { count: replay.steps.length, on: replay.recordedOn }));
+        if (replay.steps.length > 0) ui.transient(t('run.replaying', { count: replay.steps.length, on: replay.recordedOn }));
         const started = Date.now();
         // A step runs from its first action until the next step's first action, the last one until the replay ends.
         let timedOwner;

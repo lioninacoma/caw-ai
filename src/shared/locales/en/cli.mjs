@@ -357,7 +357,7 @@ Exit codes: 0 pass, 1 fail, 2 error (environment), 3 rejected (input), 4 needs r
     'cli.demoFailure': "{label}. It's at this point in the recording.",
     'cli.demoNothingFollow': 'Nothing shown: {agent} follows the test plan.',
     'cli.demoNothing': 'Nothing shown yet. Click through the flow in the app, then "Finish demo".',
-    'cli.modeLine': 'Mode on {env} (team language {language}): {how}; learns: {learns}.',
+    'cli.modeLine': 'Mode: {how}; learns: {learns}.',
     'cli.modeNoAgent': 'no chat, {agent} may only work on {environments}',
     'cli.modeHeadless': 'no window and no chat (--headless)',
     'cli.modeNoChat': 'no chat (--no-chat)',

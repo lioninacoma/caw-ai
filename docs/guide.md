@@ -756,12 +756,10 @@ In a terminal a run reads like the workbench: the head with the version, the mod
 
 ```
 ● caw · Context-Aware Web Testing · <version>
-  › Mode on local (team language en): no window and no chat (--headless); learns: no.
 Replay without Claude Code · first-errand on local as user · team language en
 Code: dev server localhost:4874, your current version
+Mode: no window and no chat (--headless); learns: no.
 
-  › Opening Chrome and signing in ...
-  › Replaying the recording (19 steps, recorded on local) ...
     ›  1/19 click button "New todo" +0.0s
     …
 
@@ -774,12 +772,11 @@ Run ─────────────────────────�
 
 Failed. 2 of 4 steps passed. · 39.9s
 report  .caw/runs/<run>/report.md
-        file:///…/report.md
 next    S3 failed. Find the cause: caw run first-errand --env local in the terminal, …
         Up to the entry of the step: caw open first-errand@S3 --env local
 ```
 
-The marks are ✓ passed, ✕ failed, ! warning and ○ not reached. In files and pipes it stays plain lines prefixed with `[caw]`, with `Report:` before the report's path. `NO_COLOR` turns colors off, `FORCE_COLOR` forces them.
+The marks are ✓ passed, ✕ failed, ! warning and ○ not reached. While Chrome opens or the recording starts, a line says so and gives way to what follows. The report's path is a link to the file where the terminal supports links. In files and pipes it stays plain lines prefixed with `[caw]`, with `Report:` before the report's path. `NO_COLOR` turns colors off, `FORCE_COLOR` forces them.
 
 ### The report page
 

@@ -30,6 +30,8 @@ const MAX_REASON = 240;
 const MAX_NAME = 40;
 // The head is shown once per process on the console, however many parts of the tool print; an own `out` has its own.
 const CONSOLE_HEAD = { shown: false };
+// On the console: a pending line the next output replaces (transient), and the run's mode for the next header (mode).
+const CONSOLE_LINE = { transient: false, mode: null };
 
 /** Why the run failed, as "S1: <note>": the first failed step that was reached, otherwise the first hard error. */
 export const failedReason = ({ results = [], failures = [] }) => {
@@ -65,7 +67,15 @@ export const askYesNo = async (question, { fallback = true, input = process.stdi
 
 // Look up console only when writing, so output also lands where a test has replaced console.log.
 export const createUi = ({ fancy = colorEnabled(), out: own, err = (text) => console.error(text), full } = {}) => {
-    const out = own ?? ((text) => console.log(text));
+    const shared = own === undefined ? CONSOLE_LINE : { transient: false, mode: null };
+    const print = own ?? ((text) => console.log(text));
+    const out = (text) => {
+        if (shared.transient) {
+            process.stdout.write('\r\u001b[2K');
+            shared.transient = false;
+        }
+        print(text);
+    };
     const headed = own === undefined ? CONSOLE_HEAD : { shown: false };
     const paint = termPainter(fancy, full === undefined ? {} : { full });
     const blank = ' '.repeat(width(marks.tag('ok')));
@@ -121,6 +131,14 @@ export const createUi = ({ fancy = colorEnabled(), out: own, err = (text) => con
 
     return {
         info: (text) => pointed('info', text),
+        /** A pending line in a terminal ("Opening Chrome ..."), replaced by whatever comes next; without a terminal nothing. */
+        transient: (text) => {
+            if (!fancy || !process.stdout.isTTY || own !== undefined) return;
+            process.stdout.write(`${shared.transient ? '\r\u001b[2K' : ''}  ${tag('run')} ${paint.muted(safe(text))}`);
+            shared.transient = true;
+        },
+        /** What the run may do (with chat, learns ...): printed once under the next header. */
+        mode: (text) => { shared.mode = text; },
         progress: (text) => marked('run', text, err, paint.muted),
         warn: (text, write = out) => marked('warn', text, write),
         success: (text) => marked('ok', text),
@@ -213,9 +231,12 @@ export const createUi = ({ fancy = colorEnabled(), out: own, err = (text) => con
          */
         header: ({ mode, test, target, role, source, code, maxActions, language: team }) => {
             const codeLine = t('cli.uiCode', { code: code ?? (source === 'overlay' ? t('cli.uiLocal') : t('cli.uiDeployed')) });
+            const modeLine = shared.mode;
+            shared.mode = null;
             if (!fancy) {
                 out(`[caw] ${mode}: ${test} ${t('cli.uiOn')} ${target}${team === undefined ? '' : ` · ${t('cli.uiLanguage', { language: team })}`}`);
                 out(`[caw] ${safe(codeLine)}`);
+                if (modeLine !== null) out(`[caw] ${safe(modeLine)}`);
                 return;
             }
             head();
@@ -226,6 +247,7 @@ export const createUi = ({ fancy = colorEnabled(), out: own, err = (text) => con
             const as = role === undefined ? '' : `${paint.faint(` ${t('cli.uiAs')}`)} ${safe(role)}`;
             out(`${paint.bold(safe(mode))} ${paint.faint(`· ${safe(test)} ${t('cli.uiOn')}`)} ${safe(target)}${as}${details.length === 0 ? '' : paint.faint(` · ${details.map(safe).join(' · ')}`)}`);
             out(paint.faint(safe(codeLine)));
+            if (modeLine !== null) out(paint.faint(safe(modeLine)));
             out('');
         },
 
@@ -298,9 +320,9 @@ export const createUi = ({ fancy = colorEnabled(), out: own, err = (text) => con
             if (warnings.length > 0) parts.push(paint.warn(t('cli.uiWarningCount', { count: warnings.length })));
             out('');
             out(`${parts.join(' ')} ${paint.faint(`· ${seconds(elapsed)}`)}`);
-            out(labelled(t('cli.uiReportLabel'), paint.text(report)));
-            // Clickable in the terminal; the relative path above stays readable.
-            if (reportUrl !== undefined) out(labelled('', paint.faint(reportUrl)));
+            // Once: the readable relative path, clickable to the file (OSC 8 link) where the terminal supports it.
+            const reportShown = reportUrl === undefined ? paint.text(report) : `\u001b]8;;${reportUrl}\u001b\\${paint.text(report)}\u001b]8;;\u001b\\`;
+            out(labelled(t('cli.uiReportLabel'), reportShown));
         },
 
         /**

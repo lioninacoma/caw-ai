@@ -96,7 +96,7 @@ test('readCredentials: a sign-in with a code reads CAW_<ROLE>_TOTP, and names it
 test('runMode names the mode and the reason, no mode follows silently from the environment', async () => {
     const { runMode } = await import('../src/host/commands.mjs');
     const base = { withAgent: true, noChat: false, headless: false, inCi: false, withAdvice: false, environments: 'dev', env: 'dev', language: 'de' };
-    assert.match(runMode(base), /^Modus auf dev \(Teamsprache de\): mit Chat; lernt: nein\.$/);
+    assert.match(runMode(base), /^Modus: mit Chat; lernt: nein\.$/);
     assert.match(runMode({ ...base, withAdvice: true }), /--explain, verbraucht Token/);
     assert.match(runMode({ ...base, inCi: true }), /Variable CI gesetzt ist; lernt: nein/);
     assert.match(runMode({ ...base, noChat: true }), /--no-chat/);

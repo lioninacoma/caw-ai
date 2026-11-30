@@ -361,7 +361,7 @@ Browser:
     'cli.demoFailure': '{label}. Er steht an dieser Stelle in der Aufnahme.',
     'cli.demoNothingFollow': 'Nichts vorgeführt: {agent} geht dem Testplan nach.',
     'cli.demoNothing': 'Noch nichts vorgeführt. Klick dich in der Anwendung durch den Ablauf, dann „Vorführung beenden“.',
-    'cli.modeLine': 'Modus auf {env} (Teamsprache {language}): {how}; lernt: {learns}.',
+    'cli.modeLine': 'Modus: {how}; lernt: {learns}.',
     'cli.modeNoAgent': 'ohne Chat, {agent} darf nur auf {environments} arbeiten',
     'cli.modeHeadless': 'ohne Fenster und ohne Chat (--headless)',
     'cli.modeNoChat': 'ohne Chat (--no-chat)',

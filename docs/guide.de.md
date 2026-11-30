@@ -762,12 +762,10 @@ Im Terminal liest sich ein Lauf wie die Werkbank: der Kopf mit der Version, der 
 
 ```
 ● caw · Context-Aware Web Testing · <version>
-  › Mode on local (team language en): no window and no chat (--headless); learns: no.
 Replay without Claude Code · first-errand on local as user · team language en
 Code: dev server localhost:4874, your current version
+Mode: no window and no chat (--headless); learns: no.
 
-  › Opening Chrome and signing in ...
-  › Replaying the recording (19 steps, recorded on local) ...
     ›  1/19 click button "New todo" +0.0s
     …
 
@@ -780,12 +778,11 @@ Run ─────────────────────────�
 
 Failed. 2 of 4 steps passed. · 39.9s
 report  .caw/runs/<run>/report.md
-        file:///…/report.md
 next    S3 failed. Find the cause: caw run first-errand --env local in the terminal, …
         Up to the entry of the step: caw open first-errand@S3 --env local
 ```
 
-Die Zeichen sind ✓ bestanden, ✕ gescheitert, ! Warnung und ○ nicht erreicht. In Dateien und Pipes bleiben es schlichte Zeilen mit `[caw]` davor, mit `Report:` vor dem Pfad des Berichts. `NO_COLOR` schaltet die Farben ab, `FORCE_COLOR` erzwingt sie.
+Die Zeichen sind ✓ bestanden, ✕ gescheitert, ! Warnung und ○ nicht erreicht. Solange Chrome öffnet oder die Aufnahme startet, sagt es eine Zeile, die dem Folgenden Platz macht. Der Pfad des Berichts ist ein Link auf die Datei, wo das Terminal Links kann. In Dateien und Pipes bleiben es schlichte Zeilen mit `[caw]` davor, mit `Report:` vor dem Pfad des Berichts. `NO_COLOR` schaltet die Farben ab, `FORCE_COLOR` erzwingt sie.
 
 ### Die Berichtsseite
 

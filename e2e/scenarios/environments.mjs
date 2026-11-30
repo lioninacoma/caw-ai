@@ -593,7 +593,7 @@ scenario('S3', 'Baselines are learned by every run outside CI: in the window wit
     verify('(1) only network changed (effects still learning stay in .caw/learning): the plan file is identical, the recording otherwise too', after[0] === before[0] && after[1] !== before[1] && withoutLearned('see-tickets') === plain);
     writeSpaTest(root, 'see-tickets');
     const headless = await go(['see-tickets', '--env', 'local'], { env: { CI: '' } });
-    verify('(2) a headless run learns too and says so', headless.exit === 0 && Array.isArray(learnedNetwork('see-tickets')) && /learns: yes,/.test(headless.output), `${shown(headless)} ${(/Mode on .*/.exec(headless.output) ?? [''])[0]}`);
+    verify('(2) a headless run learns too and says so', headless.exit === 0 && Array.isArray(learnedNetwork('see-tickets')) && /learns: yes,/.test(headless.output), `${shown(headless)} ${(/Mode: .*/.exec(headless.output) ?? [''])[0]}`);
     writeSpaTest(root, 'see-tickets');
     const ciBefore = files('see-tickets');
     const ci = await go(['see-tickets', '--env', 'local'], { env: { CI: '1' } });

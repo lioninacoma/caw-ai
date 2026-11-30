@@ -8,8 +8,8 @@ const capture = (fancy, full) => {
     const lines = [];
     return { lines, ui: createUi({ fancy, full, out: (text) => lines.push(text), err: (text) => lines.push(text) }) };
 };
-// eslint-disable-next-line no-control-regex -- strips ANSI colour codes
-const plain = (text) => text.replace(/\u001b\[[0-9;]*m/g, '');
+// eslint-disable-next-line no-control-regex -- strips ANSI colour codes and links (OSC 8): what a person reads
+const plain = (text) => text.replace(/\u001b\[[0-9;]*m/g, '').replace(/\u001b\]8;;[^\u001b]*\u001b\\/g, '');
 test('a reproduction reports what it found, not passed', () => {
     for (const fancy of [true, false]) {
         const { lines, ui } = capture(fancy);
@@ -115,10 +115,9 @@ test('in a terminal: the format of a run, passed and failed', () => {
         '',
         'Fehlgeschlagen. 2 von 4 Schritten bestanden. 1 Warnung · 8.7s',
         'Bericht  .caw/runs/r/report.md',
-        '         file:///p/report.md',
     ]);
     // Colours: the duration and the open step dim, the reason in fail, the status word bold in its colour.
-    assert.ok(failed.lines[2].endsWith('\u001b[38;2;124;132;135m  4.2s\u001b[39m'), JSON.stringify(failed.lines[2]));
+    assert.ok(failed.lines[2].endsWith('\u001b[38;2;118;126;129m  4.2s\u001b[39m'), JSON.stringify(failed.lines[2]));
     assert.ok(failed.lines[5].includes('\u001b[38;2;255;107;112mder Ring zeigt 0/1\u001b[39m'), JSON.stringify(failed.lines[5]));
     assert.ok(failed.lines[8].startsWith('\u001b[38;2;255;107;112m\u001b[1mFehlgeschlagen.\u001b[22m\u001b[39m'), JSON.stringify(failed.lines[8]));
     const passed = capture(true, true);
@@ -214,7 +213,7 @@ test('command header: one line with dot, title and long form; in pipes only the 
     fancy.ui.banner({ title: 'caw init --explore-only' });
     assert.deepEqual(fancy.lines.map(plain), ['● caw init --explore-only · Context-Aware Web Testing', '']);
     // The dot and the name in the accent colour, the name bold, the rest dim.
-    assert.ok(fancy.lines[0].startsWith('\u001b[38;2;94;224;242m●\u001b[39m \u001b[38;2;94;224;242m\u001b[1mcaw init --explore-only\u001b[22m\u001b[39m \u001b[38;2;124;132;135m· '), JSON.stringify(fancy.lines[0]));
+    assert.ok(fancy.lines[0].startsWith('\u001b[38;2;94;224;242m●\u001b[39m \u001b[38;2;94;224;242m\u001b[1mcaw init --explore-only\u001b[22m\u001b[39m \u001b[38;2;118;126;129m· '), JSON.stringify(fancy.lines[0]));
     const piped = capture(false);
     piped.ui.banner({ title: 'caw init --explore-only' });
     assert.deepEqual(piped.lines, ['[caw] caw init --explore-only']);

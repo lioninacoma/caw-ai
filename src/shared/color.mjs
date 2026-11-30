@@ -38,8 +38,9 @@ export const TERM_COLORS = {
     ok: '#3DD68C',
     fail: '#FF6B70',
     warn: '#F5B83D',
-    muted: '#9AA3A6',
-    faint: '#7C8487',
+    // One grey for both: about 4:1 on white, black and the usual light and dark terminal themes.
+    muted: '#767E81',
+    faint: '#767E81',
     agent: '#22D3EE',
 };
 

@@ -1107,7 +1107,7 @@ export const runOne = async (root, options, deps = {}, loaded = undefined) => {
     // Nobody waits in CI: a handover would keep the job open until the runner times out.
     if (inCi && handover) throw new CawError('usage', t('cli.ciHandover', { option: 'open' }));
     if (!quiet) ui.head();
-    if (!quiet) ui.info(runMode({ withAgent, noChat, headless, inCi, withAdvice, environments: agentEnvironments(config), env: target, language: teamLanguage(config), learn: learns, opened: handover, file: `${spec.draft === true ? DRAFT_DIR : RECORDING_DIR}/${test}.yaml` }));
+    if (!quiet) ui.mode(runMode({ withAgent, noChat, headless, inCi, withAdvice, environments: agentEnvironments(config), env: target, language: teamLanguage(config), learn: learns, opened: handover, file: `${spec.draft === true ? DRAFT_DIR : RECORDING_DIR}/${test}.yaml` }));
     const { runFlow } = await import('./flows.mjs');
     // A draft in the window: the chat guides through the fix (red: fix it, test again; green: promote). Headless, CI and
     // promoting run it as before.

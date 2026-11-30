@@ -423,10 +423,10 @@ test('junitXml: a pass with pending steps stays a pass and carries its note in s
     assert.doesNotMatch(xml, /<skipped/);
 });
 
-test('runMode: environment, team language and whether the run learns; open never', () => {
+test('runMode: how the run works and whether it learns (environment and team language are in the header); open never', () => {
     const base = { withAgent: true, noChat: false, headless: false, inCi: false, withAdvice: false, environments: 'local', env: 'local', language: 'en' };
-    assert.equal(runMode(base), 'Modus auf local (Teamsprache en): mit Chat; lernt: nein.');
-    assert.equal(runMode({ ...base, inCi: true, learn: true, file: 'caw/recordings/x.yaml' }), 'Modus auf local (Teamsprache en): ohne Chat, weil die Variable CI gesetzt ist; lernt: ja, fehlende Vergleichswerte in caw/recordings/x.yaml; Effekte lernen in .caw/learning und kommen eingefroren hinein.');
+    assert.equal(runMode(base), 'Modus: mit Chat; lernt: nein.');
+    assert.equal(runMode({ ...base, inCi: true, learn: true, file: 'caw/recordings/x.yaml' }), 'Modus: ohne Chat, weil die Variable CI gesetzt ist; lernt: ja, fehlende Vergleichswerte in caw/recordings/x.yaml; Effekte lernen in .caw/learning und kommen eingefroren hinein.');
     assert.match(runMode({ ...base, learn: true, opened: true, withAdvice: true }), /mit Chat; lernt: nein\.$/, 'open learns and advises nothing');
     // A PR preview's address from CAW_URL__<ENV> is named in the line (loadConfig has checked it).
     process.env.CAW_URL__PREVIEW = 'https://pr-3.preview.example.test';
@@ -500,11 +500,25 @@ test('fatal error in the terminal: first the message, then the synopsis, last co
     assert.match(lines[2], /\(code: usage, exit 3\)/);
 });
 
-test('report: in the terminal also as a clickable file:// address', () => {
+test('report: in the terminal once, the relative path as a link to the file (OSC 8)', () => {
     const lines = [];
     const ui = createUi({ fancy: true, out: (text) => lines.push(text) });
     ui.verdict({ status: 'pass', testId: 'x', target: 'local' }, { report: '.caw/runs/r/report.md', reportUrl: 'file:///c:/p/.caw/runs/r/report.md', elapsed: 1 });
-    assert.match(plain(lines.join('\n')), /^Bericht {2}\.caw\/runs\/r\/report\.md\n {9}file:\/\/\/c:\/p\/\.caw\/runs\/r\/report\.md$/m);
+    const text = lines.join('\n');
+    assert.ok(text.includes('\u001b]8;;file:///c:/p/.caw/runs/r/report.md\u001b\\'), JSON.stringify(text));
+    assert.equal(text.split('report.md').length - 1, 2, 'the path once, its address only inside the link');
+});
+
+test('terminal: the mode goes under the next header, once; a pending line is only for a terminal', () => {
+    const lines = [];
+    const ui = createUi({ fancy: false, out: (text) => lines.push(text) });
+    ui.mode('Modus: ohne Chat (--headless); lernt: nein.');
+    ui.transient('Chrome wird geöffnet ...');
+    ui.header({ mode: 'Wiedergabe', test: 't', target: 'local', code: 'Dev-Server', language: 'en' });
+    ui.header({ mode: 'Wiedergabe', test: 't', target: 'local', code: 'Dev-Server', language: 'en' });
+    assert.deepEqual(lines.filter((line) => line.includes('Modus:')), ['[caw] Modus: ohne Chat (--headless); lernt: nein.']);
+    assert.equal(lines.some((line) => line.includes('Chrome')), false);
+    assert.equal(lines.filter((line) => line.includes('Teamsprache en')).length, 2, 'the team language once per header');
 });
 
 test('stepsText: contiguous as a range, otherwise listed', () => {
