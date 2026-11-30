@@ -261,28 +261,15 @@ const wrapContext = (context) => ({
   },
   close: () => context.close()
 });
+// The launch function owns its errors: caw's names the real cause (Chrome missing, its sandbox, the sign-in after the start).
 const createPlaywrightLauncher = (launchPersistentContext = (userDataDir, options) => chromium.launchPersistentContext(userDataDir, options)) => ({
   launch: async (opts) => {
-    const channel = opts.channel ?? "chrome";
-    const options = { channel };
+    const options = { channel: opts.channel ?? "chrome" };
     if (opts.executablePath !== void 0) {
       options.executablePath = opts.executablePath;
     }
-    let context;
     await registerEngines();
-    try {
-      context = await launchPersistentContext(opts.profileDir, options);
-    } catch (launchError) {
-      // Errors after Chrome started (the caller marks them) are not launch problems.
-      if (opts.executablePath === void 0 && launchError?.afterLaunch !== true) {
-        throw new Error(
-          `Could not launch the host's Chrome via channel '${channel}'. Install Chrome, or set LaunchOptions.executablePath to a Chrome/Chromium binary as the escape hatch.`,
-          { cause: launchError }
-        );
-      }
-      throw launchError;
-    }
-    return wrapContext(context);
+    return wrapContext(await launchPersistentContext(opts.profileDir, options));
   }
 });
 

@@ -1017,13 +1017,7 @@ export const openBrowserSession = async (spec) => {
             const reach = spec.reach === undefined ? undefined : [...spec.reach, ...(overlay?.devServers ?? []).map((server) => new URL(server).hostname)];
             raw = await launchChrome(dir, { navigation: hosts, blocked: blockedHosts(config, resolved.name), reach, onBlocked: (event) => blockedSink(event) }, { headless: spec.headless === true, embedded: spec.embed === true, insecureTls: resolved.insecureTls === true, httpCredentials, launch: browserLaunch(config), region, ownSignals: true });
             raw.on('close', closedSignal);
-            // Chrome runs: whatever fails from here (sign-in, a session file) is not a launch problem and keeps its own message.
-            try {
-                await prepareSignedIn();
-            } catch (error) {
-                if (error !== null && typeof error === 'object') error.afterLaunch = true;
-                throw error;
-            }
+            await prepareSignedIn();
             return raw;
         });
         async function prepareSignedIn() {

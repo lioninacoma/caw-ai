@@ -9,12 +9,10 @@ import { createWriteBlock, isBrowserClosedError, removeProfile, sweepStaleProfil
 import { createPlaywrightLauncher } from '../src/host/devlink-core.mjs';
 import { CawError } from '../src/shared/errors.mjs';
 
-test('launcher: a failure after Chrome started (sign-in) keeps its own message; a real launch failure names Chrome', async () => {
-    const login = Object.assign(new CawError('login-failed', 'sign-in'), { afterLaunch: true });
-    await assert.rejects(createPlaywrightLauncher(async () => { throw login; }).launch({ profileDir: 'x' }), (error) => error === login);
-    const navigation = Object.assign(new Error('page.goto: net::ERR_CONNECTION_REFUSED at http://ci.localhost/login'), { afterLaunch: true });
-    await assert.rejects(createPlaywrightLauncher(async () => { throw navigation; }).launch({ profileDir: 'x' }), (error) => error === navigation);
-    await assert.rejects(createPlaywrightLauncher(async () => { throw new Error('no Chrome'); }).launch({ profileDir: 'x' }), /Could not launch the host's Chrome/);
+test('launcher: every failure of the launch keeps its own code and message (Chrome missing, its sandbox, the sign-in after it)', async () => {
+    for (const failure of [new CawError('browser-missing', 'Chrome failed to start: spawn ENOENT.'), new CawError('browser-sandbox', 'No usable sandbox'), new CawError('login-failed', 'sign-in')]) {
+        await assert.rejects(createPlaywrightLauncher(async () => { throw failure; }).launch({ profileDir: 'x' }), (error) => error === failure);
+    }
 });
 
 test('removeProfile: retries while Chrome holds files, and never throws', async () => {
