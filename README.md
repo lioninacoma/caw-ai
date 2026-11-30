@@ -15,8 +15,6 @@ English · [Deutsch](README.de.md)
 
 <a href="docs/media/record.mp4"><img src="docs/media/record-teaser.webp" width="100%" alt="A test described in the chat, the plan approved, recorded once by the agent, replayed without AI and exported as a Playwright test"></a>
 
-[▶ Video: a test described, recorded and replayed (43 s)](docs/media/record.mp4)
-
 - **Tests you can read.** Each step says what a user does and what should then be true. The agent walks it once in your
   browser; from then on Playwright replays it, locally and in CI, deterministic and without tokens.
 - **Failures with a side.** caw judges a failed step as test, app, environment or unclear from requests, console and the
@@ -45,8 +43,6 @@ npx caw run smoke --env local              # from then on, without AI
 A test is a plan in plain language. Show the way in the app or describe it in the chat; the agent proposes the plan, you
 approve it, and it walks the plan. caw replays that walk without AI before you adopt it.
 
-<img src="docs/media/plan.webp" width="100%" alt="The agent proposes the test plan in the chat: per step an action and one expected result, with an &quot;Approve plan&quot; button">
-
 ```yaml
 # caw/tests/first-errand.yaml
 id: first-errand
@@ -70,8 +66,6 @@ your code and offers the change, which you apply or leave. A renamed button is p
 
 <img src="docs/media/triage.webp" width="100%" alt="A step fails with HTTP 500; caw assesses it as an app bug without AI and offers to let the agent find the cause">
 
-<img src="docs/media/fix.webp" width="100%" alt="The agent names the cause in server.mjs with a one-line diff and an &quot;Apply change&quot; button">
-
 `caw audit origin/main` lists every change that weakens a test, for a pull request. Details:
 [Triage and repair](docs/guide.md#triage-and-repair), [Concepts](docs/concepts.md#how-caw-judges-a-step).
 
@@ -86,8 +80,6 @@ expected and a hint at the cause. In the window a bar leads on: Reproduce › Cr
 fails while the bug is there, passes with the fix, and becomes a regression test only when every other test passes too.
 
 <a href="docs/media/reproduce.mp4"><img src="docs/media/reproduce-teaser.webp" width="100%" alt="caw reproduce: a bug report in the Errand example reproduced with its cause, a test that fails on it, the fix, the same test passing, kept as a regression test; then the same from a Claude Code session"></a>
-
-[▶ Video: from a bug report to a regression test, in the window and from a session (57 s)](docs/media/reproduce.mp4)
 
 Details: [Reproducing a bug](docs/guide.md#reproducing-a-bug-reproduce).
 

@@ -15,8 +15,6 @@
 
 <a href="docs/media/record.mp4"><img src="docs/media/record-teaser.webp" width="100%" alt="Ein Test im Chat beschrieben, der Plan freigegeben, einmal vom Agenten aufgenommen, ohne KI abgespielt und als Playwright-Test exportiert"></a>
 
-[▶ Video: Test beschreiben, aufnehmen, abspielen (43 s, englische Oberfläche)](docs/media/record.mp4)
-
 - **Tests, die man lesen kann.** Jeder Schritt sagt, was ein Nutzer tut und was danach stimmen soll. Der Agent geht ihn
   einmal in deinem Browser; danach spielt Playwright ihn ab, lokal und in CI, deterministisch und ohne Token.
 - **Fehlschläge mit einer Seite.** caw beurteilt einen gescheiterten Schritt als Test, App, Umgebung oder unklar, aus Requests,
@@ -45,8 +43,6 @@ npx caw run smoke --env local              # danach ohne KI
 Ein Test ist ein Plan in normaler Sprache. Zeig den Weg in der App oder beschreib ihn im Chat; der Agent schlägt den Plan vor,
 du gibst ihn frei, und er geht ihn. caw spielt diesen Weg ohne KI ab, bevor du ihn übernimmst.
 
-<img src="docs/media/plan.webp" width="100%" alt="Der Agent schlägt im Chat den Testplan vor: je Schritt eine Aktion und ein erwartetes Ergebnis, mit einem Knopf „Plan freigeben“">
-
 ```yaml
 # caw/tests/first-errand.yaml
 id: first-errand
@@ -72,8 +68,6 @@ umbenannten Knopf belegt caw ohne KI und bietet ihn als neues Ziel an.
 
 <img src="docs/media/triage.webp" width="100%" alt="Ein Schritt scheitert mit HTTP 500; caw schätzt ohne KI einen Fehler der App ein und bietet an, den Agenten die Ursache finden zu lassen">
 
-<img src="docs/media/fix.webp" width="100%" alt="Der Agent nennt die Ursache in server.mjs mit einem einzeiligen Diff und einem Knopf „Änderung übernehmen“">
-
 `caw audit origin/main` listet jede Änderung, die einen Test schwächt, für einen Pull Request. Details:
 [Einordnen und reparieren](docs/guide.de.md#einordnen-und-reparieren), [Begriffe](docs/concepts.de.md#wie-caw-einen-schritt-beurteilt).
 
@@ -89,8 +83,6 @@ Beheben › Erneut testen › Übernehmen. Der Test scheitert, solange der Fehle
 Regressionstest, wenn auch alle anderen Tests bestehen.
 
 <a href="docs/media/reproduce.mp4"><img src="docs/media/reproduce-teaser.webp" width="100%" alt="caw reproduce: ein Fehlerbericht im Errand-Beispiel mit Ursache nachgestellt, ein Test, der am Fehler scheitert, die Behebung, derselbe Test grün, als Regressionstest übernommen; danach dasselbe aus einer Claude-Code-Session"></a>
-
-[▶ Video: vom Fehlerbericht zum Regressionstest, im Fenster und aus der Session (57 s, englische Oberfläche)](docs/media/reproduce.mp4)
 
 Details: [Einen Fehler nachstellen](docs/guide.de.md#einen-fehler-nachstellen-reproduce).
 

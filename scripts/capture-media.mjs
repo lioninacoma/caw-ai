@@ -204,8 +204,8 @@ const PAGE = { width: 1140, height: 712 };
 const VIDEO = PAGE;
 /** The label over the picture: an image of this height at the bottom, the label centred in it. */
 const LABEL = 108;
-/** At most this many frames a second. */
-const FPS = 12;
+/** At most this many frames a second, filmed and in the video: 25, so motion and typing run smoothly. */
+const FPS = 25;
 /**
  * caw opens the window maximized; on a large screen the workbench would be tiny in the README. A small window instead (PAGE in
  * CSS pixels). Only the window changes, no emulation, which would fight with Playwright's own.
@@ -920,7 +920,7 @@ if (scene === 'all' || scene === 'main') {
         camera.caption(null);
         await camera.insert(await chapter(camera.dir, 'Or just ask your Claude Code session', 2.5));
         await camera.insert(await consoleScene(camera.dir));
-        console.log(`demo: ${await camera.stop()} frames`);
+        console.log(`reproduce: ${await camera.stop()} frames`);
     });
 }
 if (scene === 'all' || scene === 'e2e') {

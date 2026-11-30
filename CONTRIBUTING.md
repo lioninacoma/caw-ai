@@ -70,7 +70,7 @@ on `PATH` and Chrome; Chrome windows open while it records.
 | --- | --- |
 | `npm run media -- --scene main` | `reproduce.mp4`, `reproduce-teaser.webp`: a bug fixed in the window, then from a Claude Code session |
 | `npm run media -- --scene e2e` | `record.mp4`, `record-teaser.webp`: described, recorded, replayed without AI, exported |
-| `npm run media -- --scene stills` | `plan.webp`, `triage.webp`, `fix.webp`, `reproduce.webp`, `states.webp`, `develop.webp` |
+| `npm run media -- --scene stills` | `plan.webp`, `triage.webp`, `fix.webp`, `reproduce.webp`, `states.webp`, `develop.webp` (the README shows `triage` and `develop`) |
 | `npm run media` | all of them |
 
 `--mode light` records the light theme (default dark). Review every frame, then copy the files to `docs/media/` and commit
