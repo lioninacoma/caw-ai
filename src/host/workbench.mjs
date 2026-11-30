@@ -114,7 +114,7 @@ const settingsView = (ctrl, prefs) => {
     const nav = (name, glyph, label) => `<button type="button" data-sec="${name}">${icon(glyph)}${label}</button>`;
     const mode = (name, glyph) => `<button type="button" data-mode="${name}" aria-pressed="false">${icon(glyph)}${t(`workbench.set.${name}`)}</button>`;
     return `<section id="settings" class="spage" hidden aria-label="${t('workbench.page.settings')}">
-<nav class="snav" aria-label="${t('workbench.set.nav')}"><button type="button" class="back" id="setBack">${icon('chev-l')}${t('workbench.set.back')}</button>${nav('general', 'sliders', t('workbench.set.general'))}${nav('claude', 'agent', t('workbench.set.claude'))}${nav('notes', 'book', t('workbench.set.notes'))}${nav('keys', 'keyboard', t('workbench.set.keys'))}${nav('run', 'db', t('workbench.set.run'))}</nav>
+<nav class="snav" aria-label="${t('workbench.set.nav')}"><button type="button" class="back" id="setBack" title="Esc">${icon('chev-l')}${t('workbench.set.back')}</button>${nav('general', 'sliders', t('workbench.set.general'))}${nav('claude', 'agent', t('workbench.set.claude'))}${nav('notes', 'book', t('workbench.set.notes'))}${nav('keys', 'keyboard', t('workbench.set.keys'))}${nav('run', 'db', t('workbench.set.run'))}</nav>
 <div class="scont" id="scont"><div class="sin">
 <section data-sec="general" id="set-general"><h2 tabindex="-1" id="setHead">${t('workbench.set.general')}</h2><p class="lede" id="setLede"></p></section>
 <section><h3 class="sgrp-h">${t('workbench.set.appearance')}</h3><div class="sgrp">
@@ -412,7 +412,7 @@ td.m{width:64px;color:var(--muted)}td.m.w{color:var(--warn)}td.p{width:auto;colo
 .win+.win{border-left:0}.pa-browser,.pa-chat{border-top:1px solid var(--line)}
 .top{padding:6px 16px}.top-r{margin-left:0}}
 </style></head><body class="${classes}"><div class="pa"><div id="bench">
-<div class="soloBar">${logo({ size: 18, label: 'caw' })}<span id="soloUrl"></span><span id="soloConn" hidden></span><button class="btn btn-s btn-sm cbtn" type="button" id="chatPop" data-press="Ctrl+J" aria-pressed="false" title="${t('workbench.page.showChat')} (${ctrl} J)">${icon('msg')}${t('workbench.chat')}<span class="new" title="${t('workbench.chatNew')}" hidden></span></button><button class="lnk" type="button" data-solo data-press="F8">${t('workbench.backToBench')}</button></div>
+<div class="soloBar">${logo({ size: 18, label: 'caw' })}<span id="soloUrl"></span><span id="soloConn" hidden></span><button class="btn btn-s btn-sm cbtn" type="button" id="chatPop" data-press="Ctrl+J" aria-pressed="false" title="${t('workbench.page.showChat')} (${ctrl} J)">${icon('msg')}${t('workbench.chat')}<span class="new" title="${t('workbench.chatNew')}" hidden></span></button><button class="lnk" type="button" data-solo data-press="F8" title="F8">${t('workbench.backToBench')}</button></div>
 <header class="top"><button type="button" class="stoggle" id="stepsToggle" aria-expanded="false" aria-controls="stepsCard" data-press="F4" title="${t('workbench.page.showSteps')} (F4)">${icon('chev-r')}<span>${t('workbench.steps')}</span><span id="tally"></span></button><div class="brand" title="${esc(LONG_NAME)}">${logo({ size: 28, label: 'caw' })}<b class="word" aria-hidden="true">caw</b></div>
 <nav class="crumb" aria-label="${t('workbench.crumb')}"><span class="sl" id="projectSep" hidden>/</span><span id="project" hidden></span><span class="sl">/</span><b id="crumbTest">${esc(test || 'caw')}</b><span id="title" class="bdg line" data-test="${esc(test)}"></span></nav>
 <div class="top-r"><ul class="facts" id="facts" aria-label="${t('workbench.runFacts')}"></ul><span id="notice" role="status" hidden></span><button type="button" class="ib" id="more" aria-haspopup="menu" aria-expanded="false" aria-controls="menu" aria-label="${t('workbench.more')}" title="${t('workbench.more')} (${ctrl} K)">${icon('more')}</button></div></header>
@@ -432,7 +432,7 @@ ${settingsView(ctrl, prefs)}
 <div id="stateDlg" hidden role="dialog" aria-modal="true" aria-label="${t('workbench.stateTitle')}"><div class="dlg"><div class="dlg-h">${icon('play')}<h2>${t('workbench.stateTitle')}</h2></div>
 <div class="scols"><div class="scol"><div class="sec">${t('workbench.page.stateTest')}</div><label class="field sfilter">${icon('search')}<input id="sq" type="search" autocomplete="off" spellcheck="false" placeholder="${t('workbench.page.stateSearch')}" aria-label="${t('workbench.page.stateSearch')}"></label><div class="slist" id="stests" role="listbox" aria-label="${t('workbench.page.stateTest')}"></div></div>
 <div class="scol"><div class="sec" id="sstepsHead">${t('workbench.page.stateSteps')}</div><div class="slist" id="ssteps" role="listbox" aria-label="${t('workbench.page.stateSteps')}"></div></div></div>
-<div class="sfoot"><p id="sfoot"></p><button type="button" class="lnk lnk-m" id="scancel">${t('workbench.page.stateCancel')}</button><button type="button" class="btn btn-p" id="sgo" disabled>${t('workbench.page.stateGo')}</button></div></div></div>
+<div class="sfoot"><p id="sfoot"></p><button type="button" class="lnk lnk-m" id="scancel">${t('workbench.page.stateCancel')}</button><button type="button" class="btn btn-p" id="sgo" title="↵" disabled>${t('workbench.page.stateGo')}</button></div></div></div>
 <script>
 const T=${json(texts('workbench.page.'))};
 const FLOW=${json(flow)};

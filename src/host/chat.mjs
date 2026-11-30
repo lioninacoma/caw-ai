@@ -756,7 +756,7 @@ details.activity li{overflow-wrap:anywhere}
 <div id="ask"><label id="inputLabel" for="input"></label><form id="form"><div id="slash" class="pop" role="listbox" aria-label="${t('chat.page.commands')}" hidden><div class="pop-h">${t('chat.page.commands')}</div>${slash}<div id="slashEmpty" hidden>${t('chat.page.noCommand')}</div></div>
 <div id="chip"><span id="chipText"></span><button id="chipRemove" type="button" aria-label="${t('chat.page.removeElement')}" title="${t('chat.page.removeElement')}">${icon('x')}</button></div>
 <div class="inp-row"><textarea id="input" rows="1" aria-controls="slash" aria-autocomplete="list" placeholder="${t('chat.page.placeholder')}"></textarea><button id="send" type="submit" aria-label="${t('chat.page.send')}" title="${t('chat.page.send')} (Enter)" disabled>${icon('up')}</button></div></form></div></footer>
-<section id="history" role="dialog" aria-modal="true" aria-labelledby="histTitle" hidden><header class="h-top"><h2 id="histTitle" tabindex="-1">${t('chat.page.history')}</h2><button id="histClose" type="button" class="lnk">${t('chat.page.historyClose')}</button></header><ol id="hist"></ol></section>
+<section id="history" role="dialog" aria-modal="true" aria-labelledby="histTitle" hidden><header class="h-top"><h2 id="histTitle" tabindex="-1">${t('chat.page.history')}</h2><button id="histClose" type="button" class="lnk" title="Esc">${t('chat.page.historyClose')}</button></header><ol id="hist"></ol></section>
 <script>
 const T=${json(texts('chat.page.'))};
 const ICON=${json(ICON)};
