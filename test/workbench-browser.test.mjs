@@ -1186,6 +1186,9 @@ test('chat: the main action sits above the input with Ctrl+Enter; while Claude C
     // The pairing follows the state in the next frame, before it is drawn.
     let [pausing, cancel] = await box();
     assert.ok(await until(async () => { [pausing, cancel] = await box(); return Math.abs(pausing.width - cancel.width) < 2 && Math.abs(pausing.y - cancel.y) < 1; }), JSON.stringify([pausing, cancel]));
+    // Measured from one under the other, they pair again: a button's own width, not the width it fills.
+    await frame.evaluate(() => { document.getElementById('ctl').classList.remove('pair'); document.body.classList.toggle('refit'); });
+    assert.ok(await until(async () => { [pausing, cancel] = await box(); return Math.abs(pausing.y - cancel.y) < 1; }), `pairs again from stacked: ${JSON.stringify([pausing, cancel])}`);
     // What runs grows above them: they do not move.
     for (let i = 0; i < 6; i += 1) chat.progress(`Aktion ${i}`);
     assert.ok(await until(async () => (await frame.locator('#lines li').count()) > 2));

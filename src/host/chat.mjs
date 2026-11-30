@@ -834,8 +834,9 @@ const arrange=(box,id,primary,rest)=>{for(const b of primary){b.classList.remove
   if(primary.length===1&&others.length>1){for(const b of beside)b.classList.add('btn','btn-s');box.replaceChildren(...primary,...beside,more(id,others));return;}
   for(const b of rest){b.classList.remove('pop-i','btn-p');b.removeAttribute('role');b.removeAttribute('tabindex');b.classList.add('btn','btn-s');}box.replaceChildren(...primary,...rest);};
 
-// Two buttons side by side only where both labels fit on one line at half the width; else one under the other.
-const naturalWidth=(node)=>{const b=node.matches('button')?node:node.querySelector('button');if(b===null||b.offsetParent===null)return 0;const width=b.style.width,space=b.style.whiteSpace;b.style.width='max-content';b.style.whiteSpace='nowrap';const w=b.getBoundingClientRect().width;b.style.width=width;b.style.whiteSpace=space;return w;};
+// Two buttons side by side only where both labels fit on one line at half the width; else one under the other. Measured as
+// the button's own width: neither grown by its row (flex) nor stretched by its column, so the answer is the same from either layout.
+const naturalWidth=(node)=>{const b=node.matches('button')?node:node.querySelector('button');if(b===null||b.offsetParent===null)return 0;const saved=b.getAttribute('style');b.style.cssText+=';width:max-content;flex:none;white-space:nowrap;justify-self:start;align-self:start';const w=b.getBoundingClientRect().width;if(saved===null)b.removeAttribute('style');else b.setAttribute('style',saved);return w;};
 const contentWidth=(box)=>{const cs=getComputedStyle(box);return box.clientWidth-parseFloat(cs.paddingLeft)-parseFloat(cs.paddingRight);};
 const fitTwo=(box,items)=>{const half=(contentWidth(box)-8)/2;return items.every((n)=>naturalWidth(n)<=half+.5);};
 const fitPairs=()=>{for(const row of document.querySelectorAll('#choices .acts')){const rest=[...row.children].filter((n)=>!n.classList.contains('btn-p'));row.classList.toggle('pair',rest.length>=2&&fitTwo(row,rest));}
