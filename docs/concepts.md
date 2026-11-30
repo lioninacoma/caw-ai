@@ -2,7 +2,7 @@ English · [Deutsch](concepts.de.md)
 
 # Concepts
 
-The words caw uses, and the rules by which it judges every step.
+The words caw uses, the rules by which it judges every step, what caw is not, and common questions.
 
 ## Glossary
 
@@ -65,3 +65,50 @@ When a step fails, caw names the side that is likely at fault, from what the bro
 - **Intended change, same expectation**, e.g. a renamed button: fix the step ("Fix step" in the chat or `caw record <test>@S3`). The check stays as it is; the agent only finds the new way. For a renamed target caw may already propose the new one with proof ("Use …", [Renamed targets](guide.md#renamed-targets)). A changed effect is taken over with "Accept new effect".
 - **Intended change of behaviour:** change the step's `expect` yourself. The step is then outdated, the agent records a new check for it, and `caw audit` lists the change.
 - **The assessment points to the app:** find the cause before you change anything. An adjusted test would only hide the bug. That is why "Let Claude Code find the cause" is then the main button, and "Fix step" comes second, with that warning.
+
+## What caw is not
+
+- An autonomous exploratory tester: the agent follows your plan or your bug report.
+- A Playwright IDE: you don't write locators or code (`caw export` is the way out).
+- A visual testing service: caw compares no screenshots or styles.
+- An API, load or security testing tool: steps check what a user sees and does in the browser.
+- A cross-browser grid: Chromium only.
+- A network-mocking framework: tests run against the real backend.
+- Parallel: tests run one after another.
+- A ticket system client: caw keeps a ticket id, it never looks it up.
+
+Other AI providers are not supported: recording, reproducing, fixing and the chat need Claude Code; replays need no AI.
+
+## FAQ
+
+**Does every run cost tokens?**
+No. Recording, reproducing and the chat use Claude tokens, billed through your Claude Code account; replays use none, locally
+and in CI. Before the agent starts, the chat asks once per run (not when your own Claude Code session is the agent); you can turn
+that notice off. The run log shows the cost Claude Code reports.
+
+**Does the agent see my passwords?**
+Not by accident. caw signs in itself before the agent starts (and takes no commands while it signs in again), the agent that
+caw starts can't read `caw/.env` (an attached session has its own permissions) and only drives the browser through fixed
+commands, and the password is masked in everything the agent gets.
+The mask is no defence against a deliberately misbehaving agent: with `eval` it can transform a value in the page. So use
+test accounts: the agent acts as that user.
+
+**Can `reproduce` break something?**
+Only where you let the agent write: on an environment without `writable` every write request is blocked, production is never
+allowed, and the agent changes neither code nor tests. The draft test goes into `caw/tests` only when you promote it, red
+before and green after.
+
+**What happens when the UI changes?**
+The step fails and the chat tells you why. If the change was intended, "Fix step" re-records that step; the rest of the test
+stays as it is. If only a button was renamed, caw proposes the new target with proof.
+
+**My app signs in through SSO.**
+Let caw fill the identity provider's form with `signIn.steps` (`init --explore-only` suggests them), or sign in once by hand
+with `caw role login` and let caw reuse the stored session.
+
+**My app has no sign-in.**
+Leave `signIn` and `roles` out of the config. `init` does that for you when it finds no sign-in form.
+
+**Is it Playwright?**
+It uses Playwright to drive your installed Chrome, and recordings store Playwright locators. You don't write Playwright code;
+`caw export` turns a test into one if you want to leave.

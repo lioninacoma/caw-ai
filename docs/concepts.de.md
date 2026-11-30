@@ -2,7 +2,7 @@
 
 # Begriffe
 
-Die Wörter, die caw benutzt, und die Regeln, nach denen es jeden Schritt beurteilt.
+Die Wörter, die caw benutzt, die Regeln, nach denen es jeden Schritt beurteilt, was caw nicht ist, und häufige Fragen.
 
 ## Glossar
 
@@ -65,3 +65,51 @@ Scheitert ein Schritt, nennt caw die Seite, die wahrscheinlich schuld ist, aus d
 - **Gewollte Änderung, gleiche Erwartung**, etwa ein umbenannter Knopf: Behebe den Schritt („Schritt beheben“ im Chat oder `caw record <test>@S3`). Die Prüfung bleibt, wie sie ist; der Agent sucht nur den neuen Weg. Für ein umbenanntes Ziel schlägt caw das neue vielleicht schon mit Beleg vor („… verwenden“, [Umbenannte Ziele](guide.de.md#umbenannte-ziele)). Eine geänderte Wirkung übernimmst du mit „Neue Wirkung übernehmen“.
 - **Gewollte Änderung des Verhaltens:** Ändere das `expect` des Schritts selbst. Der Schritt ist dann veraltet, der Agent nimmt eine neue Prüfung dafür auf, und `caw audit` listet die Änderung.
 - **Die Einschätzung zeigt auf die Anwendung:** Kläre die Ursache, bevor du etwas änderst. Ein angepasster Test würde den Fehler nur verdecken. Deshalb ist „Ursache von Claude Code untersuchen lassen“ dann der Hauptknopf, und „Schritt beheben“ steht an zweiter Stelle, mit diesem Hinweis.
+
+## Was caw nicht ist
+
+- Ein autonomer Agent für exploratives Testen: Der Agent folgt deinem Plan oder deinem Fehlerticket.
+- Eine Playwright-IDE: Du schreibst keine Locators und keinen Code (`caw export` ist der Ausweg).
+- Ein Dienst für visuelle Tests: caw vergleicht keine Screenshots und keine Stile.
+- Ein Werkzeug für API-, Last- oder Sicherheitstests: Schritte prüfen, was ein Nutzer im Browser sieht und tut.
+- Ein Cross-Browser-Grid: nur Chromium.
+- Ein Framework für Netzwerk-Mocks: Tests laufen gegen das echte Backend.
+- Parallel: Tests laufen nacheinander.
+- Ein Ticketsystem-Client: caw hält eine Ticket-ID fest, schlägt sie aber nie nach.
+
+Andere KI-Anbieter werden nicht unterstützt: Aufnehmen, Nachstellen, Beheben und der Chat brauchen Claude Code; Wiedergaben
+brauchen keine KI.
+
+## FAQ
+
+**Kostet jeder Lauf Tokens?**
+Nein. Aufnehmen, Nachstellen und der Chat verbrauchen Claude-Tokens, abgerechnet über dein Claude-Code-Konto; Wiedergaben
+keine, lokal und in CI. Bevor der Agent startet, fragt der Chat einmal je Lauf (nicht, wenn deine eigene Claude-Code-Sitzung der
+Agent ist); den Hinweis kannst du abschalten. Das Lauflog zeigt die Kosten, die Claude Code meldet.
+
+**Sieht der Agent meine Passwörter?**
+Nicht aus Versehen. caw meldet sich selbst an, bevor der Agent startet (und nimmt während einer neuen Anmeldung keine Befehle
+an), der Agent, den caw startet, kann `caw/.env` nicht lesen (eine verbundene Session hat ihre eigenen Rechte) und bedient
+den Browser nur über feste Befehle, und das Passwort wird in allem, was der Agent bekommt, maskiert.
+Gegen einen absichtlich fehlgeleiteten Agenten ist die Maske kein Schutz: Mit `eval` kann er einen Wert in der Seite umformen.
+Nimm deshalb Testkonten: Der Agent handelt als dieser Nutzer.
+
+**Kann `reproduce` etwas kaputt machen?**
+Nur wo du den Agenten schreiben lässt: Auf einer Umgebung ohne `writable` wird jeder schreibende Request gesperrt, Produktion
+ist nie erlaubt, und der Agent ändert weder Code noch Tests. Der Testentwurf kommt erst nach `caw/tests`, wenn du ihn
+übernimmst, vorher rot und danach grün.
+
+**Was passiert, wenn sich die Oberfläche ändert?**
+Der Schritt scheitert, und der Chat sagt dir, warum. War die Änderung gewollt, nimmt „Schritt beheben“ diesen Schritt neu auf;
+der Rest des Tests bleibt, wie er ist. Wurde nur ein Knopf umbenannt, schlägt caw das neue Ziel mit Beleg vor.
+
+**Meine App meldet über SSO an.**
+Lass caw das Formular des Identitätsanbieters mit `signIn.steps` füllen (`init --explore-only` schlägt sie vor), oder melde
+dich einmal von Hand mit `caw role login` an und lass caw die gespeicherte Sitzung nutzen.
+
+**Meine App hat keine Anmeldung.**
+Lass `signIn` und `roles` in der Config weg. `init` macht das für dich, wenn es kein Anmeldeformular findet.
+
+**Ist das Playwright?**
+Es steuert mit Playwright dein installiertes Chrome, und Aufnahmen speichern Playwright-Locators. Du schreibst keinen
+Playwright-Code; `caw export` macht aus einem Test einen, wenn du aussteigen willst.
