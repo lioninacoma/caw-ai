@@ -764,7 +764,8 @@ scenario('U6', 'Viewport: headless replay and a window without the workbench use
     verify('browser.viewport 1280 overrides: no Menu button, the step fails', wide.exit === 1, `${shown(wide)} ${failNote('nav-small')}`);
     actionConfig();
     // A visible window without the workbench is maximised; the page still gets the recorded size, as for the regression tests after a fix.
-    const windowed = await callWith({ CI: '' }, () => run(root, ['nav-small', '--env', 'extra', '--no-chat', '--step-timeout', '5s'], { interactive: true }));
+    // The default step timeout: on a Linux runner (xvfb) the first click there waited 3.5 s for animation frames, over 5 s in a full shard.
+    const windowed = await callWith({ CI: '' }, () => run(root, ['nav-small', '--env', 'extra', '--no-chat'], { interactive: true }));
     verify('in a window without the workbench (--no-chat) the recorded 600×800 holds: Menu path, the run passes', windowed.value.exit === 0, `${shown(windowed.value)}${failNote('nav-small')}`);
     quietTokens();
     let frame = '';
