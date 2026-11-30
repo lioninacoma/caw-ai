@@ -194,6 +194,19 @@ ticket id from another tool in the report; caw never looks it up. Details:
 [Guide](docs/guide.md#reproducing-a-bug-reproduce), [from the bug to a proven fix](docs/guide.md#from-the-bug-to-a-proven-fix),
 [tickets](docs/guide.md#tickets-from-another-tool).
 
+## A test for a ticket or a change
+
+When a change is built, the agent writes the test that proves it: from a description of what was to be built and the commits
+that built it. It presents the plan from the description, you approve it, and the report names the tested commit and which step
+proves each requirement.
+
+```bash
+npx caw record search-by-tag --env local --file search.md --delta main..search-by-tag --ref TCK-1234
+```
+
+caw refuses a delta that is not checked out, and reads no ticket: `--ref` stays as it is. Details:
+[Guide](docs/guide.md#a-test-for-a-ticket-or-a-delta).
+
 ## Reach any state and develop
 
 `caw open <test>@S3` signs in with the test's role, replays up to the entry of S3 and hands you the window: its navigation

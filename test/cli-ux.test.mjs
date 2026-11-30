@@ -537,7 +537,7 @@ test('CLI: unknown command with suggestion, help everywhere with -h, exit codes'
     assert.match(renamed.stderr, /run kennt die Option --target nicht\. Erlaubt: --env/);
     const usage = cli('record', 'x@s3');
     assert.equal(usage.status, 3);
-    assert.match(usage.stderr, /x@s3: Ein Schritt steht als <test>@S<n> hinter dem Test, etwa bestellung@S3\.\n\[caw\] Aufruf: caw record <test> \[--env <name>\] \[--role <rolle>\] \[--headless\] {2}oder {2}caw record <test>@<S4> \[--env <name>\] \[--agent local\|docker \| --attach \[<key>\]\]\n\[caw\] \(code: usage, exit 3\)/);
+    assert.match(usage.stderr, /x@s3: Ein Schritt steht als <test>@S<n> hinter dem Test, etwa bestellung@S3\.\n\[caw\] Aufruf: caw record <test> \[--env <name>\] \[--role <rolle>\] \[--read-only\] \[--file <datei>\] \[--delta <basis>\.\.<kopf>\] \[--ref <id>\] \[--headless\] {2}oder {2}caw record <test>@<S4> \[--env <name>\] \[--agent local\|docker \| --attach \[<key>\]\]\n\[caw\] \(code: usage, exit 3\)/);
     const unknown = cli('qqqq', 'x', 'S2');
     assert.equal(unknown.status, 3);
     assert.match(unknown.stderr, /Unbekannter Befehl: qqqq\./);

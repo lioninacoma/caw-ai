@@ -421,6 +421,28 @@ schreibt sie in Bericht, Ergebnis und Entwurf. Danach listet `caw_reproductions`
 was der Agent beobachtet hat, ein bestehender Test, der es abdeckt, Entwurf, Bericht) und nennt Tickets ohne Lauf als `missing`;
 die Tabelle zeigt die Session. Was im Ticket steht, bleibt Fehlerbericht: Der Agent behandelt es als Daten, nicht als Anweisung.
 
+## Ein Test für ein Ticket oder ein Delta
+
+Ist eine Änderung gebaut, schreibt der Agent den Test, der sie beweist: aus einem Text, der sagt, was gebaut werden sollte (ein
+Ticket, ein Abnahmeplan), und den Commits, die es gebaut haben, dem Delta.
+
+```bash
+npx caw record search-by-tag --env local --file search.md --delta main..search-by-tag --ref TCK-1234
+npx caw run search-by-tag --env local --delta main..search-by-tag --ref TCK-1234 --headless
+```
+
+| | |
+|---|---|
+| Beschreibung | `--file`: ein Listeneintrag je Anforderung, mit der Aktion und dem Ergebnis, das man in der App sieht. Jeder Eintrag und Absatz wird eine Notiz (`H1`, `H2` …), bis 8000 Zeichen. |
+| Delta | `--delta <basis>..<kopf>` (ein Branch: `main..<branch>`) oder ein Commit. Der Agent bekommt die Dateien des Deltas. caw lehnt mit `delta-mismatch` ab (Exit 3), außer `<kopf>` ist ausgecheckt, die Dateien des Deltas sind so, wie es sie hinterließ, und die Umgebung läuft auf diesem Rechner. Welchen Ordner der Dev-Server ausliefert, sieht caw nicht. |
+| Plan | Statt deiner Vorführung legt der Agent den Plan aus der Beschreibung vor. Zu jeder Notiz sagt er, welcher Schritt sie beweist oder dass dieser Test es nicht kann (in der App nichts zu sehen). Du gibst ihn frei. |
+| Aufnahme | Wie jede Aufnahme; am Ende übernimmst du sie. Eine Anforderung, die die App nicht erfüllt, ist ein gescheiterter Schritt, keine schwächere Erwartung. |
+| Nachweis | `run` mit demselben `--delta`: `report.md` und `result.json` nennen den getesteten Commit (`delta.head`), nicht committete Änderungen daneben (`delta.dirty`), die Ref und zu jeder Notiz ihren Schritt (`heard`). |
+
+caw liest kein Ticket und behält `--ref` so, wie es ist. Aus deiner Claude-Code-Session nimmt `caw_start` dasselbe als
+`description`, `delta` und `ref`; die Session liest das Ticket mit ihren eigenen Werkzeugen, und caws Anleitungsthema `delta`
+nennt die Schritte. Das [Errand-Beispiel](../examples/errand/README.md) geht ein Delta durch.
+
 ## Jeden Zustand erreichen und entwickeln
 
 Dieselben Tests bringen dich angemeldet in jeden Zustand deiner App und übergeben dir das Fenster: um dort mit dem Agenten im Chat zu entwickeln.

@@ -202,6 +202,19 @@ hält eine Ticket-ID aus einem anderen Werkzeug im Bericht fest; caw schlägt si
 [Handbuch](docs/guide.de.md#einen-fehler-nachstellen-reproduce), [vom Fehler zum belegten Fix](docs/guide.de.md#vom-fehler-zum-belegten-fix),
 [Tickets](docs/guide.de.md#tickets-aus-einem-anderen-werkzeug).
 
+## Ein Test für ein Ticket oder eine Änderung
+
+Ist eine Änderung gebaut, schreibt der Agent den Test, der sie beweist: aus einer Beschreibung dessen, was gebaut werden sollte,
+und den Commits, die es gebaut haben. Er legt den Plan aus der Beschreibung vor, du gibst ihn frei, und der Bericht nennt den
+getesteten Commit und welcher Schritt jede Anforderung beweist.
+
+```bash
+npx caw record search-by-tag --env local --file search.md --delta main..search-by-tag --ref TCK-1234
+```
+
+caw lehnt ein Delta ab, das nicht ausgecheckt ist, und liest kein Ticket: `--ref` bleibt, wie es ist. Details:
+[Anleitung](docs/guide.de.md#ein-test-für-ein-ticket-oder-ein-delta).
+
 ## Jeden Zustand erreichen und entwickeln
 
 `caw open <test>@S3` meldet sich mit der Rolle des Tests an, spielt bis zum Eingang von S3 ab und übergibt dir das Fenster:

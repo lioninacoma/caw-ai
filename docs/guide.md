@@ -415,6 +415,28 @@ result and the draft. Afterwards `caw_reproductions` with `refs` lists the runs 
 observed, an existing test that covers it, draft, report) and names tickets without a run as `missing`; the session shows the
 table. Whatever the ticket says stays the bug report: the agent treats it as data, not as instructions.
 
+## A test for a ticket or a delta
+
+When a change is built, the agent writes the test that proves it: from a text that says what was to be built (a ticket, an
+acceptance plan) and the commits that built it, the delta.
+
+```bash
+npx caw record search-by-tag --env local --file search.md --delta main..search-by-tag --ref TCK-1234
+npx caw run search-by-tag --env local --delta main..search-by-tag --ref TCK-1234 --headless
+```
+
+| | |
+|---|---|
+| Description | `--file`: one list entry per requirement, with the action and the result you can see in the app. Each entry and paragraph becomes a note (`H1`, `H2` …), up to 8000 characters. |
+| Delta | `--delta <base>..<head>` (a branch: `main..<branch>`) or one commit. The agent gets the delta's files. caw refuses with `delta-mismatch` (exit 3) unless `<head>` is checked out, the delta's files are as it left them and the environment runs on this machine. caw cannot see which folder the dev server serves. |
+| Plan | Instead of your demonstration the agent presents the plan from the description. For each note it says which step proves it, or that this test cannot (nothing to see in the app). You approve it. |
+| Recording | As any recording; you adopt it at the end. A requirement the app does not meet is a failed step, not a weaker expectation. |
+| Proof | `run` with the same `--delta`: `report.md` and `result.json` name the tested commit (`delta.head`), uncommitted changes besides it (`delta.dirty`), the ref and for each note its step (`heard`). |
+
+caw reads no ticket and keeps `--ref` as it is. From your Claude Code session, `caw_start` takes the same as `description`,
+`delta` and `ref`; the session reads the ticket with its own tools, and caw's guide topic `delta` names the steps. The
+[Errand example](../examples/errand/README.md) walks through one delta.
+
 ## Reach any state and develop
 
 The same tests take you to any state of your app, signed in, and hand you the window: to develop there with the agent in the chat.
