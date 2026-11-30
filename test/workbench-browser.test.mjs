@@ -1171,6 +1171,28 @@ test('chat: the "Mehr" menu stays inside the chat, and its items take a mouse cl
 });
 const failureCard = { id: 'S3', reason: 'Der Ring zeigt 0/1', diagnosis: { side: 'app', strength: 'clear', text: 'Sieht nach einem Fehler der Anwendung aus.', findings: ['PATCH /api/todos/1 → 500'] }, warn: 'Den Test anzupassen würde den Fehler nur verdecken.', failures: [], warnings: [] };
 
+test('chat: one main action at a time: a card without a marked main choice gets its first one; two marked keep the first; text to send or the main choice of a card puts the toggle back', async (t) => {
+    if (browser === null) return t.skip('no Chrome');
+    const { chat, frame } = await chatReady(t);
+    const mains = () => frame.$$eval('.btn-p, #send:enabled', (list) => list.filter((b) => b.offsetParent !== null).map((b) => b.id || b.textContent));
+    void chat.choose('deciding', 'Text', [{ id: 'a', label: 'Erstes' }, { id: 'b', label: 'Zweites' }], { title: 'Ohne Haupt' });
+    assert.ok(await until(() => frame.isVisible('#choices button.btn-p')));
+    assert.deepEqual(await mains(), ['Erstes']);
+    const two = chat.choose('deciding', 'Text', [{ id: 'a', label: 'Erstes' }, { id: 'b', label: 'Zweites', primary: true }, { id: 'c', label: 'Drittes', primary: true }], { title: 'Zwei Haupt' });
+    assert.ok(await until(async () => JSON.stringify(await mains()) === '["Zweites"]'), JSON.stringify(await mains()));
+    // While a card waits the toggle steps back (checked above: only its main choice); answered, the toggle comes back.
+    await frame.click('#choices button.btn-p');
+    assert.equal(await two, 'b');
+    // Asking: the toggle is the main action until text is typed, then sending is.
+    chat.enter('asking');
+    assert.ok(await until(async () => JSON.stringify(await mains()) === '["toggle"]'), 'asking: the toggle alone ' + JSON.stringify(await mains()));
+    await frame.fill('#input', 'Hinweis');
+    assert.ok(await until(async () => JSON.stringify(await mains()) === '["send"]'), 'typed: sending alone ' + JSON.stringify(await mains()));
+    await frame.fill('#input', '');
+    assert.ok(await until(async () => JSON.stringify(await mains()) === '["toggle"]'), 'cleared: the toggle again');
+    return undefined;
+});
+
 test('chat: a failure card shows one primary choice; the others are behind "Mehr", a menu that opens, picks and closes with Esc', async (t) => {
     if (browser === null) return t.skip('no Chrome');
     const { bench, chat, frame } = await chatReady(t);
@@ -1224,7 +1246,7 @@ test('chat: two choices need no menu; a confirming choice in "Mehr" still needs 
     return undefined;
 });
 
-test('chat: the end card has one main action, closing the window; the report beside it', async (t) => {
+test('chat: the end card has one main action, the report; closing the window beside it', async (t) => {
     if (browser === null) return t.skip('no Chrome');
     const { chat, frame } = await chatReady(t);
     await chat.finished({ kind: 'pass', report: join(dir, 'x.md'), text: '4 von 4 Schritten bestanden.', command: 'caw run t' });
@@ -1234,9 +1256,10 @@ test('chat: the end card has one main action, closing the window; the report bes
     assert.equal(await frame.textContent('#nextTitle'), 'Lauf bestanden');
     assert.equal(await frame.textContent('#nextText'), '4 von 4 Schritten bestanden.');
     assert.match(await frame.textContent('#nextCmd'), /Neuer Lauf: caw run t/);
-    assert.ok(await until(async () => (await frame.getAttribute('#closeWindow', 'class'))?.includes('btn-p')), 'closing is the main action');
-    assert.equal(await frame.isVisible('#report'), true, 'the report beside it');
-    assert.match(await frame.getAttribute('#report', 'class'), /btn-s/);
+    assert.ok(await until(async () => (await frame.getAttribute('#report', 'class'))?.includes('btn-p')), 'the report is the main action');
+    assert.equal(await frame.isVisible('#closeWindow'), true, 'closing beside it');
+    assert.match(await frame.getAttribute('#closeWindow', 'class'), /btn-s/);
+    assert.equal(await frame.evaluate(() => document.activeElement?.id), 'report', 'the main action has the focus');
     assert.equal(await frame.isVisible('#nextMore'), false, 'nothing behind More');
     await frame.click('#closeWindow');
     await lingering;
@@ -1283,7 +1306,7 @@ test('chat: the end card\'s command wraps only between its words, keeps every sp
     return undefined;
 });
 
-test('chat: a reproduction ends with its findings, the read-only note and Close window as the main action, the report beside it', async (t) => {
+test('chat: a reproduction ends with its findings, the read-only note and the report as the main action, Close window beside it', async (t) => {
     if (browser === null) return t.skip('no Chrome');
     const { chat, frame } = await chatReady(t);
     await chat.finished({ kind: 'reproduce', report: join(dir, 'x.md'), text: 'Fehler nachgestellt', command: 'caw record bug-x', adopt: true,
@@ -1296,8 +1319,8 @@ test('chat: a reproduction ends with its findings, the read-only note and Close 
     assert.deepEqual(await frame.$$eval('#nextRepro dt', (list) => list.map((dt) => dt.textContent)), ['Beobachtet', 'Erwartet', 'Ursache']);
     assert.match(await frame.textContent('#nextRepro .banner.ro'), /Nur lesend/);
     assert.match(await frame.textContent('#nextCmd'), /Den Fehler im Test festhalten: caw record bug-x/);
-    assert.equal(await frame.getAttribute('#closeWindow', 'class'), 'btn btn-p');
-    assert.equal(await frame.getAttribute('#report', 'class'), 'btn btn-s');
+    assert.equal(await frame.getAttribute('#report', 'class'), 'btn btn-p');
+    assert.equal(await frame.getAttribute('#closeWindow', 'class'), 'btn btn-s');
     assert.equal(await frame.locator('#nextMore').count(), 0);
     await frame.click('#closeWindow');
     await lingering;

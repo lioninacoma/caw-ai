@@ -776,7 +776,10 @@ const stateNow=()=>document.body.dataset.state;
 // The height follows the text, or the placeholder when empty: it wraps in a narrow chat and would be cut off otherwise.
 // A scrollbar only appears at the maximum height.
 const fit=()=>{input.style.height='auto';let height=input.scrollHeight;if(input.value===''&&input.placeholder){input.value=input.placeholder;height=input.scrollHeight;input.value='';}
-  input.style.height=height+'px';input.classList.toggle('full',height>=160);sendButton.disabled=input.value.trim()==='';};
+  input.style.height=height+'px';input.classList.toggle('full',height>=160);sendButton.disabled=input.value.trim()==='';paintToggle();};
+// One main action at a time: with text to send, or a card's main choice shown, the toggle steps back to a secondary button.
+let toggleBase='lnk';
+const paintToggle=()=>{toggleButton.className=toggleBase==='btn btn-p'&&(!sendButton.disabled||$('choices').querySelector('.btn-p')!==null)?'btn btn-s':toggleBase;};
 addEventListener('resize',fit);
 // A message, or a checkpoint while demonstrating (Alt+Enter, or "/checkpoint " in front of the text).
 const CHECKPOINT='/checkpoint ';
@@ -979,8 +982,8 @@ const confirmFirst=(choice,option)=>{if(choice.classList.contains('sure'))return
 
 // After the run: the end card with one main action; the others next to it or behind "More".
 const closeWindow=$('closeWindow'),report=$('report');
-// The main action: close the window, else the report.
-const arrangeNext=()=>{const shown=[closeWindow,report].filter((b)=>!b.hidden);const rest=shown.slice(1).sort((a,b)=>(a===report?-1:b===report?1:0));arrange($('nextActs'),'nextMore',shown.slice(0,1),rest);};
+// The main action: the report, else closing the window.
+const arrangeNext=()=>{const shown=[report,closeWindow].filter((b)=>!b.hidden);arrange($('nextActs'),'nextMore',shown.slice(0,1),shown.slice(1));};
 // A final card above (the guided fix adopted) says it already: the end card keeps only its command and buttons.
 const merge=()=>{$('next').classList.toggle('merged',current?.who==='result'&&choices.childElementCount===0);};
 const KINDS={pass:['check','chat.page.endPass'],fail:['x','chat.page.endFail'],reproduce:['bug','']};
@@ -1006,7 +1009,7 @@ closeWindow.addEventListener('click',()=>{closeMenus();clearInterval(lingerTimer
 const stay=()=>{if(lingerTimer===0||closeWindow.disabled)return;clearInterval(lingerTimer);lingerTimer=0;closeWindow.textContent=T['chat.page.closeNow'];$('stays').hidden=false;send('stay');};
 input.addEventListener('pointerdown',stay);input.addEventListener('focus',stay);
 window.linger=(seconds)=>{let left=seconds;const paint=()=>{closeWindow.textContent=fill('chat.page.closeIn',{n:left});};closeWindow.hidden=false;closeWindow.disabled=false;paint();arrangeNext();
-  if(closeWindow.offsetParent!==null)closeWindow.focus({preventScroll:true});clearInterval(lingerTimer);lingerTimer=setInterval(()=>{left=Math.max(0,left-1);paint();if(left===0)clearInterval(lingerTimer);},1000);};
+  const main=$('nextActs').querySelector('.btn-p');if(main?.offsetParent)main.focus({preventScroll:true});clearInterval(lingerTimer);lingerTimer=setInterval(()=>{left=Math.max(0,left-1);paint();if(left===0)clearInterval(lingerTimer);},1000);};
 
 // The history over the panel: the button at the bottom opens it, Esc or its own button closes it.
 const histBtn=$('histBtn'),historyBox=$('history');
@@ -1066,17 +1069,19 @@ window.setStatus=(state,text,label,button,options)=>{if(state==='closed')documen
   // After the run nothing listens any more: the input only stays reachable to stop the close countdown.
   input.readOnly=state==='closed';input.placeholder=locked?T['chat.page.lockedPlaceholder']:state==='closed'?T['chat.page.endedPlaceholder']:state==='planning'?T['chat.page.planPlaceholder']:state==='showing'?T['chat.page.showPlaceholder']:state==='describing'?T['chat.page.describePlaceholder']:hint;fit();
   // The main action: a link with F9 while the agent works, else the full-width button with Ctrl+Enter.
-  const asLink=state==='running'||state==='pausing';toggleButton.className=!asLink?'btn btn-p':inFlow()?'btn btn-s':'lnk';
+  const asLink=state==='running'||state==='pausing';toggleBase=!asLink?'btn btn-p':inFlow()?'btn btn-s':'lnk';
   toggleButton.querySelector('.tic').replaceChildren(ic(TOGGLE_ICON[state]??'play'));toggleButton.querySelector('.key').textContent=asLink?'F9':KEY;$('toggleText').textContent=button;
   closeMenus();
   const all=state==='planning'&&!(options?.length)?[{id:'approve',label:T['chat.page.approvePlan'],primary:true,big:true}]:options??[];
   const buttons=all.map((option)=>{const choice=el('button','',option.label);choice.type='button';if(option.primary)choice.classList.add('primary');if(option.beside)choice.classList.add('beside');if(option.big){choice.classList.add('big');choice.id='approve';const key=el('kbd','',KEY);key.setAttribute('aria-hidden','true');choice.append(key);}
     choice.addEventListener('click',()=>{if(choice.disabled)return;if(option.confirm&&confirmFirst(choice,option))return;choice.disarm?.();closeMenus();lockChoices(choice);if(option.id==='approve'&&state==='planning')send('toggle');else send('choose',option.id);});return choice;});
   // No button waits any more: the checkboxes of an earlier card stay as they were.
-  const primary=buttons.filter((b)=>b.classList.contains('primary')),rest=buttons.filter((b)=>!b.classList.contains('primary'));
+  const main=buttons.find((b)=>b.classList.contains('primary'))??buttons[0];for(const b of buttons)b.classList.toggle('primary',b===main);
+  const primary=buttons.filter((b)=>b===main),rest=buttons.filter((b)=>b!==main);
   const row=el('div','acts rest');arrange(row,'choicesMore',primary,rest);choices.replaceChildren(...(buttons.length>0?[row]:[]));
   // New buttons get focus so keyboard and screen reader continue there; someone typing keeps the field.
   if(buttons.length>0&&document.activeElement!==input)(choices.querySelector('.primary')??choices.querySelector('button')).focus({preventScroll:true});
+  paintToggle();
   if(state==='closed')merge();
   if(!pickAllowed())window.setChip(null);renderSlash();};
 input.focus();

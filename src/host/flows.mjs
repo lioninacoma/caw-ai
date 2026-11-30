@@ -217,7 +217,7 @@ const createFixer = ({ sandbox, openSandbox }) => {
             const secondary = (option) => ({ ...option, primary: false });
             let options = canAsk
                 ? (app ? [ASK, secondary(FIX), CLOSE] : [FIX, secondary(ASK), CLOSE])
-                : (app ? [secondary(FIX), CLOSE] : [FIX, CLOSE]);
+                : (app ? [secondary(FIX), { ...CLOSE, primary: true }] : [FIX, CLOSE]);
             if (repeated) options = canAsk ? [ASK, secondary(FIX), CLOSE] : [{ ...CLOSE, primary: true }, secondary(FIX)];
             const effectOnly = isEffectCause(failed.reason);
             if (effectOnly) options = [secondary(FORGET_EFFECT), ...options];

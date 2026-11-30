@@ -138,6 +138,13 @@ export const contextSummary = (context = {}, { lists = false } = {}) => Object.e
     })
     .filter((line) => line !== undefined).join(', ');
 
+/** Exactly one main action per card: the first option marked primary, else the first option; every other one is secondary. */
+export const oneMain = (options) => {
+    if (!Array.isArray(options) || options.length === 0) return options;
+    const main = Math.max(0, options.findIndex((option) => option.primary === true));
+    return options.map((option, index) => ({ ...option, primary: index === main }));
+};
+
 /**
  * Shows a decision in the chat and waits for its answer, from the window, the session (caw_decide) or a run without a window.
  * The chat gets the decision as its last argument; a chat that does not know it (a test's fake) shows the card as before.
@@ -146,7 +153,8 @@ export const contextSummary = (context = {}, { lists = false } = {}) => Object.e
  * @param card   the card (choose, discuss), the advice view or the plan view
  * @returns what the chat method returns
  */
-export const decide = (chat, { id, context = {}, options, card, question, kind = 'deciding', via = 'choose' }) => {
+export const decide = (chat, { id, context = {}, options: given, card, question, kind = 'deciding', via = 'choose' }) => {
+    const options = oneMain(given);
     // Its title, for a person asked outside the window (the terminal of a run without one).
     const title = [card?.title, question].find((text) => typeof text === 'string' && text.trim() !== '');
     const decision = { ...decisionOf(id, options, context), ...(title === undefined ? {} : { title: title.slice(0, 300) }) };
