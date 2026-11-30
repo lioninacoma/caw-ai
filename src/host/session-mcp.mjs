@@ -478,7 +478,7 @@ export const sessionTools = ({ root, spawnRun, run, execCli = execCliIn(root), p
                 headless: { type: 'boolean' },
                 learn: { type: 'boolean', description: 'run: learn missing baselines and effects (--learn); only when the human asks' },
                 strict: { type: 'boolean', description: 'run: fail with exit 4 while the test has pending steps (--strict)' },
-                promote: { type: 'boolean', description: 'run of a draft in caw/drafts (--promote): it must pass and so must run --all on the same env; then it moves to caw/tests and the run folder gets fix-report.md. Only when the human asks' },
+                promote: { type: 'boolean', description: 'run of a draft in caw/drafts (--promote): it must pass and so must run --all on the same env; then it moves to caw/tests and the run folder gets fix-report.md. The person decides it: caw asks them in a form your client shows (elicitation) before it starts; without forms it is refused' },
                 start: { type: 'boolean', description: 'Start the environment with its configured start command if it does not answer, stop it at the end (--start)' },
                 reset: { type: 'boolean', description: 'Run the environment\'s configured reset before the first test (--reset)' },
                 args: { type: 'array', items: { type: 'string' }, description: 'Raw command line instead of the typed fields' },
@@ -486,7 +486,7 @@ export const sessionTools = ({ root, spawnRun, run, execCli = execCliIn(root), p
             required: ['command'],
             additionalProperties: false,
         },
-        call: async (input) => {
+        call: async (input, { elicit } = {}) => {
             const own = attach();
             const waiting = findSessionAgent(root, { key: own, env: listener.env });
             if (waiting !== undefined) throw new Error(t('run.mcp.alreadyWaiting', { runId: waiting.runId, mode: waiting.mode }));
@@ -512,6 +512,19 @@ export const sessionTools = ({ root, spawnRun, run, execCli = execCliIn(root), p
             }
             if (input.delta !== undefined) checkDelta(root, input.delta);
             const given = fromArgs(args);
+            // Promoting a draft makes it a regression test: the person decides it, as the fix.green card's "Adopt". The client
+            // shows them a form the model cannot fill in; without one they run the command themselves.
+            if (input.command === 'run' && args.includes('--promote')) {
+                const test = given.test ?? '<test>';
+                const byHand = t('run.mcp.promoteByHand', { command: `${cawCommand()} run ${test} --env ${given.env ?? '<env>'} --promote` });
+                const about = { command: 'run', test, gate: 'human' };
+                if (elicit === undefined) return answer(t('run.mcp.promoteHuman', { way: byHand }), { state: 'refused', reason: 'needs-human', ...about, byHand }, true);
+                const reply = await elicit({
+                    message: t('run.mcp.promoteAsk', { test, env: given.env ?? '' }),
+                    requestedSchema: { type: 'object', properties: { confirm: { type: 'boolean', title: t('run.mcp.decideConfirm', { label: t('run.button.promote') }), description: t('run.mcp.decideConfirmWhy') } }, required: ['confirm'] },
+                });
+                if (reply?.action !== 'accept' || reply.content?.confirm !== true) return answer(t('run.mcp.promoteDeclined', { way: byHand }), { state: 'declined', action: reply?.action ?? 'cancel', ...about, byHand });
+            }
             // The overlay is an extension: without its block in the config there is nothing to lay over.
             if (given.overlay && config.overlay === undefined) throw new Error(t('run.mcp.overlayInactive'));
             let runArgs = args;

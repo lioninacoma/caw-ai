@@ -106,7 +106,7 @@ claude mcp add caw --scope project -- npx caw-ai mcp
 Then ask in your session, for example "Reproduce: searching for home finds nothing although todos are tagged #home, then fix
 it" or "Write a test for TCK-1234 from main..search-by-tag". The session reproduces the bug, records the test red, fixes the
 code, tests again and adopts the test, without a window and without steps by hand. Where a decision changes what a test checks
-(approving the plan, adopting the test), Claude Code asks you in a form only you can confirm.
+(adopting the test, changing a check), Claude Code asks you in a form only you can confirm.
 Details: [Claude Code and the agent](docs/mcp.md#from-your-claude-code-session).
 
 ## Any state of your app

@@ -693,6 +693,42 @@ test('caw_reproductions: rows from the reproduce run folders, newest first, by r
     assert.equal((await call('caw_reproductions', { refs: ['a b'] })).isError, true);
 });
 
+test('caw_start: promote is the person\'s decision: refused without elicitation, asked with it, started only once confirmed', async (t) => {
+    const root = project(t);
+    // Without forms: refused with the way by hand, nothing started; a run without --promote still starts.
+    const plain = session(root);
+    const refused = await plain.call('caw_start', { command: 'run', test: 'bestellung', env: 'local', promote: true });
+    assert.equal(refused.isError, true);
+    assert.equal(refused.structuredContent.state, 'refused');
+    assert.match(refused.structuredContent.byHand, /run bestellung --env local --promote/);
+    assert.equal(plain.spawned.length, 0);
+    // With forms: the person declines, then confirms.
+    const spawned = [];
+    const spawnRun = (file, args) => {
+        spawned.push(args);
+        return { pid: 2 ** 22 + 4322, unref: () => {}, stdin: { on: () => {}, end: () => {} } };
+    };
+    const handler = sessionMcpHandler({ root, spawnRun, probes: PROBES });
+    let confirm = false;
+    const forms = [];
+    const notify = (message) => {
+        if (message.method !== 'elicitation/create') return;
+        forms.push(message.params);
+        setTimeout(() => handler({ jsonrpc: '2.0', id: message.id, result: confirm ? { action: 'accept', content: { confirm: true } } : { action: 'decline' } }, notify), 20);
+    };
+    await handler({ jsonrpc: '2.0', id: 1, method: 'initialize', params: { protocolVersion: '2025-06-18', capabilities: { elicitation: {} }, clientInfo: { name: 'fake', version: '1' } } }, notify);
+    const start = async () => (await handler({ jsonrpc: '2.0', id: 2, method: 'tools/call', params: { name: 'caw_start', arguments: { command: 'run', test: 'bestellung', env: 'local', promote: true } } }, notify)).result;
+    const declined = await start();
+    assert.equal(declined.structuredContent.state, 'declined');
+    assert.equal(spawned.length, 0, 'declined: nothing started');
+    assert.match(forms[0].message, /bestellung.*Regressionstest/);
+    assert.equal(forms[0].requestedSchema.properties.confirm.title, 'Ja: Übernehmen');
+    confirm = true;
+    const started = await start();
+    assert.equal(started.structuredContent.state, 'started');
+    assert.ok(spawned.length === 1 && spawned[0].includes('--promote'), JSON.stringify(spawned));
+});
+
 test('caw_start: promote names the fix report, fix-report.md', async (t) => {
     const handler = sessionMcpHandler({ root: project(t), probes: PROBES });
     const start = (await handler({ jsonrpc: '2.0', id: 1, method: 'tools/list' })).result.tools.find(({ name }) => name === 'caw_start');

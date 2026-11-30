@@ -109,7 +109,7 @@ claude mcp add caw --scope project -- npx caw-ai mcp
 Dann bitte deine Session zum Beispiel: „Stell nach: Die Suche nach home findet nichts, obwohl Todos #home haben, und behebe
 es“ oder „Schreib einen Test für TCK-1234 aus main..search-by-tag“. Die Session stellt den Fehler nach, nimmt den Test rot auf,
 behebt den Code, testet erneut und übernimmt den Test, ohne Fenster und ohne Handgriffe. Wo eine Entscheidung ändert, was ein
-Test prüft (den Plan freigeben, den Test übernehmen), fragt Claude Code dich in einem Formular, das nur du bestätigen kannst.
+Test prüft (den Test übernehmen, eine Prüfung ändern), fragt Claude Code dich in einem Formular, das nur du bestätigen kannst.
 Details: [Claude Code und der Agent](docs/mcp.de.md#aus-deiner-claude-code-session).
 
 ## Jeder Zustand deiner App
