@@ -15,8 +15,9 @@
 
 <a href="docs/media/record.mp4"><img src="docs/media/record-video.webp" width="100%" alt="Ein Test im Chat beschrieben, der Plan freigegeben, einmal vom Agenten aufgenommen, ohne KI abgespielt und als Playwright-Test exportiert"></a>
 
-- **Tests, die man lesen kann.** Jeder Schritt sagt, was ein Nutzer tut und was danach stimmen soll. Der Agent geht ihn
-  einmal in deinem Browser; danach spielt Playwright ihn ab, lokal und in CI, deterministisch und ohne Token.
+- **Tests, um die du bittest.** Sag deiner Claude-Code-Session, was getestet werden soll. Sie schreibt den Plan in normaler
+  Sprache, nimmt ihn einmal in deinem Browser auf, während du zusiehst und eingreifen kannst, und danach spielt Playwright ihn
+  ab, lokal und in CI, deterministisch und ohne Token. Du liest den Test; schreiben musst du ihn nicht.
 - **Fehlschläge mit einer Seite.** caw beurteilt einen gescheiterten Schritt als Test, App, Umgebung oder unklar, aus Requests,
   Konsole und den gelernten Wirkungen, ohne KI. Solange eine Erwartung bleibt, darf kein Agent ihre Prüfung abschwächen.
 - **Vom Fehlerbericht zum Regressionstest.** Der Agent stellt einen Bericht in deiner App nach; der geführte Fix nimmt einen
@@ -25,23 +26,30 @@
 
 ## Schnellstart
 
-Node 22.4+, Chrome und zum Aufnehmen [Claude Code](https://claude.com/claude-code). Bei laufender App:
+Node 22.4+, Chrome und [Claude Code](https://claude.com/claude-code). Bei laufender App:
 
 ```bash
 npm i -D caw-ai
-npx caw init --url http://localhost:5173   # sieht sich die App an, schreibt caw.config.json
-npx caw doctor                             # listet, was noch fehlt
-npx caw record smoke --env local           # einmal, mit dem Agenten
-npx caw run smoke --env local              # danach ohne KI
+npx caw init --url http://localhost:5173              # sieht sich die App an, schreibt caw.config.json
+claude mcp add caw --scope project -- npx caw-ai mcp  # caws Werkzeuge für deine Claude-Code-Session
 ```
+
+Dann bitte deine Session: *„Nimm einen Test auf: ein Todo für morgen anlegen, es über die Suche finden und abhaken.“* Die
+Werkbank geht auf, Claude Code schlägt die Schritte vor, du gibst sie frei, und es nimmt sie in der App auf. Danach läuft der
+Test ohne KI: `npx caw run <test> --env local`, oder bitte deine Session, ihn laufen zu lassen.
 
 > **Ohne eigene App ausprobieren:** [`examples/errand`](examples/errand) ist eine kleine Todo-App mit Anmeldung und einem
 > aufgenommenen Test, der sofort läuft. [Erste Schritte](docs/getting-started.de.md) geht beides in zehn Minuten durch.
 
 ## Planen und aufnehmen
 
-Ein Test ist ein Plan in normaler Sprache. Zeig den Weg in der App oder beschreib ihn im Chat; der Agent schlägt den Plan vor,
-du gibst ihn frei, und er geht ihn. caw spielt diesen Weg ohne KI ab, bevor du ihn übernimmst.
+Meist bittest du deine Claude-Code-Session um einen Test, in einem Satz oder mit einem Ticket. Sie schreibt den Plan, die
+Werkbank zeigt ihn, und nach deiner Freigabe geht Claude Code ihn in der App. Während der Aufnahme kannst du anhalten und im
+Chat der Werkbank Hinweise schreiben oder mit `/element` auf ein Element zeigen; es liest sie vor seiner nächsten Aktion. caw
+spielt den Weg ohne KI ab, bevor du ihn übernimmst. Ohne Session öffnet `npx caw record <test>` die Werkbank: Beschreib den
+Test in ihrem Chat oder zeig den Weg selbst.
+
+Gespeichert wird der Plan in normaler Sprache, lesbar und änderbar, aber nichts, was du schreiben musst:
 
 ```yaml
 # caw/tests/first-errand.yaml
@@ -98,11 +106,7 @@ Ticket; `--ref` bleibt, wie es ist. Details: [Handbuch](docs/guide.de.md#ein-tes
 
 ## Alles aus deiner Claude-Code-Session
 
-```bash
-claude mcp add caw --scope project -- npx caw-ai mcp
-```
-
-Dann bitte deine Session zum Beispiel: „Stell nach: Die Suche nach home findet nichts, obwohl Todos #home haben, und behebe
+Außer Aufnehmen bitte deine Session zum Beispiel: „Stell nach: Die Suche nach home findet nichts, obwohl Todos #home haben, und behebe
 es“ oder „Schreib einen Test für TCK-1234 aus main..search-by-tag“. Die Session stellt den Fehler nach, nimmt den Test rot auf,
 behebt den Code, testet erneut und übernimmt den Test, ohne Fenster und ohne Handgriffe. Wo eine Entscheidung ändert, was ein
 Test prüft (den Test übernehmen, eine Prüfung ändern), fragt Claude Code dich in einem Formular, das nur du bestätigen kannst.

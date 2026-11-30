@@ -15,8 +15,9 @@ English · [Deutsch](README.de.md)
 
 <a href="docs/media/record.mp4"><img src="docs/media/record-video.webp" width="100%" alt="A test described in the chat, the plan approved, recorded once by the agent, replayed without AI and exported as a Playwright test"></a>
 
-- **Tests you can read.** Each step says what a user does and what should then be true. The agent walks it once in your
-  browser; from then on Playwright replays it, locally and in CI, deterministic and without tokens.
+- **Tests you ask for.** Tell your Claude Code session what to test. It writes the plan in plain language, records it once
+  in your browser while you watch and can step in, and from then on Playwright replays it, locally and in CI, deterministic
+  and without tokens. You read the test; you don't have to write it.
 - **Failures with a side.** caw judges a failed step as test, app, environment or unclear from requests, console and the
   effects it learned, without AI. While an expectation stays, no agent may weaken its check.
 - **From bug report to regression test.** The agent reproduces a report in your app; the guided fix records a test that fails
@@ -25,23 +26,30 @@ English · [Deutsch](README.de.md)
 
 ## Quick start
 
-Node 22.4+, Chrome and, for recording, [Claude Code](https://claude.com/claude-code). With your app running:
+Node 22.4+, Chrome and [Claude Code](https://claude.com/claude-code). With your app running:
 
 ```bash
 npm i -D caw-ai
-npx caw init --url http://localhost:5173   # looks at the app, writes caw.config.json
-npx caw doctor                             # lists what is still missing
-npx caw record smoke --env local           # once, with the agent
-npx caw run smoke --env local              # from then on, without AI
+npx caw init --url http://localhost:5173              # looks at the app, writes caw.config.json
+claude mcp add caw --scope project -- npx caw-ai mcp  # caw's tools for your Claude Code session
 ```
+
+Then ask your session: *"Record a test: add a todo for tomorrow, find it with the search and tick it off."* The workbench
+opens, Claude Code proposes the steps, you approve them, and it records them in the app. From then on the test runs without
+AI: `npx caw run <test> --env local`, or ask your session to run it.
 
 > **Try it without your own app:** [`examples/errand`](examples/errand) is a small todo app with sign-in and a recorded test
 > that replays right away. [Getting started](docs/getting-started.md) walks through both in ten minutes.
 
 ## Plan and record
 
-A test is a plan in plain language. Show the way in the app or describe it in the chat; the agent proposes the plan, you
-approve it, and it walks the plan. caw replays that walk without AI before you adopt it.
+Usually you ask your Claude Code session for a test, in a sentence or with a ticket. It writes the plan, the workbench shows
+it, and after your approval Claude Code walks it in the app. While it records you can pause it and write hints in the
+workbench chat, or point at an element with `/element`; it reads them before its next action. caw replays the walk without
+AI before you adopt it. Without a session, `npx caw record <test>` opens the workbench: describe the test in its chat or
+show the way yourself.
+
+What is saved is the plan in plain language, readable and editable, but not something you have to write:
 
 ```yaml
 # caw/tests/first-errand.yaml
@@ -95,11 +103,7 @@ Details: [Guide](docs/guide.md#a-test-for-a-ticket-or-a-delta).
 
 ## All of it from your Claude Code session
 
-```bash
-claude mcp add caw --scope project -- npx caw-ai mcp
-```
-
-Then ask in your session, for example "Reproduce: searching for home finds nothing although todos are tagged #home, then fix
+Besides recording, ask in your session, for example "Reproduce: searching for home finds nothing although todos are tagged #home, then fix
 it" or "Write a test for TCK-1234 from main..search-by-tag". The session reproduces the bug, records the test red, fixes the
 code, tests again and adopts the test, without a window and without steps by hand. Where a decision changes what a test checks
 (adopting the test, changing a check), Claude Code asks you in a form only you can confirm.
