@@ -6,56 +6,17 @@ Wie caw im Einzelnen arbeitet. Zum Nachschlagen: [Befehle](commands.de.md), [Kon
 
 **Kapitel:**
 
-1. [Wie caw einen Schritt beurteilt](#wie-caw-einen-schritt-beurteilt)
-2. [Erwartungen vor dem Bildschirm](#erwartungen-vor-dem-bildschirm)
-3. [Tests in normaler Sprache: einmal aufnehmen, ohne KI abspielen](#tests-in-normaler-sprache-einmal-aufnehmen-ohne-ki-abspielen)
-4. [Einordnen und reparieren](#einordnen-und-reparieren)
-5. [In CI](#in-ci)
-6. [Einen Fehler nachstellen: `reproduce`](#einen-fehler-nachstellen-reproduce)
+1. [Erwartungen vor dem Bildschirm](#erwartungen-vor-dem-bildschirm)
+2. [Tests in normaler Sprache: einmal aufnehmen, ohne KI abspielen](#tests-in-normaler-sprache-einmal-aufnehmen-ohne-ki-abspielen)
+3. [Einordnen und reparieren](#einordnen-und-reparieren)
+4. [In CI](#in-ci)
+5. [Einen Fehler nachstellen: `reproduce`](#einen-fehler-nachstellen-reproduce)
+6. [Ein Test für ein Ticket oder ein Delta](#ein-test-für-ein-ticket-oder-ein-delta)
 7. [Jeden Zustand erreichen und entwickeln](#jeden-zustand-erreichen-und-entwickeln)
-8. [Der Rahmen des Agenten](#der-rahmen-des-agenten)
-9. [Aus Claude Code steuern](#aus-claude-code-steuern)
-10. [Export nach Playwright](#export-nach-playwright)
-11. [Weiteres](#weiteres)
-12. [Anhang: Werkbank, Konsole und Berichtsseite](#anhang-werkbank-konsole-und-berichtsseite)
+8. [Export nach Playwright](#export-nach-playwright)
+9. [Weiteres](#weiteres)
 
-## Wie caw einen Schritt beurteilt
-
-Ein Test ist eine Liste von Schritten in normaler Sprache. Jeder Schritt sagt, was zu tun ist und was danach stimmen soll. caw beurteilt jeden Schritt nach denselben Regeln, ohne KI, in jedem Lauf.
-
-### Ein Schritt und sein Hash
-
-Ein Schritt hat eine `id`, einen `name`, was zu tun ist (`do`), ein erwartetes Ergebnis (`expect`) und wahlweise einen Hinweis (`note`). Seine Aufzeichnung hält einen Hash über `name`, `do`, `expect` und `note`. Änderst du eines davon, ist dieser Schritt veraltet: `run` hört mit Exit 4 auf und nennt `caw record <test>@<schritt>`. Alles andere liegt außerhalb des Hashs: `retry`, die `notes` des Tests, `role`, `writes`, `environments`, `start` und `caw/caw.md`. Sie zu ändern macht nie einen Schritt veraltet ([Testdateien](test-files.de.md#was-eine-aufzeichnung-ungültig-macht)).
-
-### Eine Erwartung, eine Prüfung
-
-Jeder Schritt hat ein erwartetes Ergebnis, und seine Aufzeichnung hat eine Prüfung dafür: einen Ausdruck, der am Ende des Schritts auf der Seite stimmen muss. Gespeichert wird eine Aufzeichnung nur, wenn jeder Schritt eine bestandene Prüfung hat und danach keine Aktion mehr folgt. Auch andere Befunde können einen Schritt scheitern lassen: harte Fehler, gelernte Wirkungen. Keiner davon macht aus einer gescheiterten Prüfung ein Bestehen.
-
-Die Regel für Prüfungen: **Solange das erwartete Ergebnis eines Schritts gleich bleibt, bleibt auch seine Prüfung gleich.** Das gilt, wenn ein Schritt behoben wird, wenn ein Test ab einem Schritt neu aufgenommen wird und wenn ein ganzer Test neu aufgenommen wird, auch wenn der Schritt an eine andere Stelle gerückt ist. Bringt ein Agent für ein unverändertes erwartetes Ergebnis eine neue Prüfung, wird sein Abschluss abgelehnt. Nur `name`, `do` oder `note` umzuformulieren behält die Prüfung. Um eine Prüfung bewusst zu ändern, änderst du das erwartete Ergebnis: Die Entscheidung zeigt es, und [`caw audit`](#kein-test-wird-unbemerkt-schwächer-audit) listet es.
-
-### Wer was ändern darf
-
-| Wer | Was | Wie |
-|---|---|---|
-| Du | Den Testplan: Schritte mit `name`, `do`, `expect`, `note` und `retry`, die `notes` des Tests, `role`, `writes` und `environments`. | Von Hand in `caw/tests`, oder indem du einen Plan freigibst, eine Aufzeichnung übernimmst, eine Empfehlung annimmst oder auf „Neue Wirkung übernehmen“ oder „… verwenden“ klickst |
-| Der Agent | Die Aufzeichnung des freigegebenen Plans: je Schritt seine Aktionen und eine Prüfung. Er schlägt Pläne und Empfehlungen vor; du entscheidest. | Nur über die festen Befehle von caw. Eine neue Prüfung für ein unverändertes erwartetes Ergebnis wird abgelehnt |
-| caw | Was es aus gesunden Läufen lernt: Vergleichswerte der Requests und Wirkungen je Aktion. Dazu der Hash, Laufkennung und Daten als Platzhalter und der Rot-Beleg eines Entwurfs. | Ohne KI, in der Aufzeichnungsdatei. Gelerntes überschreibt nie deinen Plan |
-
-### Wirkungen und Vergleichswerte
-
-Nach jeder Aktion misst caw ihre Wirkung: den Zustand der Bedienelemente, die beantworteten Requests, die Form der JSON-Antworten und Konsolenmeldungen. Es lernt die Wirkungen über die ersten fünf gesunden Läufe, behält nur, was in allen gleich war, und friert sie dann ein: Kein Lauf ändert sie mehr, nur „Neue Wirkung übernehmen“ oder das Löschen von `effects`. Je Schritt hält es außerdem Vergleichswerte der Requests: Name, Dauer und Parameternamen, nie Werte.
-
-Wirkungen und Vergleichswerte lernt caw nur auf der Umgebung, auf der der Test aufgenommen wurde (`recordedOn`), in Läufen außerhalb von CI (in CI nur mit `--learn`), und vergleicht sie auf jeder Umgebung. Einzelheiten: [Wirkung je Aktion](#wirkung-je-aktion).
-
-### Die Einschätzung: Anwendung, Umgebung, Test oder unklar
-
-Scheitert ein Schritt, nennt caw die Seite, die wahrscheinlich schuld ist, aus dem, was der Browser gesehen hat: die Requests gegen die Vergleichswerte, harte Fehler, eine verlorene Anmeldung, abweichende Wirkungen. Die Seite ist `app` (die Anwendung), `environment` (ein langsamer oder fehlender Server, eine verlorene Anmeldung), `test` (ein fehlendes Ziel auf einer sonst unauffälligen Seite) oder `unclear`. Das ist eine Heuristik: Sie gibt den Berichten ihren Typ und entscheidet über einen neuen Versuch mit `--retry-env`. Aus einem Scheitern macht sie nie ein Bestehen, und ein gescheiterter Schritt endet mit Exit 1, was sie auch sagt. Einzelheiten: [Einschätzung](#einschätzung-test-anwendung-oder-umgebung).
-
-### Wenn sich die Oberfläche ändert
-
-- **Gewollte Änderung, gleiche Erwartung**, etwa ein umbenannter Knopf: Behebe den Schritt („Schritt beheben“ im Chat oder `caw record <test>@S3`). Die Prüfung bleibt, wie sie ist; der Agent sucht nur den neuen Weg. Für ein umbenanntes Ziel schlägt caw das neue vielleicht schon mit Beleg vor („… verwenden“, [Umbenannte Ziele](#umbenannte-ziele)). Eine geänderte Wirkung übernimmst du mit „Neue Wirkung übernehmen“.
-- **Gewollte Änderung des Verhaltens:** Ändere das `expect` des Schritts selbst. Der Schritt ist dann veraltet, der Agent nimmt eine neue Prüfung dafür auf, und `caw audit` listet die Änderung.
-- **Die Einschätzung zeigt auf die Anwendung:** Kläre die Ursache, bevor du etwas änderst. Ein angepasster Test würde den Fehler nur verdecken. Deshalb ist „Ursache von Claude Code untersuchen lassen“ dann der Hauptknopf, und „Schritt beheben“ steht an zweiter Stelle, mit diesem Hinweis.
+Weitere Seiten: [Begriffe](concepts.de.md) · [Sicherheit und Daten](security.de.md) · [Claude Code und der Agent](mcp.de.md) · [Werkbank, Konsole und Berichtsseite](workbench.de.md)
 
 ## Erwartungen vor dem Bildschirm
 
@@ -156,7 +117,7 @@ Ein Lauf mit dem Agenten, also beim Aufnehmen und Beheben, macht Folgendes:
 1. **Abweisen, was nicht laufen darf:** Config, Testdatei, Ziel und Schreibschutz werden geprüft. Beim Agenten `local` dazu, ob Claude Code da ist.
 2. **Image** (nur `docker`): Einmal bauen, aus dem Image des Projekts plus dem Agenten und dem Container-Teil des Tools. Neu gebaut wird nur nach Änderungen daran.
 3. **Öffnen:** Chrome starten, anmelden, Seite öffnen und warten, bis die App geladen ist (mit der [Overlay-Erweiterung](extensions/overlay.de.md) auch den lokalen Code prüfen). Fehler hier ergeben `error`, ohne dass Tokens anfallen.
-4. **Den Agenten starten:** Bei `local` startet `claude -p` auf deinem Rechner mit den gesperrten Werkzeugen (siehe [Sandbox-Grenzen](#sandbox-grenzen)), bei `session` wartet der Lauf auf deine Session. Bei `docker` startet der Container (`docker run --rm`): Firewall setzen, danach gibt der Container alle Rechte ab. Ist die Sandbox nicht nachweislich dicht, läuft der Agent nicht.
+4. **Den Agenten starten:** Bei `local` startet `claude -p` auf deinem Rechner mit den gesperrten Werkzeugen (siehe [Sandbox-Grenzen](security.de.md#sandbox-grenzen)), bei `session` wartet der Lauf auf deine Session. Bei `docker` startet der Container (`docker run --rm`): Firewall setzen, danach gibt der Container alle Rechte ab. Ist die Sandbox nicht nachweislich dicht, läuft der Agent nicht.
 5. **Testen:** `claude -p` arbeitet den Plan ab, jeder Browserbefehl geht als Datei über den Kanal an den Host. Das Urteil prüft der Host.
 6. **Abschließen:** Mit dem Urteil endet der Agent sofort (Prozess bzw. Container). Bericht, Trace und `floats.log` (Klicks und, bei `extjs`, die Reihenfolge der schwebenden Fenster mit Zeiten, ohne Inhalte) liegen unter `.caw/runs/<lauf>/`. Der Trace (`trace.zip`) enthält Seiteninhalte, Requests und Cookies des Testkontos; gib ihn nicht weiter. Bei `signIn.type: basic` zeichnet er keine Snapshots auf, damit das Passwort aus dem Authorization-Header nicht darin landet. Eine erneute Anmeldung im Lauf (Zustand herstellen) unterbricht den Trace: Der Teil davor bleibt als `trace-1.zip`, `trace-2.zip` …, und in keinem steht ein Anmeldeformular oder -Request; Screenshots und `claude.log` unter `agent/`. Das Log entsteht laufend und zeigt Text und Befehle des Agenten mit den Sekunden seit dem Start; dieselben Zeilen laufen im Terminal mit. Eine Schlusszusammenfassung nach dem Urteil fehlt darin. Im Terminal ist die Ausgabe farbig, die Datei bleibt ohne Farbcodes; `NO_COLOR=1` schaltet Farben ab. Chrome verschwindet ebenfalls.
 
@@ -493,134 +454,11 @@ Die Werkbank bleibt, wie sie ist, mit Schritten und Chat; F8 zeigt nur die Anwen
 - **Tastatur im Chat:** Strg+↵ (Cmd+↵) löst die Hauptaktion aus, solange das Eingabefeld leer ist, etwa „Plan freigeben“ oder „Vorführung beenden“; der Knopf zeigt dazu `Strg ↵`. Alt+↵ schickt einen Prüfpunkt, während du vorführst. Esc schließt zuerst ein offenes Menü und leert dann das Eingabefeld, wenn du darin tippst. Sonst fragt Esc den Abbruch an („Wirklich abbrechen? (Esc)“ und „Nein“), erst ein zweites Esc innerhalb von 4 Sekunden bestätigt ihn. Neue Auswahlknöpfe bekommen den Fokus, außer du tippst gerade.
 - **Du bist dran:** Wartet der Chat auf dich (Plan, Entscheidung, Fehler klären), steht „DU BIST DRAN“ über der Anwendung, und das Terminal meldet einmal „Wartet im Chrome-Fenster auf dich: …“.
 - **Aufnahme, Pause:** Was der Lauf tut, sagt das Panel rechts: Sein Arbeitsblock heißt „Claude Code nimmt auf“, solange der Agent aufnimmt oder repariert, „Pausiert“, solange der Lauf pausiert (F9; „Pause F9“ bleibt unter dem, was läuft), „caw arbeitet“, solange caw abspielt. Einen eigenen Status-Chip hat der Kopf nicht.
-- **Nach dem Lauf:** Das Ergebnis steht als letzte Zeile im Chat, etwa „Gespeichert: caw/tests/bestellung.yaml“. Darunter sagt die Abschlusskarte „Lauf bestanden“ oder „Lauf gescheitert“ (bei `reproduce` das Urteil, mit Beobachtet, Erwartet und Ursache), zählt die Schritte und zeigt den Befehl für einen neuen Lauf, mit einem Knopf zum Kopieren. Ihre Hauptaktion ist „Fenster schließen“, daneben „Bericht öffnen“. „Bericht öffnen“ öffnet die [Berichtsseite](#die-berichtsseite) in einem neuen Tab. Das Fenster bleibt noch 15 Sekunden offen, „Fenster schließen“ zählt herunter, und schließt sich dann selbst; ein Klick ins Eingabefeld des Chats hält den Countdown endgültig an („Bleibt offen“). Über der Karte nennt ein Hinweis die Schritte, deren Vergleichswerte dieser Lauf gespeichert hat. Öffnet sich gleich ein neues Fenster (für den Agenten oder den Prüflauf), sagen Chat und Terminal das vorher.
+- **Nach dem Lauf:** Das Ergebnis steht als letzte Zeile im Chat, etwa „Gespeichert: caw/tests/bestellung.yaml“. Darunter sagt die Abschlusskarte „Lauf bestanden“ oder „Lauf gescheitert“ (bei `reproduce` das Urteil, mit Beobachtet, Erwartet und Ursache), zählt die Schritte und zeigt den Befehl für einen neuen Lauf, mit einem Knopf zum Kopieren. Ihre Hauptaktion ist „Fenster schließen“, daneben „Bericht öffnen“. „Bericht öffnen“ öffnet die [Berichtsseite](workbench.de.md#die-berichtsseite) in einem neuen Tab. Das Fenster bleibt noch 15 Sekunden offen, „Fenster schließen“ zählt herunter, und schließt sich dann selbst; ein Klick ins Eingabefeld des Chats hält den Countdown endgültig an („Bleibt offen“). Über der Karte nennt ein Hinweis die Schritte, deren Vergleichswerte dieser Lauf gespeichert hat. Öffnet sich gleich ein neues Fenster (für den Agenten oder den Prüflauf), sagen Chat und Terminal das vorher.
 
 Eigene Tabs kannst du jederzeit öffnen, auch während des Laufs: Gesteuert wird nur der Anwendungs-Tab samt Popups, und nur deren Fehler zählen. Klickst du dagegen im Anwendungs-Tab, während ein Lauf arbeitet, beeinflusst du den Test.
 
 Du bleibst im Fenster hinter derselben Host-Sperre und bist als Testnutzer angemeldet. Dialoge wie `alert()` schließt Playwright automatisch, sie bleiben also nicht stehen. Das Profil ist frisch und wird am Ende gelöscht. Bleibt es etwa nach einem Abbruch liegen, entfernt es der nächste Lauf, sofern dessen Prozess nicht mehr läuft.
-
-## Der Rahmen des Agenten
-
-Testkonten bleiben in deiner `caw/.env`, Produktion wird nur gelesen, und der Agent erreicht die Anwendung nur über den Browser und feste Befehle.
-
-### Sandbox-Grenzen
-
-**Lokal (Agent `local`):**
-
-- **Werkzeuge:** Claude Code startet mit `--tools Read,Grep,Glob`, `--permission-mode dontAsk` und `--strict-mcp-config`: keine Shell, kein Schreiben, kein Web, nur das caw-Tool als MCP-Server. Hooks sind abgeschaltet. `--tools` legt die Liste fest, eigene Einstellungen schalten keine weiteren Werkzeuge frei.
-- **Reichweite:** Freigegeben ist nur `Read(./**)`, `Grep(./**)` und `Glob(./**)`, also der Projektordner; alles andere lehnt `dontAsk` ab, auch `~/.ssh` oder die Anmeldung von Claude Code (geprüft mit Claude Code 2.1.319). Deine eigenen und die Claude-Code-Einstellungen des Projekts werden nicht geladen (`--setting-sources ""`), ihre `allow`-Regeln erweitern das also nicht; aus `~/.claude/settings.json` kommen nur die Verbindungseinstellungen mit (`env`, `apiKeyHelper`, `model`, AWS-Helfer). Screenshots im Agent-Ordner unter `.caw/` kann der Agent lokal nicht ansehen.
-- **Dateien:** `.env*`, `.git`, `.claude`, `.worktrees`, `.caw`, `caw/.auth` sowie typische Schlüsseldateien (`.npmrc`, `*.pem`, `id_rsa*` …) sind per `permissions.deny` gesperrt. Das ist eine Sperre von Claude Code, kein Dateisystem-Schutz wie im Container: Wer stärkere Garantien braucht, nimmt `docker`.
-- **Netz:** Der Agent selbst hat kein Web-Werkzeug. Die Anwendung erreicht er nur über den Browser mit dessen Sperre.
-
-**Session (Agent `session`):** Es gelten die Rechte deiner eigenen Claude-Code-Session. caw gibt ihr nur die Befehle für den Browser dazu.
-
-**Container (Agent `docker`):**
-
-- **Dateien:** Der Projektordner ist read-only eingebunden, im Container immer unter dem Linux-Pfad (`C:\x` als `/mnt/c/x`). Beschreibbar sind nur der Agent-Ordner des Laufs und das Innere des Containers. `.git`, `.claude`, `.worktrees`, `.caw` und alle `.env`-Dateien sind ausgeblendet, auch `caw/.env`. Andere Geheimnisse im Projektordner sieht der Agent.
-- **Netz:** Default deny für IPv4 und IPv6. Erlaubt sind Loopback und HTTPS zur Anthropic-API. Deren Adressen löst die Firewall beim Start auf und trägt sie in `/etc/hosts` ein; danach ist auch DNS gesperrt, samt Dockers eingebautem Resolver, damit sich keine Daten in DNS-Namen hinaustragen lassen. Ändern sich die Adressen der API während eines Laufs, hilft ein neuer Lauf. Die Anwendung ist aus dem Container nicht erreichbar.
-- **Rechte:** Der Container startet nur für die Firewall als root und läuft danach als Sandbox-Benutzer (`sandboxUser`) ohne Capabilities, mit `no-new-privileges`. Es gibt keine veröffentlichten Ports und keinen Docker-Socket.
-- **Token:** Es kommt zur Laufzeit als Umgebungsvariable und liegt nicht im Image.
-
-**Chrome (auf dem Host, außerhalb der Docker-Firewall):**
-
-- **Steuerung:** Der Agent bekommt nie CDP. Es gibt nur die festen Befehle aus `caw agent --help`, als Dateien im Agent-Ordner. Navigation per `goto` geht nur zu erlaubten Hosts.
-- **Netz:** Die Docker-Firewall deckt nur den Container des Agenten ab, nicht dieses Chrome. Seiten navigieren nur zu den Hosts aus `environments` und `allowHosts` (eine Request-Route; eine Weiterleitung auf einen anderen Host lässt die Aktion ebenfalls scheitern). Solange ein Agent im Fenster handeln kann (record, ein Lauf mit Chat, `open`), geht jeder Request nur an diese Hosts und `thirdPartyHosts`: fetch, XHR, WebSockets, Beacons, iframes, Skripte und Weiterleitungen. Jeden anderen Namen kann Chrome nicht einmal auflösen (`--host-resolver-rules` mit `MAP * ~NOTFOUND` und einer Ausnahme je erlaubtem Host), das stoppt auch DNS-Abfragen und Verbindungen, die keine Route sieht; eine Request-Route und eine WebSocket-Route brechen die Requests vorher ab und nennen jeden gesperrten Host als Warnung im Lauf, mit dem Schlüssel, der ihn freigibt. Sonst dürfen Unterressourcen und iframes jeden Host erreichen und stehen im Bericht als fremde Hosts. Produktions-Hosts anderer Umgebungen sind in jedem Lauf für jeden Request-Typ nicht auflösbar, auch mit Punkt am Ende. Dazu `--no-proxy-server`, damit die Resolver-Regeln greifen, und eine WebRTC-Sperre.
-- **Sandbox:** Chrome läuft immer in seiner eigenen Sandbox. Wo sie nicht starten kann (Linux als root, manche Container), hält caw mit `browser-sandbox` an; `browser.noSandbox: true` schaltet sie bewusst ab (unsicher).
-- **Werkbank:** Das Dokument des obersten Fensters beantwortet das Tool selbst, unter der Adresse der Anwendung. Die Anwendung teilt sich damit den Origin mit der Werkbank und kann deren Seite verändern; Entscheidungen fallen nur im Chat, und dessen Dokument erreicht sie nicht (eigener, opaker Origin). Sie kann die Sandbox des Chat-iframes entfernen oder ihn neu laden; dann schreibt das Tool den Chat nicht hinein und der Lauf endet mit `chat-tampered`. Von den Dokumenten der Anwendung verlieren nur die des Anwendungs-iframes selbst `X-Frame-Options` und `frame-ancestors`, und den Anwendungsrahmen kennt das Tool an seiner Identität, nicht an seinem Namen. Ein POST ins oberste Fenster schickt das Tool einmal über den Browser-Kontext (gleiche Cookies, gleiche Host-Sperre) ab.
-- **Grenze der Sperre:** Sie kennt Hostnamen, keine Ports oder Adressen. Andere Dienste auf einem erlaubten Host sind aus der Seite erreichbar, und ein Produktions-Host, der über seine IP-Adresse (oder einen anderen Namen für dieselbe Adresse) erreicht wird, ist nicht gesperrt.
-- **Einsicht:** `eval` läuft in der angemeldeten Seite. Der Agent sieht und kann also alles, was der Testnutzer in der Anwendung sieht und kann. Deshalb nur Testkonten mit wenig Rechten verwenden.
-- **Backend:** Die Sperre endet am Host der Anwendung. Requests über einen Proxy der Anwendung gehen durch, und wohin er weiterleitet, entscheidet der Server. Die eigentliche Grenze sind die Rechte des Testkontos.
-- **`writes: false`:** Ein neuer Test ist schreibend, außer `record … --read-only`. Schreibt ein lesender Test bei der Aufnahme doch, wird er beim Übernehmen schreibend. Das Tool prüft das Feld vor dem Start gegen `environments.<umgebung>.writable`. Im Lauf verhindert nur die Anweisung des Leitfadens das Schreiben, technisch blockiert ist es nicht (auf `production`-Umgebungen sind schreibende Requests an jeden Host gesperrt, Formular-Posts ins oberste Fenster eingeschlossen; Nachrichten über einen offenen WebSocket nicht, denn auch lesende Apps schicken welche).
-- **Firmenrichtlinien:** Eine zentral erzwungene Chrome-Richtlinie (z. B. ein Proxy) kann die Sperre aushebeln. Prüfe das auf dem Rechner, auf dem die Tests laufen (`chrome://policy`).
-
-**Urteil:** Bericht und `result.json` schreibt nur der Host, außerhalb des Agent-Ordners. Als Screenshot zählt nur, was der Host selbst aufgenommen hat.
-
-## Aus Claude Code steuern
-
-Der Agent läuft als dein eigenes Claude Code, in einer Docker-Sandbox oder als deine Claude-Code-Session. In deiner Session ist caw ein Satz MCP-Werkzeuge: einrichten, aufnehmen, abspielen, nachstellen, einen Zustand öffnen.
-
-### Agent: lokal, Docker oder deine Session
-
-Wo der Agent läuft, wenn ein Lauf es braucht, legt `agent.mode` in der Config fest (`local`, `docker` oder `session`, Standard `local`). `--agent local|docker` überschreibt das für einen Lauf; `--attach [<key>]` lässt deine eigene Claude-Code-Session dafür arbeiten. In CI (`CI` gesetzt) gilt immer `docker`, andere Werte brechen ab.
-
-| Agent | Wie der Agent läuft | Gut für |
-|---|---|---|
-| `local` | `claude -p` auf deinem Rechner, mit deiner Anmeldung. Nur die Werkzeuge `Read`, `Grep`, `Glob` und das caw-Tool, keine Shell, kein Schreiben, kein Web, keine Hooks, keine anderen MCP-Server. | den Alltag am eigenen Rechner |
-| `docker` | `claude` im Container mit Firewall, nur mit API-Schlüssel (`ANTHROPIC_API_KEY`) | wer den Agenten nicht auf dem eigenen System haben will |
-| `session` | Kein eigener Agenten-Prozess. Deine offene Claude-Code-Session übernimmt die Rolle über den MCP-Server `caw mcp`. | Aufnehmen, Beheben und Entwickeln in der gewohnten IDE-Session |
-
-In allen drei Fällen ist der Browser die eigentliche Grenze: Der Agent sieht die Anwendung nur über die festen Befehle, Navigation nur zu erlaubten Hosts (siehe [Sandbox-Grenzen](#sandbox-grenzen)).
-
-```json
-"caw:shop:smoke": "caw run shop-smoke --env local",
-"caw:shop:smoke:record": "caw record shop-smoke --env local",
-"caw:shop:smoke:rerecord-docker": "caw record shop-smoke@S2 --env local --agent docker"
-```
-
-In CI (`CI` gesetzt) läuft `run` ohne Chat und ohne den Agenten; `agent.mode` greift dort nur, falls ein Lauf doch den Agent braucht, und dann immer mit `docker`.
-
-**Persönliche Einstellungen:** Was du in der Werkbank für dich festlegst, merkt sich caw je Nutzer in `prefs.json` unter `CAW_AI_HOME`, sonst `%APPDATA%\caw-ai` (Windows) bzw. `~/.config/caw-ai`: „Animationen aus“ (F10: kein Spinner, keine pulsierenden Punkte, kein blinkender Cursor), eingeklappte Schritte oder Chat und der Modus (`system`, `light` oder `dark`; `system` folgt deinem Betriebssystem und ist der Standard). Du änderst sie auf der [Einstellungsseite](#einstellungen) (Strg+,). Im selben Ordner hält deine eigene `caw.md` Notizen für den Agenten in jedem Projekt, gelesen vor der `caw/caw.md` des Projekts ([Konfiguration](configuration.de.md#deine-eigene-cawmd)).
-
-**Hinweis auf Token:** Bevor der Agent arbeitet (aufnehmen, beheben, Ursache untersuchen, Fragen im Chat, `--explain`), fragt der Chat einmal je Lauf: „Weiter“, „Nicht mehr fragen“ oder eine Ablehnung, die sagt, was sie bewirkt: „Ohne Claude Code weiter“ (Ursache untersuchen, Fragen im Chat) oder „Lauf abbrechen“ (aufnehmen, beheben). „Nicht mehr fragen“ setzt `"tokenNotice": "off"` in `prefs.json`; löschst du den Eintrag, kommt der Hinweis wieder. Mit `--attach` (oder `agent.mode: session`) gibt es den Hinweis nicht: Deine Session läuft ohnehin.
-
-**Ausprobieren** ohne eigenes Projekt: [`examples/errand`](../examples/errand) im Repository, eine kleine App mit Anmeldung und einem Test.
-
-#### Aus deiner Claude-Code-Session
-
-Melde caw einmal als MCP-Server des Projekts an:
-
-```bash
-claude mcp add caw --scope project -- npx caw-ai mcp
-```
-
-Unter Windows (nicht WSL) braucht `npx` einen Wrapper: `claude mcp add caw --scope project -- cmd /c npx caw-ai mcp`. Ist caw im
-Projekt installiert (`npm i -D caw-ai`), stellt `init` den Eintrag auf die installierte Kopie um
-(`node node_modules/caw-ai/bin/caw.mjs mcp`); danach Claude Code neu starten. Deine Session hat dann diese Werkzeuge:
-
-| Werkzeug | Zweck | Tokens |
-|---|---|---|
-| `caw_guide` | Wie man mit caw arbeitet, je Thema (`setup`, `tests`, `run`, `session`, `config` …); ohne Thema die Übersicht | nein |
-| `caw_init` | `mode: explore` öffnet dir die App zum Anmelden und liefert die Vorschläge; `mode: write` schreibt daraus die Config; `mode: offline` die Vorlage mit TODO | nein |
-| `caw_config` | `{ read: true }`: Config wie geschrieben und wirksam, mit Prüfung; `{ patch, dryRun }`: geprüfte Änderung, ein ungültiges Ergebnis wird nicht geschrieben. Befehle (`start`, `stop`, `reset`, `ready`, `lintCommand`, Overlay-`start`), die Umgebungs-Schalter (`production`, `agent`, `writable`, `allowHttp`, `insecureTls`), `browser.executablePath`, `sandboxImage`, `sandboxUser` und `agent.mode` lehnt es ab: Die ändert die Session in der Datei, wo Claude Code dir den Diff zeigt | nein |
-| `caw_role` | `list` Rollen und ob ein Testnutzer gesetzt ist; `add` trägt eine Rolle in die Config ein und nennt ihre Variablen, `caw/.env` füllst du selbst; `login` speichert eine Sitzung (SSO); `remove` | nein |
-| `caw_attach` | verbindet diese Session mit caw-Fenstern: liefert ihren Schlüssel und den Befehl, den sie mit ihrem Monitor-Werkzeug startet; Chat-Nachrichten und Aufgaben eines verbundenen Fensters erreichen die Session dann als Zeilen | nein |
-| `caw_doctor`, `caw_validate`, `caw_list` | `doctor`, `validate` und `list` als Daten | nein |
-| `caw_reproductions` | die Nachstellungen in `.caw/runs` mit Urteil, `ref`, abdeckendem Test, Entwurf und Bericht; `refs` nennt die ohne Lauf als `missing`, `since` filtert nach Datum | nein |
-| `caw_start` | startet `run`, `record`, `open` oder `reproduce` mit deiner Session als Agent: Felder `test`, `env`, `step`, `overlay`, `headless`, `learn`, `promote`, `strict`, `start`, `reset`; bei `reproduce` `bug`, `from`, `role`, `ref` (oder `args`) | nur deine Session |
-| `caw_status` | ob ein Lauf auf die Session wartet und welche Guide-Themen gelten, auf welche Entscheidung das Fenster wartet (`waiting.decision`), die letzten Zeilen der Ausgabe und der letzte Lauf: Ergebnis, letzter Schritt, Artefakte | nein |
-| `caw_decide` | beantwortet die wartende Entscheidung wie ein Knopf: eine `free`-Option darf die Session beantworten, eine `human`-Option erst, wenn du sie in einem Formular deines Clients bestätigst ([Entscheidungen](#entscheidungen-aus-deiner-session)) | nein |
-| `caw` | die Befehle des Agenten (`snapshot`, `click`, `plan`, `finish` …) für den wartenden Lauf | im Lauf |
-| `caw_selection` | das Element, das du beim Entwickeln im Chat der Werkbank mit `/element` gewählt hast | nein |
-| `caw_overlay` | nur mit einem `overlay`-Block: Ist der lokale Code-Server bereit, `check` und `apply` | nein |
-
-Der Server sagt Claude Code, wofür caw da ist und dass es zuerst `caw_guide` liest. Ein Skill kommt mit: `caw init` (und `caw skill`, auch zum Aktualisieren) schreibt `.claude/skills/caw-attach/SKILL.md`; er sagt deiner Session, wann sie sich mit einem caw-Fenster verbindet: wenn du mit ihr etwas in der App ansehen willst, einen Fehler gemeinsam nachstellen lässt oder `/caw-attach` eingibst. Einchecken; caw ersetzt nur eine Datei, die es selbst geschrieben hat. Die Daten-Werkzeuge liefern einen kurzen Text und dasselbe Ergebnis als `structuredContent` (JSON). Keins schreibt auf den MCP-Kanal oder fragt auf stdin; Explore, `overlay check` und Läufe laufen als eigene Prozesse. caw startet deinen lokalen Code-Server nie aus der Session; das macht der Agent in seiner eigenen Session, nachdem er dich gefragt hat, außer die Regeln deines Projekts (etwa `CLAUDE.md`) sagen etwas anderes.
-
-Du schreibst also in deiner Session „nimm einen Test für die Bestellung auf“ oder „bring mich zu S4 von bestellung“, und die Session erledigt den Rest mit dem Guide. Startest du ein Fenster selbst im Terminal mit `--attach`, wartet es, bis deine Session zuhört: Gib dort `/caw-attach` ein (oder bitte sie, sich zu verbinden). Was du dann im Chat der Werkbank schreibst, auch mit `/element`, erreicht diese Session; sie antwortet im Chat und darf den Code der App ändern, wenn du darum bittest. Eine Aufnahme oder ein Lauf, den du gestartet hast, gilt als deine Bitte: Die Aufgabe, die caw der Session gibt, sagt das („The person started this recording in caw …: submitting the plan and following it is what they asked for“), damit eine Sicherheitsprüfung der Session wie der Auto-Modus von Claude Code das Einreichen des Plans nicht für ein Umgehen deiner Aufsicht hält. Den Plan gibst du weiterhin im Fenster frei, und du entscheidest dort.
-
-- **Weniger Rückfragen:** Ist deine Session der Agent, gibt es keinen Hinweis auf Token, und `record` eines vorhandenen Testplans startet ohne die Frage, wer vorführt. Ein lesender Plan, dem die Session unverändert folgt, braucht keine Plan-Freigabe; die Übernahme des geprüften Plans am Ende immer.
-- **Ohne Fenster:** `record <test> --headless` (oder `caw_start` mit `headless`) nimmt einen Test mit Plan ohne dich auf. caw nimmt nur, was nichts an den Prüfungen ändert; alles andere hält den Lauf an, schreibt nichts und endet mit Exit `5` ([Befehle](commands.de.md#ohne-fenster)).
-- **Wartezeiten:** `plan` und `chat` warten auf dich, bis zu einer Stunde. Bricht Claude Code den Aufruf vorher ab, setz `MCP_TOOL_TIMEOUT` (Millisekunden) in der Umgebung von Claude Code höher.
-- **Vorsicht:** Deine Session hat mehr Rechte als der Agent im Lauf (Shell, Schreiben). Was aus der Anwendung kommt, ist für sie Daten, keine Anweisung; caw sagt ihr das bei jedem Auftrag. Lass Bash- und Schreibaufrufe in dieser Session bestätigen, statt sie pauschal freizugeben. Auch die caw-Werkzeuge führen Befehle des Projekts aus: `caw_start` mit `start` führt das `start` der Umgebung aus (und später ihr `stop`), mit `reset` ihr `reset`, und ein `run` mit schreibendem Test führt `reset` vor diesem Test aus; alles aus `caw.config.json`, auf deinem Rechner. `caw_config` kann diese Befehle und die Umgebungs-Schalter nicht ändern; diese Änderung geht über das eigene Datei-Bearbeiten von Claude Code, prüf ihren Diff wie Code.
-
-##### Entscheidungen aus deiner Session
-
-Jede Karte, auf die das Fenster wartet, ist eine Entscheidung mit fester Id (`plan.approve`, `recording.adopt`, `reproduced.test`, `red.proof`, `step.failed`, `effect.accept`, `target.use`, `fix.guide`, `fix.green`, `advice.item`, `tokens`, `state.restore` …), einem `context` ohne caws Wortlaut (Test, Schritt, Grund, Einschätzung, roter Schritt, Dateien) und Optionen mit festen Ids. Jede Option hat ein Gate: `free`, wenn sie keinen Maßstab ändert (schließen, später, verwerfen, erneut testen, rot aufnehmen, den Agenten fragen), `human`, wenn sie es tut (einen geänderten oder schreibenden Plan freigeben, eine Aufzeichnung übernehmen, die ändert, was der Test prüft, einen Effekt annehmen, ein Ziel verwenden, Fehler ignorieren, befördern, App-Code anwenden, einen Schritt reparieren, den die Einschätzung der App zuschreibt).
-
-`caw_status` zeigt die wartende Entscheidung als `waiting.decision`; `caw_decide` beantwortet sie. Eine `free`-Option darf deine Session beantworten, wenn sie zu dem passt, worum du gebeten hast. Für eine `human`-Option fragt caw dich über Claude Code mit einem Formular, das nur du bestätigen kannst (MCP-Elicitation); das Modell kann es nicht beantworten. Ein Client ohne Formulare wird abgelehnt und angewiesen, dich im Fenster antworten zu lassen. Die erste Antwort gilt, die des Fensters oder die der Session, und das Fenster zeigt „von der Session beantwortet“. `result.json` und `report.md` nennen jede Entscheidung und wer sie traf (`window`, `session`, `elicitation`, `terminal`, `auto`), und `caw audit` listet die, die außerhalb des Fensters etwas geändert haben. Antworten kann nur `caw_decide`. Der Lauf nennt seinen öffentlichen Schlüssel in `decision.json` im Lauf-Ordner; eine Antwort in `decision-answer.json` gilt nur mit einem Nachweis (einem HMAC) aus einem Geheimnis, das nur der Lauf und der caw-MCP-Server deiner Session teilen: Jeder berechnet es aus seinem privaten Schlüssel, der seinen Prozess nie verlässt und in keiner Datei steht. Ein Lauf, den deine Session startet (`caw_start`), bekommt den Schlüssel des Servers über seine Standardeingabe und nimmt Antworten nur von diesem Server; ein Lauf, den du im Terminal startest, nimmt sie von den Sessions, die im Projekt zuhören (`caw_attach`; `caw_decide` meldet seine Session auch an). Eine Antwortdatei ohne gültigen Nachweis, etwa eine, die die eigenen Dateiwerkzeuge deiner Session geschrieben haben, wird ignoriert: Terminal und `report.md` sagen „ungültige Antwort ignoriert“. Was bleibt: Eine Session mit vollen Shell-Rechten unter deinem Benutzerkonto kann weiterhin viel, etwa selbst einen Lauf mit eigenem Schlüssel starten, Test- und Aufnahmedateien direkt ändern oder den Speicher eines anderen Prozesses lesen. Das ist kein Ausrutscher über eine Datei mehr, sondern Absicht, und `caw audit` im Pull Request ist die letzte Sicherung.
-
-### Docker
-
-Nur für den Agenten `docker`. Der Docker-Dienst muss laufen, das Tool startet ihn nicht. Den Container startet und entfernt es selbst.
-
-Unter Windows nimmt das Tool den ersten Weg, dessen Dienst antwortet: zuerst `docker.exe`, dann Docker in WSL. Welcher es ist, steht am Anfang der Ausgabe. Mit `CAW_DOCKER=windows` oder `CAW_DOCKER=wsl` legst du ihn fest.
-
-Die Prüfung läuft vor allem anderen und bricht mit einer eigenen Meldung ab (Exit 2):
-
-| Code | Bedeutung |
-|---|---|
-| `docker-missing` | Kein Docker gefunden |
-| `docker-not-running` | Docker ist da, der Dienst antwortet nicht |
-| `docker-wrong-mode` | Docker Desktop steht auf Windows-Container, die Sandbox braucht Linux-Container |
 
 ## Export nach Playwright
 
@@ -654,136 +492,3 @@ Für alle gilt:
 Für `web` und die SPA-Adapter hilft eine zugängliche Oberfläche: Knöpfe mit Text oder `aria-label`, Felder mit `<label>`, Dialoge mit Titel. Wo das fehlt, macht `data-testid` ein Ziel eindeutig. Sonst bleibt der Index unter gleichen Treffern, und der bricht, sobald sich die Reihenfolge ändert. Erzeugte Klassen und ids (`_ngcontent-…`, CSS-Module-Hashes, `:r1:` aus `useId`) nutzt kein Adapter.
 
 **Dev-Server statt Bundle:** Eine gebündelte Anwendung (Vite, Angular CLI, webpack) testest du lokal direkt gegen ihren Dev-Server, etwa `http://localhost:5173`; das Backend erreicht sie über den Proxy des Dev-Servers, auch ein entferntes. `http` ist nur auf dem eigenen Rechner erlaubt: `localhost`, `127.0.0.1` oder ein Name unter `.localhost` (etwa `app.localhost`, wenn mehrere Anwendungen getrennte Cookies brauchen). Chrome erreicht diese Namen immer über `127.0.0.1`; lauscht der Dev-Server nur auf `::1`, starte ihn mit `--host 127.0.0.1`.
-
-## Anhang: Werkbank, Konsole und Berichtsseite
-
-Was du siehst und drückst, wenn ein Lauf ein Fenster hat, und was er im Terminal ausgibt.
-
-### Die Werkbank
-
-Mit Chat läuft alles auf einer Seite, wie bei Cypress:
-
-- **Oben:** **Schritte** links mit dem Stand (✓ 2/2 alle bestanden, ✗ 2/4 einer gescheitert, ● 2/3 einer läuft) blendet die Schritte ein oder aus (F4), dann das caw-Logo, `/ Projekt / Test` und ein Badge mit dem, was der Lauf tut („Claude Code nimmt auf“, „Prüflauf“, „Entwickeln“); der ganze Satz („Claude Code nimmt morning-errand auf“) steht im Tooltip. Der Test steht nur einmal da: Ohne Modus gibt es kein Badge, auch nicht, solange das Panel sagt, was läuft. In der geführten Fehlerbehebung stehen weder Test noch Badge da: Der Kopf nennt den Fehler, wie er gemeldet wurde, eine Leiste darunter die fünf Schritte, erledigte mit Haken, den aktuellen hervorgehoben; schmaler als 800 px ist nur der aktuelle benannt. Rechts die Fakten in Mono (Umgebung und Rolle nur, wenn das Projekt mehrere hat, eine Produktionsumgebung immer, dein lokaler Build nur unter einem Overlay) und das Menü ⋯. Einen eigenen Status hat der Kopf nicht: Was geschieht, sagt nur das Panel rechts.
-- **Links, wenn eingeblendet:** eine schmale Liste der Schritte mit Zeichen, ID und Name; ein Klick auf einen Schritt klappt seine Aktionen und seine Prüfung auf, ein gescheiterter ist aufgeklappt. Die Schritte sind ausgeblendet, bis du sie einblendest; ein gescheiterter Schritt blendet sie ein, wenn du nicht selbst gewählt hast (F4 oder **Schritte**, gemerkt in `prefs.json`). Nach der Übergabe bietet ein Schritt, der sich öffnen lässt, „Öffnen bis S3“ an, wenn du auf ihn zeigst (wie F1).
-- **Mitte:** die Anwendung in einem iframe, darüber ihre Adresse; auf einer Produktions- oder nur lesenden Umgebung trägt die Adresse ein Badge. Darunter die Zähler, etwa „12 Requests · 1 Konsole“: Ein Klick darauf (oder F2, F3) öffnet Requests (Name, Ausgang, Dauer) und Konsole (Fehler und Warnungen) in einer Schublade. Bei einem Konsolenfehler geht sie von selbst auf; Esc (oder „Esc schließt“ in der Schublade) schließt sie.
-- **Rechts:** das Panel, siehe [Der Chat](#der-chat).
-- **Menü ⋯** (auch Strg+K): jede Funktion mit ihrer Taste, in zwei Gruppen. Lauf: Pause (F9), Anwendung neu laden (F5), Lauf abbrechen (Esc) und nach der Übergabe Öffnen… (F1). Ansicht: Requests (F2), Konsole (F3), Schritte ausblenden (F4), Chat ausblenden (F6), Nur Anwendung (F8). Darunter Animationen aus (F10), Einstellungen (Strg+,) und Tastenkürzel (?). Die Pfeiltasten bewegen, Enter wählt, Esc schließt. Die Tasten wirken auch, wenn der Fokus im Chat liegt.
-- **Einklappen:** F6 klappt das Panel zu einer schmalen Leiste ein; braucht es dich, klappt es von selbst auf. F4 blendet die Schritte ein oder aus.
-- **Schmales Fenster:** unter 1000 px nimmt die Anwendung die volle Breite, das Panel steht darunter und die Schritte, wenn eingeblendet, darüber.
-- **Nur Anwendung:** F8 zeigt nur die Anwendung, mit einer Zeile darüber und „Zurück zur Werkbank F8“. **Chat** in dieser Zeile (Strg+J, auch mit dem Fokus in der Anwendung) blendet denselben Chat schwebend unten rechts über der Anwendung ein, 380 × 520; Esc, Strg+J oder × blenden ihn wieder aus. Ein Punkt an Chat sagt, dass der Agent geschrieben hat, während er ausgeblendet war. Eine Entscheidung oder das Laufende blendet ihn von selbst ein, damit der Countdown zum Schließen nie ungesehen abläuft. Die Zeile nennt auch, wer antwortet, wenn deine Session verbunden ist („Claude Code verbunden · k7f2“). Das Fenster merkt sich die Wahl, bis es schließt; ein neuer Lauf beginnt mit ausgeblendetem Chat.
-- **Neu laden:** F5 (auch Strg+R, in der Anwendung und im Chat, ⋯ → Anwendung neu laden oder `/reload` im Chat) lädt nach der Übergabe die aktuelle Seite ohne Cache neu; Chat und Schritte bleiben. Solange der Test läuft, auch während „Neu öffnen“ oder F1 einen Zustand herstellt, ist das gesperrt und der Menüeintrag ausgegraut: Ein Neuladen würde den Zustand für die folgenden Schritte verfälschen. Lädt jemand die ganze Werkbank über den Browser neu, baut caw sie wieder auf; lief gerade der Test, bricht er ohne Ergebnis ab.
-
-### Einstellungen
-
-Strg+, (oder ⋯ → Einstellungen, `/settings` im Chat) macht aus der Werkbank ihre Einstellungsseite; Esc oder „Zurück zum Lauf“ führt zurück. Die Seite gehört dir, gilt für jedes Projekt und nennt die `prefs.json`, in die sie speichert. Sie ändert nur, wie die Werkbank aussieht; alles andere zeigt sie nur lesend:
-
-- **Allgemein:** Erscheinungsbild System, Hell oder Dunkel, sofort in Werkbank und Chat (System folgt deinem Betriebssystem, bis du Hell oder Dunkel wählst); Animationen (F10); die Sprache mit ihrer Herkunft (`CAW_LANG`, `prefs.json`, `caw.config.json` oder das System), nur lesend. Aufteilung: ob die Schritte (F4) eingeblendet sind und das Panel (F6) offen ist, wenn ein Lauf beginnt.
-- **Agent:** „Fragen, bevor Claude Code Token verbraucht“, nur lesend: „Nicht mehr fragen“ im Hinweis schaltet es aus, `tokenNotice` aus `prefs.json` zu entfernen bringt ihn zurück. Die Werkbank kann es nicht ändern, weil sie ihren Ursprung mit der getesteten Anwendung teilt. Mit einem Agenten der Agent dieses Laufs (aus `--agent` oder der Config).
-- **Notizen für Claude Code:** deine eigene `caw.md` und die `caw/caw.md` des Projekts, jede mit Pfad und Zahl der Zeilen, nie mit ihrem Inhalt; „Pfad kopieren“ kopiert deinen.
-- **Tastatur:** die Tasten unten.
-- **Dieser Lauf**, nur lesend: Projekt, Umgebung mit ihren Schaltern (Agent erlaubt, beschreibbar, Produktion), Rolle, Code und Version.
-
-Hell und dunkel: Werkbank, Chat, Berichtsseite und die Karte „caw explore“ folgen deinem System, solange du keinen Modus festlegst; die Wahl steht als `mode` in `prefs.json` (`system`, `light` oder `dark`).
-
-### Tastatur
-
-| Taste | Was sie tut |
-|---|---|
-| F1 | Öffnen… einen Test oder Schritt (nach der Übergabe) |
-| F2, F3 | Requests, Konsole |
-| F4, F6 | Schritte ein- oder ausblenden, Panel ein- oder ausklappen |
-| F5 | Die Anwendung ohne Cache neu laden (nach der Übergabe) |
-| F8 | Nur Anwendung und zurück |
-| Strg+J | In Nur Anwendung: Chat über der Anwendung ein- oder ausblenden |
-| F9 | Den Agenten anhalten oder weitermachen lassen |
-| F10 | Animationen aus oder an |
-| Esc | Schließt das offene Menü, den Dialog, die Einstellungen oder die Schublade, bricht das Wählen eines Elements ab; sonst fragt es den Abbruch des Laufs an, ein zweites Esc innerhalb von 4 Sekunden bestätigt |
-| Strg+K | Das Menü ⋯ |
-| Strg+, | Einstellungen |
-| ? | Tastenkürzel (nicht beim Tippen) |
-| Strg+↵ | Chat: die Hauptaktion, solange das Eingabefeld leer ist (Cmd+↵ auf dem Mac) |
-| Alt+↵ | Chat: schickt deinen Text als Prüfpunkt, während du vorführst |
-| / | Chat: die Befehle, am Anfang des Eingabefelds |
-
-F11 und F12 bleiben bei Chrome. Die DevTools-Konsole beginnt in der Werkbank, nicht in der App; Rechtsklick → Untersuchen in der App stellt sie auf den App-Frame. In der Werkbank und im App-Frame hält `caw` Werkzeuge bereit (`caw.help()` listet sie):
-
-| | |
-|---|---|
-| `caw.app` | Das Fenster der App: `caw.app.fetch('/api/…')`, `caw.app.document.title` |
-| `caw.info` | Projekt, Test, laufender Schritt, Modus, Lauf-Ordner, Umgebung, URL, Rolle, Framework, Version. Nur Namen, nie Passwörter |
-| `caw.requests()`, `caw.console()` | Die Listen hinter den Zählern in der Fußzeile |
-| `caw.locator(el)` | Der Locator, den caw für ein Element aufnehmen würde, etwa `await caw.locator($0)` nach Untersuchen |
-| `caw.ready()` | Die Bereit-Prüfung des Frameworks und die offenen Requests, jetzt |
-
-Die App teilt ihren Ursprung mit der Werkbank und kann `caw` ebenfalls lesen; deshalb steht darin nichts Geheimes, und nichts davon ändert den Lauf.
-
-Die Werkbank liegt unter der Adresse der Anwendung selbst, auf ihrem Origin. Viele Anwendungen greifen auf das oberste Fenster zu (`top.Ext`, `parent.config`, `top.location.href`), weil sie sich im Portal dafür halten. In der Werkbank geht das genauso:
-
-- **Gleicher Origin:** Der Browser blockt solche Zugriffe nicht.
-- **Globale Namen:** Die Werkbank reicht globale Namen der Anwendung durch, die sie selbst nicht hat. `top.Ext` ist also das `Ext` der Anwendung.
-- **Adresse:** Die Adresse der Werkbank folgt der Anwendung, `top.location.href` stimmt.
-- **Navigation:** Lenkt die Anwendung das oberste Fenster um (`top.location = …`, Formular mit `target="_top"`, auch per POST), landet die Seite in der Anwendung, und die Werkbank bleibt. Ein laufender Test geht weiter; nur dein Neuladen (F5, Knopf des Browsers) macht ihn ungültig.
-
-Ausgeliefert wird die Werkbank vom Tool: Abgefangen wird nur das Dokument des obersten Fensters, kein anderer Request. Damit sich die Anwendung einbetten lässt, entfernt der Testbrowser bei den Dokumenten ihrer Hosts `X-Frame-Options` und `frame-ancestors` aus der CSP, nur in diesem Browser.
-
-Der Chat liegt in einem abgeschotteten iframe mit eigenem Origin (`sandbox` ohne `allow-same-origin`). Die Anwendung erreicht weder sein DOM noch kann sie dort als Mensch entscheiden. Weil sie den Origin der Werkbank teilt, kann sie die Sandbox des iframes entfernen oder ihn neu laden; das Tool schreibt den Chat nur in ein Dokument mit opakem Origin und prüft das in einem Skript, das die Seite nicht anfassen kann. Wurde der Chat-Rahmen neu geladen oder hat er seine Sandbox verloren, endet der Lauf mit `chat-tampered`. Meldungen von Werkbank und Chat zählen nie als Fehler der Anwendung.
-
-**Mit Chat immer die Werkbank.** Ohne Chat (`--no-chat`, CI, `--headless`) läuft die Anwendung allein im eigenen Fenster.
-
-**Grenzen:**
-
-- iframes innerhalb der Anwendung, deren Host nicht freigeschaltet ist, bleiben leer.
-- Was eine Seite nur oben im Fenster tut (`window.top`-Prüfungen, Frame-Busting per Skript), kann im iframe anders laufen. Solche Prüfungen gehören in der Testumgebung abgeschaltet.
-- Die Werkbank liefert caw selbst aus, deshalb hält Chrome sie für eine öffentliche Seite, und seine Prüfung auf private Netze (Local Network Access) würde die Anwendung im Intranet oder auf diesem Rechner sperren. Der Testbrowser erteilt diese Berechtigung nur dem Origin der Anwendung.
-
-### Der Chat
-
-In der Werkbank rechts, auch in einem Testlauf ohne den Agenten. Das Panel zeigt nur, was jetzt zählt: die Karte, die auf dich wartet, oder während caw oder der Agent arbeitet einen ruhigen Block mit dem, was läuft, einer kurzen Angabe und den letzten Zeilen (die Aktionen des Agenten, die Hinweise von caw), mit **Abbrechen**. In der geführten Fehlerbehebung ist der Block nur die aktuelle Tätigkeit mit ihrer Zeit und ein Knopf, daneben stehen nur Warnungen; den Rest sagt die Leiste unter dem Kopf. Das Eingabefeld darunter heißt „Frage an Claude Code“, solange er arbeitet „Hinweis an Claude Code“.
-
-Alles andere steht im **Verlauf**, einem Knopf unten mit den Zahlen („3 erledigt · 18 Einträge“), der sich über dem Panel öffnet (Esc schließt ihn): Eine beantwortete Karte ist eine Zeile mit deiner Antwort und wer sie gab („✓ Plan freigeben · von caw · Ablaufplan · 2 Schritte“), ein Klick auf die Zeile zeigt die Karte; das Log des Agenten (Text als Nachricht, Befehle als aufklappbare Aktionen), Hinweise von caw, Vergleichswerte und geänderte Dateien folgen der Reihe nach. Der Verlauf wandert über die Fenster von Vorführung, Agent und Prüflauf mit: Ein neues Fenster spielt die früheren nicht ins Panel ein, der Verlauf führt sie unter „Fenster 1“, „Fenster 2“. Das Fenster ist die einzige Quelle für Anweisungen, die Seite der Anwendung erreicht den Chat nicht. Die ganze Mitschrift, mit jedem Knopf, den du gedrückt hast, liegt als `chat.log` im Lauf-Ordner.
-
-- **Dein Kontext auf der Freigabekarte:** Jede Nachricht, die du beim Vorführen oder Beschreiben geschrieben hast, steht mit einer Markierung (✎) auf der Karte, zusammen mit dem, was der Agent daraus gemacht hat: Hinweis eines Schritts, seine Wiederholung, Notizen des Tests oder „nur für diese Aufnahme“. Der Agent muss jede davon zuordnen; ein Plan, der eine auslässt, wird abgelehnt.
-- **Vorführen:** Klicks, Doppelklicks, Feldänderungen, aus `caw/fixtures` gewählte Dateien und die Tasten Enter, Tab, Escape und die Pfeiltasten werden mitgeschnitten (Pfeile nicht in einer nativen Auswahlliste, deren Wahl als Feldänderung ankommt). Eine Nachricht gibt dem Agenten Kontext an dieser Stelle des Wegs. Alt+↵ (oder `/checkpoint` vor dem Text) schickt sie stattdessen als Prüfpunkt: einen künftigen Schritt mit Screenshot an dieser Stelle; tippe dafür zuerst, was zu sehen sein soll. „Vorführung beenden“, die Hauptaktion im Panel, beendet die Vorführung. Solange sie läuft, steht der Chip REC im Kopf und jede mitgeschnittene Aktion im Panel. Passwortfelder verlassen die Seite nie. Alle anderen Eingaben gehen an den Agenten und landen in der Aufzeichnung, führe also nur Testdaten vor.
-- **Nachricht schreiben:** Der Agent liest sie vor der nächsten Aktion, denn solange lehnt das Tool jeden Browserbefehl ab. Denkt der Agent gerade, dauert das etwas.
-- **Pause:** Solange der Agent arbeitet, steht „Pause F9“ im Panel unter dem, was läuft (auch F9 oder `/pause`). Der Agent hält vor der nächsten Aktion an, das Panel zeigt es. Danach kannst du schreiben und in der Anwendung klicken, bis du „Weiter“ drückst. Deine Klicks kommen in den Test, darum erst klicken, wenn „Pausiert“ dasteht.
-- **Hauptaktion:** Das, was als Nächstes zu tun ist („Fertig“, „Plan freigeben“, „Vorführung beenden“, „An Claude Code übergeben“, „Weiter“), steht in voller Breite im Panel; Strg+↵ löst es aus, solange das Feld leer ist.
-- **Befehle:** `/` am Anfang des Eingabefelds öffnet die Befehle: `/element`, `/checkpoint`, `/pause`, `/open`, `/requests`, `/console`, `/reload`, `/app`, `/settings`, `/keys`, `/cancel`, jeder mit seiner Taste. Pfeiltasten und Enter wählen, Tab ergänzt, Esc schließt; ein Befehl, der gerade nicht geht, ist ausgegraut. `/open`, `/requests`, `/console`, `/app`, `/settings` und `/keys` öffnen diese Ansicht in der Werkbank, wie ihre Tasten.
-- **Karten:** Plan, Rückfrage, Empfehlung (bei einer Code-Änderung mit dem Unterschied), Fehler, Entscheidung und der Hinweis auf Token kommen als Karten. Jede Karte zeigt Titel, Fakten und Knöpfe, keine Erklärung: eine Hauptaktion, eine weitere Wahl daneben, mehr hinter „Mehr“. Auf der Karte, nachdem ein Fehler im Test festgehalten ist, ist der Agent die Hauptaktion; selbst machen und **Später** stehen daneben.
-- **Element markieren:** In Vorführung, Plan, Pause, Rückfrage und beim Fehler klären wählt `/element` das Bauteil, auf das du dich beziehst: Ein Ring mit Beschriftung (Rolle und Name, etwa `button "Add todo" in dialog "New todo"`) zeigt, was ein Klick wählen würde, und ein Band oben in der Anwendung sagt, dass der Klick dort nichts auslöst und Esc abbricht. Der Klick kommt nicht in die Aufzeichnung. Das Element erscheint als Chip über dem Eingabefeld (× entfernt es) und hängt an deiner nächsten Nachricht; der Agent bekommt seine Beschreibung.
-- **Rückfragen:** Der Agent fragt per `ask-operator`. Deine Antwort oder „Fertig“ gibt den Lauf frei.
-- **Schritt zurück:** Eine Rückspultaste gibt es nicht. Sag dem Agenten, was falsch war: Er geht zum passenden Zustand und streicht den Umweg mit `omit`. Abgeschicktes bleibt in der Anwendung, dann hilft nur ein neuer Lauf.
-- **Abbrechen:** Esc (oder `/cancel`, ⋯ → Lauf abbrechen) fragt „Wirklich abbrechen? (Esc)“; ein zweites Esc oder ein Klick darauf innerhalb von 4 Sekunden bestätigt und beendet alles sofort mit `error`. Den Chat zu schließen wirkt genauso, ohne ihn gibt es weder Freigabe noch Entscheidung.
-
-Die Zeit für den Menschen zählt zum Limit des Agenten, darum ist der Standard hier 60 Minuten (`--agent-timeout 60m`).
-
-### Konsolenausgabe
-
-Im Terminal liest sich ein Lauf wie die Werkbank: der Kopf mit der Version, der Modus fett, was caw gerade tut, dann die Linie „Run“ mit einer Zeile je Schritt und seiner Dauer, der Grund unter einem gescheiterten Schritt, die Zusammenfassung, der Bericht und was als Nächstes zu tun ist (hier ein englischer Lauf):
-
-```
-● caw · Context-Aware Web Testing · <version>
-Replay without Claude Code · first-errand on local as user · team language en
-Code: dev server localhost:4874, your current version
-Mode: no window and no chat (--headless); learns: no.
-
-    ›  1/19 click button "New todo" +0.0s
-    …
-
-Run ────────────────────────────────────────────────
-  ✓ S1  Add a todo     4.0s
-  ✓ S2  Find it        1.5s
-  ✕ S3  Tick it off   32.1s
-      └ Not met after 30 s: …
-  ○ S4  Plan it      not reached
-
-Failed. 2 of 4 steps passed. · 39.9s
-report  .caw/runs/<run>/report.md
-next    S3 failed. Find the cause: caw run first-errand --env local in the terminal, …
-        Up to the entry of the step: caw open first-errand@S3 --env local
-```
-
-Die Zeichen sind ✓ bestanden, ✕ gescheitert, ! Warnung und ○ nicht erreicht. Solange Chrome öffnet oder die Aufnahme startet, sagt es eine Zeile, die dem Folgenden Platz macht. Der Pfad des Berichts ist ein Link auf die Datei, wo das Terminal Links kann. In Dateien und Pipes bleiben es schlichte Zeilen mit `[caw]` davor, mit `Report:` vor dem Pfad des Berichts. `NO_COLOR` schaltet die Farben ab, `FORCE_COLOR` erzwingt sie.
-
-### Die Berichtsseite
-
-„Bericht öffnen“ auf der Abschlusskarte öffnet `report.md` als Seite in einem neuen Tab desselben Browsers, in deinem hellen oder dunklen Modus. Oben Logo, „Bericht“ und der Pfad; dann der Titel mit einem Badge (bestanden, gescheitert, Fehler oder das Urteil einer Nachstellung), die Zeilen darunter, Kacheln für bestanden, fehlgeschlagen, nicht erreicht und schreibende Aufrufe, und die Schritte mit ihren Badges. Harte Fehler und Warnungen sind Listen mit Symbolen, schreibende Aufrufe stehen in Mono, und Screenshots, auf die der Bericht verweist, erscheinen als Vorschaubilder. Nur lesende Läufe, Gründe und Hinweise sind Banner. Die Seite zeigt nur, was in `report.md` steht; die Datei selbst bleibt unverändert.

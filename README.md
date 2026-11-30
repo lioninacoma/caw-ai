@@ -243,7 +243,7 @@ environments, `allowHosts` and `thirdPartyHosts`; everything else is blocked and
   never writes them, and the password is masked in everything the agent gets.
 - **Production is read-only:** a run on production sends no write requests, and production hosts are unreachable from every
   other environment. Limits: messages over a WebSocket and production reached by IP address are not blocked
-  ([Sandbox boundaries](docs/guide.md#sandbox-boundaries)).
+  ([Sandbox boundaries](docs/security.md#sandbox-boundaries)).
 
 Sign-in: login forms, one-time codes, steps on an identity provider (e.g. Keycloak), HTTP Basic, stored sessions. What masking
 can and cannot do: [Data and privacy](#data-and-privacy).
@@ -259,7 +259,7 @@ claude mcp add caw --scope project -- npx caw-ai mcp
 
 On Windows (not WSL): `claude mcp add caw --scope project -- cmd /c npx caw-ai mcp`. To work with your session in a caw window,
 type `/caw-attach` (the skill comes with `caw init` or `caw skill`) or pass `--attach` to `run`, `record`, `open` or
-`reproduce`. Details: [Guide](docs/guide.md#drive-it-from-claude-code).
+`reproduce`. Details: [Guide](docs/mcp.md).
 
 ## Prerequisites
 
@@ -351,7 +351,7 @@ with `••••` in everything the agent gets (error messages, URLs and dialo
 accident; a deliberately misbehaving agent can transform a value in the page with `eval` (split, encode) and read it past the
 mask. `caw/.env`, `.env*`, `caw/.auth` and typical key files are blocked for the agent (Claude Code deny rules locally, hidden in
 the Docker container). Other secrets in project files the agent may read are not, and the agent sees everything the test user sees
-in the app: use test accounts and test data. Details: [Sandbox boundaries](docs/guide.md#sandbox-boundaries).
+in the app: use test accounts and test data. Details: [Sandbox boundaries](docs/security.md#sandbox-boundaries).
 
 **Replays** (`run` without chat, CI) send nothing to any AI.
 
@@ -363,7 +363,7 @@ Docker sandbox, Claude Code reaches only the Anthropic API (`CLAUDE_CODE_DISABLE
 reproduce, a run with chat, `open`), every request of its pages goes only to your environments, `allowHosts` and
 `thirdPartyHosts`; anything else is aborted and named in the run, so a page the agent drives cannot send what it sees
 elsewhere. Without an agent (replays, CI) pages load from any host except production. Details:
-[Sandbox boundaries](docs/guide.md#sandbox-boundaries).
+[Sandbox boundaries](docs/security.md#sandbox-boundaries).
 
 **Run data** stays on your machine in `.caw/runs/<run>/`: report, `result.json`, screenshots, the agent's logs and `trace.zip`.
 The trace contains page contents and network data including cookies; don't upload it or run folders publicly. `init` adds

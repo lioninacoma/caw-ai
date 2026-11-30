@@ -1,0 +1,67 @@
+English · [Deutsch](concepts.de.md)
+
+# Concepts
+
+The words caw uses, and the rules by which it judges every step.
+
+## Glossary
+
+| Term | Meaning |
+|---|---|
+| Test plan | A test in plain language, `caw/tests/<test>.yaml`: its steps, role and whether it writes data. Yours. |
+| Step | One thing a user does (`do`) and the one result that should then be true (`expect`), with an `id` such as `S3` and a `name`. |
+| Check | The expression that proves a step's expected result on the page. One per step, in the recording. |
+| Recording | How the agent walked the plan, `caw/recordings/<test>.yaml`: per step its actions as Playwright locators and its check. |
+| Run | A replay of the recording, without AI. Its verdict is the exit code; its report is in `.caw/runs/<run>/`. |
+| Regression test | A recorded test in `caw/tests`, replayed locally and in CI. |
+| Pending step | A step at the end of a test that is written but not recorded yet. Runs play the rest and name it. |
+| Effect | What an action changes: controls, requests answered, the shape of JSON responses, console messages. Learned over five healthy runs, then frozen. |
+| Baseline | The requests a step makes: names, durations, parameter names. Learned by the first healthy run. |
+| Assessment | Who is likely at fault for a failed step: `app`, `environment`, `test` or `unclear`. Made without AI. |
+| Draft | A test the agent wrote from a bug report, in `caw/drafts`. It becomes a regression test once it was red with the bug and is green with the fix. |
+| Red proof | The run in which a draft failed at its last step while the bug was there (`red` in the draft). |
+| Promote | Moves a green draft to `caw/tests` after the other tests passed too, with a fix report. |
+| Delta | The commits under test, `<base>..<head>` or one commit, named in the report of a test written for them. |
+| Environment | A deployment of your app in `caw.config.json`: local dev server, staging, production. It says whether the agent may work there and whether tests may write. |
+| Role | A test user's role. Its account comes from `caw/.env` or CI secrets, never from caw. |
+| Agent | The AI that records, reproduces and fixes: Claude Code, started by caw or your own session. |
+| Workbench | The browser window of a run: the app, the steps on the left, the chat on the right. |
+| State | Any step of any test as a place to open: the steps before it done, its inputs open. |
+
+## How caw judges a step
+
+A test is a list of steps in plain language. Each step says what to do and what should then be true. caw judges every step by the same rules, without AI, in every run.
+
+### A step and its hash
+
+A step has an `id`, a `name`, what to do (`do`), one expected result (`expect`) and an optional `note`. Its recording keeps a hash over `name`, `do`, `expect` and `note`. Change one of them and that step is outdated: `run` stops with exit 4 and names `caw record <test>@<step>`. Everything else stays outside the hash: `retry`, the test's `notes`, `role`, `writes`, `environments`, `start` and `caw/caw.md`. Changing those never makes a step outdated ([Test files](test-files.md#what-invalidates-a-recording)).
+
+### One expectation, one check
+
+Each step has one expected result, and its recording has one check for it: an expression that must hold on the page at the end of the step. A recording is saved only when every step has a passed check with no action after it. Other findings can fail a step too: hard errors, learned effects. None of them turns a failed check into a pass.
+
+The rule for checks: **while a step's expected result stays the same, its check stays the same.** It holds when a step is fixed, when a test is recorded again from a step, and when a whole test is recorded again, also when the step moved to another position. An agent that brings a new check for an unchanged expected result is rejected when it finishes. Rewording `name`, `do` or `note` alone keeps the check. To change a check on purpose, change the expected result: the decision shows it, and [`caw audit`](guide.md#no-test-gets-weaker-unnoticed-audit) lists it.
+
+### Who may change what
+
+| Who | What | How |
+|---|---|---|
+| You | The test plan: steps with `name`, `do`, `expect`, `note` and `retry`, the test's `notes`, `role`, `writes` and `environments`. | By hand in `caw/tests`, or by approving a plan, adopting a recording, accepting advice, clicking "Accept new effect" or "Use …" |
+| The agent | The recording of the approved plan: per step its actions and one check. It proposes plans and advice; you decide. | Only through caw's fixed commands. A new check for an unchanged expected result is refused |
+| caw | What it learns from healthy runs: request baselines and effects per action. Also the hash, the run tag and dates as placeholders, and a draft's red proof. | Without AI, in the recording file. Learned values never overwrite your plan |
+
+### Effects and baselines
+
+After each action caw measures its effect: the state of the controls, the requests answered, the shape of JSON responses and console messages. It learns the effects over the first five healthy runs, keeping only what was equal in all of them, and then freezes them: no run changes them any more, only "Accept new effect" or deleting `effects` does. Per step it also keeps a baseline of the requests: name, duration and parameter names, never values.
+
+Effects and baselines are learned only on the environment the test was recorded on (`recordedOn`), by runs outside CI (in CI only with `--learn`), and compared on every environment. Details: [Effect per action](guide.md#effect-per-action).
+
+### The assessment: app, environment, test or unclear
+
+When a step fails, caw names the side that is likely at fault, from what the browser saw: the requests against the baseline, hard errors, a lost sign-in, deviating effects. The side is `app` (the application), `environment` (a slow or missing server, a lost sign-in), `test` (a target missing on an otherwise unremarkable page) or `unclear`. It is a heuristic: it types the reports and decides a retry with `--retry-env`, but it never turns a failure into a pass, and a failed step exits 1 whatever it says. Details: [Assessment](guide.md#assessment-test-application-or-environment).
+
+### When the UI changes
+
+- **Intended change, same expectation**, e.g. a renamed button: fix the step ("Fix step" in the chat or `caw record <test>@S3`). The check stays as it is; the agent only finds the new way. For a renamed target caw may already propose the new one with proof ("Use …", [Renamed targets](guide.md#renamed-targets)). A changed effect is taken over with "Accept new effect".
+- **Intended change of behaviour:** change the step's `expect` yourself. The step is then outdated, the agent records a new check for it, and `caw audit` lists the change.
+- **The assessment points to the app:** find the cause before you change anything. An adjusted test would only hide the bug. That is why "Let Claude Code find the cause" is then the main button, and "Fix step" comes second, with that warning.

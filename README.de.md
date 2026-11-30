@@ -251,7 +251,7 @@ Browser nur deine Umgebungen, `allowHosts` und `thirdPartyHosts`; alles andere w
   danach und schreibt sie nie, und das Passwort wird in allem, was der Agent bekommt, maskiert.
 - **Produktion wird nur gelesen:** Ein Lauf auf Produktion sendet keine schreibenden Requests, und Produktions-Hosts sind von
   jeder anderen Umgebung aus unerreichbar. Grenzen: Nachrichten über einen WebSocket und Produktion, die per IP-Adresse erreicht
-  wird, sind nicht gesperrt ([Sandbox-Grenzen](docs/guide.de.md#sandbox-grenzen)).
+  wird, sind nicht gesperrt ([Sandbox-Grenzen](docs/security.de.md#sandbox-grenzen)).
 
 Anmeldung: Anmeldeformulare, Einmalcodes, Schritte bei einem Identitätsanbieter (etwa Keycloak), HTTP Basic, gespeicherte
 Sitzungen. Was die Maske kann und was nicht: [Daten und Datenschutz](#daten-und-datenschutz).
@@ -267,7 +267,7 @@ claude mcp add caw --scope project -- npx caw-ai mcp
 
 Unter Windows (nicht WSL): `claude mcp add caw --scope project -- cmd /c npx caw-ai mcp`. Um mit deiner Session in einem
 caw-Fenster zu arbeiten, gib `/caw-attach` ein (den Skill schreiben `caw init` und `caw skill`) oder hänge `--attach` an `run`,
-`record`, `open` oder `reproduce`. Details: [Handbuch](docs/guide.de.md#aus-claude-code-steuern).
+`record`, `open` oder `reproduce`. Details: [Handbuch](docs/mcp.de.md).
 
 ## Voraussetzungen
 
@@ -362,7 +362,7 @@ dass ein Wert versehentlich beim Agenten landet; ein absichtlich fehlgeleiteter 
 umformen (zerlegen, kodieren) und so an der Maske vorbei lesen. `caw/.env`, `.env*`, `caw/.auth` und typische
 Schlüsseldateien sind für den Agenten gesperrt (Deny-Regeln von Claude Code lokal, im Docker-Container ausgeblendet). Andere
 Geheimnisse in Projektdateien, die der Agent lesen darf, sind es nicht, und der Agent sieht alles, was der Testnutzer in der App
-sieht: Nimm Testkonten und Testdaten. Details: [Sandbox-Grenzen](docs/guide.de.md#sandbox-grenzen).
+sieht: Nimm Testkonten und Testdaten. Details: [Sandbox-Grenzen](docs/security.de.md#sandbox-grenzen).
 
 **Wiedergaben** (`run` ohne Chat, CI) senden nichts an eine KI.
 
@@ -375,7 +375,7 @@ Docker-Images; in der Docker-Sandbox erreicht Claude Code nur die Anthropic-API
 (record, reproduce, ein Lauf mit Chat, `open`), geht jeder Request seiner Seiten nur an deine Umgebungen, `allowHosts` und
 `thirdPartyHosts`; alles andere wird abgebrochen und im Lauf genannt, damit eine Seite, die der Agent steuert, nicht
 weitergeben kann, was sie sieht. Ohne Agent (Wiedergaben, CI) laden Seiten von jedem Host außer Produktion. Details:
-[Sandbox-Grenzen](docs/guide.de.md#sandbox-grenzen).
+[Sandbox-Grenzen](docs/security.de.md#sandbox-grenzen).
 
 **Laufdaten** bleiben auf deinem Rechner in `.caw/runs/<lauf>/`: Bericht, `result.json`, Screenshots, die Logs des Agenten und
 `trace.zip`. Der Trace enthält Seiteninhalte und Netzwerkdaten samt Cookies; lade ihn und Laufordner nicht öffentlich hoch.
