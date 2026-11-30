@@ -350,7 +350,7 @@ current one highlighted. The header names the bug as you reported it; the panel 
   code; a change to the test still comes as a card for you. If the cause lies outside the project (another repository, a
   service, the environment), its card says where, there is nothing to apply, and **I fix it there** waits like **I fix it
   myself** until you **Test again**.
-- Still failing: fix again, test again or end the run. Passing: **Bug fixed** lists the changed files, and **Adopt** promotes the
+- Still failing: fix again, test again or end the run. Passing: **Bug fixed** lists the changed files with the changed lines, and **Adopt** promotes the
   draft as `--promote` does, while the window waits; the chat names the fix report. If another test fails, the card says so
   and the draft stays.
 - `caw record <id>` and `caw run <id>` with a window join at their step. Headless, `--no-chat` and CI run as before.

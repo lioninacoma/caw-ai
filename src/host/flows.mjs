@@ -359,6 +359,15 @@ const changedRows = (changed) => (changed === null || changed === undefined || c
     label: t('run.guide.changed'),
     items: changed.map(({ file, added, removed }) => ({ code: file, ...(added === undefined ? {} : { text: `+${added} −${removed}` }) })),
 }]);
+/** The most passages the green card shows as diff lines, and the most lines of one; a larger fix is named by its files only. */
+const SHOWN_EDITS = 3;
+const SHOWN_EDIT_LINES = 8;
+/** The fix's passages as diff lines for the green card ([{ file, line, find, replace }]), none when it changed more. */
+export const changedEdits = (changed) => {
+    const edits = (changed ?? []).flatMap(({ file, edits: passages = [] }) => passages.map((edit) => ({ file, ...edit })));
+    const long = (text) => text.split('\n').length > SHOWN_EDIT_LINES;
+    return edits.length > SHOWN_EDITS || edits.some(({ find, replace }) => long(find) || long(replace)) ? [] : edits;
+};
 
 
 /** The command that goes on with a draft later, on the run's environment (guide.env) like every other hint. */
@@ -1022,8 +1031,10 @@ export const runFlow = async (options) => {
                 // environment passed too, while this window waits.
                 if (!failed && guide !== undefined && current.red !== undefined && verdict.status === 'pass') {
                     const id = current.red.step;
-                    const changed = changedRows(guide.changed?.());
-                    const green = { ...resultCard('next', t('run.guide.greenTitle')), ...(changed.length === 0 ? {} : { rows: changed }) };
+                    const since = guide.changed?.();
+                    const changed = changedRows(since);
+                    const edits = changedEdits(since);
+                    const green = { ...resultCard('next', t('run.guide.greenTitle')), ...(changed.length === 0 ? {} : { rows: changed }), ...(edits.length === 0 ? {} : { edits }) };
                     if (await decide(chat, 'fix.green', { test: current.id, step: id }, inPhase('adopt', green), [PROMOTE, LATER]) !== PROMOTE.id) {
                         return { outcome: t('run.guide.later', { command: laterCommand(guide, current.id, ' --promote') }) };
                     }

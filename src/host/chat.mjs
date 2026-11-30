@@ -830,6 +830,10 @@ const clock=(at)=>{if(!at)return null;const d=new Date(at);return el('small','',
 const whoLine=(who,at,extra)=>{const line=el('span','who '+(who==='claude'?'c':'h'));const name=el('span','',who==='claude'?AGENT:T['chat.page.you']);name.dataset.who=who;line.append(ic(who==='claude'?'agent':'you'),name);if(extra)line.append(extra);const time=clock(at);if(time)line.append(time);return line;};
 const head=(glyph,title,meta)=>{const strong=el('strong');strong.append(ic(glyph),el('span','',title));if(meta)strong.append(el('span','meta',meta));return strong;};
 const card=(cls)=>el('div','message card '+cls);
+// A change in the code as diff lines, numbered from the line it names; an empty side (only added, only removed) is left out.
+const diffOf=(edit)=>{const diff=el('div','diff');const top=el('div','diff-h');top.append(ic('file'),el('b','',edit.file+(edit.line?':'+edit.line:'')));if(edit.why)top.append(el('span','',edit.why));diff.append(top);
+  const lines=(text,kind)=>{if(text===undefined||text==='')return;String(text).split(String.fromCharCode(10)).forEach((line,i)=>{const row=el('div','dl '+kind);row.append(el('span','n',edit.line?String(Number(edit.line)+i):''),el('span','sg',kind==='del'?'−':'+'),el('code','',line));diff.append(row);});};
+  lines(edit.find,'del');lines(edit.replace,'add');return diff;};
 // The guided flow: the workbench's bar says what runs (set by the host before the entries come).
 const inFlow=()=>document.body.classList.contains('flow');
 window.setFlow=(on)=>{document.body.classList.toggle('flow',on===true);};
@@ -878,10 +882,7 @@ const build=(who,text,about,copy)=>{
     box.append(el('p','reason txt',about.reason));
     if(about.evidence)box.append(el('p','muted',fill('chat.page.evidence',{evidence:about.evidence})));
     if(about.contradicts){const warn=el('div','warnbox warn');warn.append(ic('alert'),el('span','',T['chat.page.contradicts']));box.append(warn);}
-    // A change in the code as diff lines, numbered from the line it names.
-    for(const edit of about.edits??[]){const diff=el('div','diff');const top=el('div','diff-h');top.append(ic('file'),el('b','',edit.file+(edit.line?':'+edit.line:'')));if(edit.why)top.append(el('span','',edit.why));diff.append(top);
-      const lines=(text,kind)=>String(text).split(String.fromCharCode(10)).forEach((line,i)=>{const row=el('div','dl '+kind);row.append(el('span','n',edit.line?String(Number(edit.line)+i):''),el('span','sg',kind==='del'?'−':'+'),el('code','',line));diff.append(row);});
-      lines(edit.find,'del');lines(edit.replace,'add');box.append(diff);}
+    for(const edit of about.edits??[])box.append(diffOf(edit));
     if(about.changes){const facts=el('dl','kv');for(const change of about.changes){const dd=el('dd');if(change.before){dd.append(el('span','before',change.before),el('br'));}dd.append(change.after);facts.append(el('dt','',change.label),dd);}box.append(facts);}
     if(about.prompt){const prompt=el('div','prompt');const words=el('div','ptext',about.prompt);prompt.append(words,copyButton(about.prompt,words));box.append(prompt);}
     return box;
@@ -892,7 +893,7 @@ const build=(who,text,about,copy)=>{
   // What happened and waits for a button: the head says what, the tone gives icon and colour.
   if(who==='result'){const glyph={fail:'x',warn:'alert',next:'play',info:'info',ask:'help'}[about.tone]??'info';const box=card('result r-'+(about.tone??'info'));
     const title=head(glyph,about.title);if(about.bare&&inFlow())title.classList.add('sr');box.append(title);if(about.text)box.append(el('p','txt',about.text));
-    if(about.rows){const kv=el('dl','kv');for(const row of about.rows){const dd=el('dd');if(row.items)for(const item of row.items){const line=el('div','it');line.append(el('code','',item.code),item.text??'');dd.append(line);}else dd.append(row.code?el('code','',row.text):row.text);kv.append(el('dt','',row.label),dd);}box.append(kv);}if(about.muted)box.append(el('p','muted',about.muted));return box;}
+    if(about.rows){const kv=el('dl','kv');for(const row of about.rows){const dd=el('dd');if(row.items)for(const item of row.items){const line=el('div','it');line.append(el('code','',item.code),item.text??'');dd.append(line);}else dd.append(row.code?el('code','',row.text):row.text);kv.append(el('dt','',row.label),dd);}box.append(kv);}for(const edit of about.edits??[])box.append(diffOf(edit));if(about.muted)box.append(el('p','muted',about.muted));return box;}
   const box=card('intro');box.append(head('info',T['chat.page.intro']),el('p','txt',text));return box;
 };
 // The one line a card leaves in the history.

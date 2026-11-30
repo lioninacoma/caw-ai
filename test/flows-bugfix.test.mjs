@@ -3,7 +3,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
-import { creates, decideReproduced, fixesNow, recordFlow, runFlow } from '../src/host/flows.mjs';
+import { changedEdits, creates, decideReproduced, fixesNow, recordFlow, runFlow } from '../src/host/flows.mjs';
 import { createChat, resultText } from '../src/host/chat.mjs';
 import { stepHash } from '../src/host/test-file.mjs';
 import { CawError, EXIT } from '../src/shared/errors.mjs';
@@ -298,16 +298,26 @@ test('Test run of a red draft guided: green offers adopting; it learns first, th
         order.push(`promote ${runId}`);
         return { ok: true, test: 'bug-x', files: 'caw/tests/bug-x.yaml, caw/recordings/bug-x.yaml', report: '.caw/runs/r-green/fix-report.md', others: 1, target: 'test' };
     };
-    assert.equal(await runFlow({ spec: proven, handover: false, canFix: true, fillBaselines: true, openSandbox: async () => assert.fail('no agent'), ...h, guide: { promote, changed: () => [{ file: 'server.mjs', added: 1, removed: 1 }, { file: 'web/new.js' }] } }), EXIT.pass);
+    assert.equal(await runFlow({ spec: proven, handover: false, canFix: true, fillBaselines: true, openSandbox: async () => assert.fail('no agent'), ...h, guide: { promote, changed: () => [{ file: 'server.mjs', added: 1, removed: 1, edits: [{ line: 199, find: 'old', replace: 'new' }] }, { file: 'web/new.js' }] } }), EXIT.pass);
     assert.equal(h.questions[0].card.title, 'Fehler behoben');
     assert.equal(h.questions[0].card.text, undefined, 'no sentence that explains adopting');
     assert.deepEqual(h.questions[0].card.rows, [{ label: 'Geändert', items: [{ code: 'server.mjs', text: '+1 −1' }, { code: 'web/new.js' }] }]);
+    assert.deepEqual(h.questions[0].card.edits, [{ file: 'server.mjs', line: 199, find: 'old', replace: 'new' }], 'what the fix changed, as diff lines');
     assert.deepEqual(h.questions[0].options, ['promote', 'later']);
     assert.equal(h.questions[0].card.phase, 'adopt');
     assert.deepEqual(order, ['learn', 'promote r-green'], 'learned baselines go into the draft before it moves');
     assert.equal(h.adopted.length, 1, 'nothing is written after promoting');
     assert.deepEqual(h.results, [{ kind: 'result', tone: 'info', title: 'bug-x übernommen', text: 'Verschoben: caw/tests/bug-x.yaml, caw/recordings/bug-x.yaml. Regressionstests auf test: 1 bestanden. Fix-Bericht: .caw/runs/r-green/fix-report.md', phase: 'done' }], 'every step of the bar is done');
     assert.equal(h.said[0], undefined, 'the card says it, no second line');
+});
+
+test('The green card shows at most three passages of up to eight lines; a larger fix is named by its files only', () => {
+    const passage = (line) => ({ line, find: 'a', replace: 'b' });
+    assert.deepEqual(changedEdits([{ file: 'x.mjs', edits: [passage(1), passage(9)] }, { file: 'y.mjs', edits: [passage(3)] }]).map(({ file, line }) => `${file}:${line}`), ['x.mjs:1', 'x.mjs:9', 'y.mjs:3']);
+    assert.deepEqual(changedEdits([{ file: 'x.mjs', edits: [passage(1), passage(2), passage(3), passage(4)] }]), [], 'four passages');
+    assert.deepEqual(changedEdits([{ file: 'x.mjs', edits: [{ line: 1, find: '', replace: Array(9).fill('z').join('\n') }] }]), [], 'nine lines');
+    assert.deepEqual(changedEdits(null), [], 'without git');
+    assert.deepEqual(changedEdits([{ file: 'web/new.js' }]), [], 'an untracked file has no passages');
 });
 
 test('Test run of a red draft guided: promoting refused says so on a card, the draft stays; later names the command', async () => {

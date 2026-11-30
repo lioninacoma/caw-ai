@@ -100,6 +100,21 @@ test('git: changed files since a commit for the fix report: committed, uncommitt
     assert.throws(() => changedFiles(root, '--output=x'), (error) => error instanceof CawError && error.code === 'git-ref');
 });
 
+test('git: the changed passages since a commit, each with its first line now, what was there and what is there', (t) => {
+    const { root, git, write } = repository(t);
+    write('src/search.js', 'const a = 1;\nconst match = (t, q) => t.title.includes(q);\nconst b = 2;\nconst c = 3;\n');
+    git('add', '-A');
+    git('commit', '-q', '-m', 'Search');
+    const start = git('rev-parse', '--short', 'HEAD');
+    write('src/search.js', 'const a = 1;\nconst match = (t, q) => t.title.includes(q) || t.tag === q;\nconst b = 2;\nconst c = 3;\nconst d = 4;\r\n');
+    const { added, removed, edits } = changedLines(root, start, ['src/search.js']).get('src/search.js');
+    assert.deepEqual({ added, removed }, { added: 2, removed: 1 });
+    assert.deepEqual(edits, [
+        { line: 2, find: 'const match = (t, q) => t.title.includes(q);', replace: 'const match = (t, q) => t.title.includes(q) || t.tag === q;' },
+        { line: 5, find: '', replace: 'const d = 4;' },
+    ], 'a line added only has nothing removed; a CR at the end is not part of it');
+});
+
 test('git: the fix report lists tracked changes repo-wide, untracked files only inside the project folder, never an untracked folder', (t) => {
     const { top, root, git, write } = repository(t);
     const start = git('rev-parse', '--short', 'HEAD');

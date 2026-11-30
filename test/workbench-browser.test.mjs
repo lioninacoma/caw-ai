@@ -1737,9 +1737,12 @@ test('chat: a card of the guided flow lists facts, also the changed files with t
     if (browser === null) return t.skip('no Chrome');
     const { chat, frame, waiting } = await chatReady(t, { flow: fixAt('again') });
     const rows = [{ label: 'Schritt', text: 'S2 Summe' }, { label: 'Prüfung', text: "sum==='Total: 5'", code: true }, { label: 'Geändert', items: [{ code: 'server.mjs', text: '+1 −1' }, { code: 'web/new.js' }] }];
-    const card = { kind: 'result', tone: 'next', title: 'Fehler behoben', rows, muted: 'Später: caw run bug-x', phase: 'adopt' };
+    const edits = [{ file: 'server.mjs', line: 199, find: 'title(q)', replace: 'title(q) || tag(q)' }, { file: 'server.mjs', line: 240, find: '', replace: 'added()' }];
+    const card = { kind: 'result', tone: 'next', title: 'Fehler behoben', rows, edits, muted: 'Später: caw run bug-x', phase: 'adopt' };
     void chat.choose('deciding', card.title, [{ id: 'promote', label: 'Übernehmen', primary: true }, { id: 'later', label: 'Später' }], card);
     await frame.waitForSelector('#choices .btn');
+    assert.deepEqual(await frame.$$eval('#card .diff', (list) => list.map((diff) => [...diff.children].map((row) => row.textContent))),
+        [['server.mjs:199', '199−title(q)', '199+title(q) || tag(q)'], ['server.mjs:240', '240+added()']], 'the changed lines as diff, a line only added without a removed one');
     assert.equal(await frame.isVisible('#card .card > strong'), true);
     assert.deepEqual(await frame.$$eval('#card dl.kv dt', (list) => list.map((dt) => dt.textContent)), ['Schritt', 'Prüfung', 'Geändert']);
     assert.deepEqual(await frame.$$eval('#card dl.kv dd .it', (list) => list.map((line) => line.textContent)), ['server.mjs+1 −1', 'web/new.js']);

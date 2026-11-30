@@ -356,7 +356,7 @@ wie du ihn gemeldet hast; das Panel zeigt die aktuelle Tätigkeit mit ihrer Zeit
   zeigt die Änderung vorher). caws eigener Agent schreibt nie Code; eine Änderung am Test kommt weiter als Karte zu dir. Liegt
   die Ursache außerhalb des Projekts (ein anderes Repository, ein Dienst, die Umgebung), sagt seine Karte wo, es gibt nichts
   zu übernehmen, und **Ich behebe es dort** wartet wie **Ich behebe selbst**, bis du **Erneut testen** klickst.
-- Scheitert noch: erneut beheben lassen, erneut testen oder den Lauf beenden. Besteht: **Fehler behoben** listet die geänderten Dateien,
+- Scheitert noch: erneut beheben lassen, erneut testen oder den Lauf beenden. Besteht: **Fehler behoben** listet die geänderten Dateien mit den geänderten Zeilen,
   und **Übernehmen** übernimmt den Entwurf wie `--promote`, während das Fenster wartet; der Chat nennt den Fix-Bericht.
   Scheitert ein anderer Test, sagt die Karte das, und der Entwurf bleibt.
 - `caw record <id>` und `caw run <id>` mit Fenster steigen an ihrem Schritt ein. Headless, `--no-chat` und CI laufen wie bisher.

@@ -106,18 +106,39 @@ export const changedFiles = (root, since, dirty = []) => {
 };
 
 /**
- * How many lines changed in files of the project since a commit, against the working tree.
+ * How many lines changed in files of the project since a commit, against the working tree, and the changed passages.
  * @param files paths relative to the project
- * @returns Map path -> { added, removed }; a file git does not count (untracked, binary) is left out
+ * @returns Map path -> { added, removed, edits }; edits: [{ line, find, replace }] per passage (line: its first line now; find
+ *          and replace: the lines removed and added, joined by newlines); a file git does not count (untracked, binary) is left out
  */
 export const changedLines = (root, since, files) => {
     const counts = new Map();
     if (files.length === 0) return counts;
-    const out = git(root, ['diff', '--numstat', '-z', '--no-renames', '--relative', since, '--', ...files.map((file) => `:(literal)${file}`)]).toString('utf8');
+    const paths = ['--', ...files.map((file) => `:(literal)${file}`)];
+    const out = git(root, ['diff', '--numstat', '-z', '--no-renames', '--relative', since, ...paths]).toString('utf8');
     for (const line of out.split('\0')) {
         const match = /^(\d+)\t(\d+)\t(.+)$/.exec(line);
-        if (match !== null) counts.set(match[3], { added: Number(match[1]), removed: Number(match[2]) });
+        if (match !== null) counts.set(match[3], { added: Number(match[1]), removed: Number(match[2]), edits: [] });
     }
+    // The passages without context: a hunk's - lines are what was there, its + lines what is there now.
+    const patch = git(root, ['diff', '-U0', '--no-color', '--no-ext-diff', '--no-renames', '--relative', since, ...paths]).toString('utf8');
+    let edits = null;
+    let edit = null;
+    for (const line of patch.split('\n')) {
+        if (line.startsWith('diff --git ')) {
+            edits = null;
+            edit = null;
+        } else if (line.startsWith('+++ ')) {
+            edits = line === '+++ /dev/null' ? null : counts.get(line.slice('+++ b/'.length))?.edits ?? null;
+        } else if (line.startsWith('@@ ') && edits !== null) {
+            const at = /^@@ -\d+(?:,\d+)? \+(\d+)(?:,\d+)? @@/.exec(line);
+            edit = at === null ? null : { line: Number(at[1]), find: [], replace: [] };
+            if (edit !== null) edits.push(edit);
+        } else if (edit !== null && (line.startsWith('-') || line.startsWith('+'))) {
+            (line.startsWith('-') ? edit.find : edit.replace).push(line.slice(1).replace(/\r$/, ''));
+        }
+    }
+    for (const entry of counts.values()) entry.edits = entry.edits.map(({ line, find, replace }) => ({ line, find: find.join('\n'), replace: replace.join('\n') }));
     return counts;
 };
 
