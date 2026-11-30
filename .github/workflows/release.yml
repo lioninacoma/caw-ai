@@ -44,8 +44,15 @@ jobs:
       - name: Check that CI passed for this commit
         env:
           GH_TOKEN: ${{ github.token }}
+        # Pushing the tag starts CI on the commit again: wait (up to 20 minutes) until no such job runs, then all must be green.
         run: |
-          runs="$(gh api "repos/${GITHUB_REPOSITORY}/commits/${GITHUB_SHA}/check-runs?per_page=100" --jq '[.check_runs[] | select(.name | test("^(Lint|Unit tests|Example)"))]')"
+          for attempt in $(seq 1 40); do
+            runs="$(gh api "repos/${GITHUB_REPOSITORY}/commits/${GITHUB_SHA}/check-runs?per_page=100" --jq '[.check_runs[] | select(.name | test("^(Lint|Unit tests|Example)"))]')"
+            running="$(echo "$runs" | jq '[.[] | select(.status != "completed")] | length')"
+            [ "$running" -eq 0 ] && break
+            echo "Waiting for ${running} CI jobs on ${GITHUB_SHA}"
+            sleep 30
+          done
           total="$(echo "$runs" | jq 'length')"
           green="$(echo "$runs" | jq '[.[] | select(.conclusion == "success")] | length')"
           echo "CI jobs for ${GITHUB_SHA}: ${green} of ${total} passed"
@@ -83,7 +90,8 @@ jobs:
       - name: Install the packed package in an empty project
         shell: bash
         run: |
-          npm pack --silent > ../packed.txt
+          # The tarball's name is the last line: prepack prints the pack check before it.
+          npm pack --silent | tail -n 1 > ../packed.txt
           mkdir ../smoke && cd ../smoke
           npm init -y > /dev/null
           npm install --no-audit --no-fund "../$(basename "$GITHUB_WORKSPACE")/$(cat ../packed.txt)"
