@@ -145,6 +145,8 @@ jobs:
           version="${GITHUB_REF_NAME#v}"
           awk -v head="## [${version}]" 'index($0, head) == 1 { on = 1; next } on && /^## \[/ { exit } on' CHANGELOG.md > notes.md
           test -s notes.md
+          # The CHANGELOG keeps the highlights; the detailed list, if there is one, only goes into the release.
+          if [ -f ".github/release-notes/${version}.md" ]; then printf '\n' >> notes.md; cat ".github/release-notes/${version}.md" >> notes.md; fi
       - name: Create the release
         env:
           GH_TOKEN: ${{ github.token }}
