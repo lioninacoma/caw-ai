@@ -110,11 +110,11 @@ const keyList = (ctrl) => [
 const settingsView = (ctrl, prefs) => {
     const row = (title, hint, value, extra = '') => `<div class="set-r"${extra}><div class="l"><b>${title}</b>${hint ? `<small>${hint}</small>` : ''}</div><div class="set-v">${value}</div></div>`;
     const ro = (id = '') => `<span class="ro-tag"${id ? ` id="${id}"` : ''}>${icon('lock')}<span>${t('workbench.page.setReadOnly')}</span></span>`;
-    const keyed = (key, id, label) => `<span class="kv-row"><kbd>${key}</kbd><button type="button" class="switch" role="switch" id="${id}" aria-checked="true" aria-label="${esc(label)}"></button></span>`;
+    const keyed = (key, id, label) => `<button type="button" class="switch" role="switch" id="${id}" aria-checked="true" aria-label="${esc(label)}" title="${esc(label)} (${key})"></button>`;
     const nav = (name, glyph, label) => `<button type="button" data-sec="${name}">${icon(glyph)}${label}</button>`;
     const mode = (name, glyph) => `<button type="button" data-mode="${name}" aria-pressed="false">${icon(glyph)}${t(`workbench.set.${name}`)}</button>`;
     return `<section id="settings" class="spage" hidden aria-label="${t('workbench.page.settings')}">
-<nav class="snav" aria-label="${t('workbench.set.nav')}"><button type="button" class="back" id="setBack">${icon('chev-l')}${t('workbench.set.back')}<kbd>Esc</kbd></button>${nav('general', 'sliders', t('workbench.set.general'))}${nav('claude', 'agent', t('workbench.set.claude'))}${nav('notes', 'book', t('workbench.set.notes'))}${nav('keys', 'keyboard', t('workbench.set.keys'))}${nav('run', 'db', t('workbench.set.run'))}</nav>
+<nav class="snav" aria-label="${t('workbench.set.nav')}"><button type="button" class="back" id="setBack">${icon('chev-l')}${t('workbench.set.back')}</button>${nav('general', 'sliders', t('workbench.set.general'))}${nav('claude', 'agent', t('workbench.set.claude'))}${nav('notes', 'book', t('workbench.set.notes'))}${nav('keys', 'keyboard', t('workbench.set.keys'))}${nav('run', 'db', t('workbench.set.run'))}</nav>
 <div class="scont" id="scont"><div class="sin">
 <section data-sec="general" id="set-general"><h2 tabindex="-1" id="setHead">${t('workbench.set.general')}</h2><p class="lede" id="setLede"></p></section>
 <section><h3 class="sgrp-h">${t('workbench.set.appearance')}</h3><div class="sgrp">
@@ -363,7 +363,6 @@ td.m{width:64px;color:var(--muted)}td.m.w{color:var(--warn)}td.p{width:auto;colo
 .srow.all .nm{color:var(--accent-text)}
 .sfoot{flex:none;display:flex;flex-wrap:wrap;gap:10px 16px;align-items:center;border-top:1px solid var(--line);padding:12px 16px;background:var(--panel2)}
 .sfoot p{margin:0;font-size:12px;line-height:1.45;color:var(--muted);min-width:0;flex:1 1 260px}
-#sgo kbd{margin-left:2px}
 /* Settings (Ctrl+,): a view of the workbench, the panes step back. */
 .spage{display:none;flex:1;min-height:0;grid-template-columns:220px minmax(0,1fr);background:var(--panel)}
 .settings-on .spage{display:grid}.settings-on .panes{display:none}
@@ -371,7 +370,7 @@ td.m{width:64px;color:var(--muted)}td.m.w{color:var(--warn)}td.p{width:auto;colo
 .snav button{display:flex;align-items:center;gap:9px;padding:7px 10px;border:0;border-radius:var(--r1);background:none;color:var(--muted);font-size:13px;text-align:left;cursor:pointer}
 .snav button:hover{color:var(--text)}.snav button .i{width:15px;height:15px}
 .snav button.on{background:var(--panel);color:var(--text);box-shadow:0 0 0 1px var(--line)}
-.snav .back{margin-bottom:10px;font-size:12px;color:var(--faint)}.snav .back kbd{margin-left:auto}
+.snav .back{margin-bottom:10px;font-size:12px;color:var(--faint)}
 .scont{overflow:auto;min-height:0;padding:28px 40px 40px}
 .sin{max-width:760px;display:flex;flex-direction:column;gap:28px}
 .sin section{scroll-margin-top:20px}
@@ -387,7 +386,6 @@ td.m{width:64px;color:var(--muted)}td.m.w{color:var(--warn)}td.p{width:auto;colo
 .set-v{font-size:12px;color:var(--muted);text-align:right}
 .set-v code{font:400 12px/1 var(--font-mono);background:none;padding:0;color:var(--text)}
 .stack{display:inline-flex;flex-direction:column;align-items:flex-end;gap:3px}
-.kv-row{display:inline-flex;align-items:center;gap:8px}
 .ro-tag{display:inline-flex;align-items:center;gap:4px;font-size:10.5px;font-weight:500;color:var(--faint)}.ro-tag .i{width:11px;height:11px}
 .two{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:20px}
 .keys{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:6px 12px;font-size:12.5px;align-items:center}.keys kbd{justify-self:end}
@@ -414,7 +412,7 @@ td.m{width:64px;color:var(--muted)}td.m.w{color:var(--warn)}td.p{width:auto;colo
 .win+.win{border-left:0}.pa-browser,.pa-chat{border-top:1px solid var(--line)}
 .top{padding:6px 16px}.top-r{margin-left:0}}
 </style></head><body class="${classes}"><div class="pa"><div id="bench">
-<div class="soloBar">${logo({ size: 18, label: 'caw' })}<span id="soloUrl"></span><span id="soloConn" hidden></span><button class="btn btn-s btn-sm cbtn" type="button" id="chatPop" data-press="Ctrl+J" aria-pressed="false" title="${t('workbench.page.showChat')} (${ctrl} J)">${icon('msg')}${t('workbench.chat')}<kbd>${ctrl} J</kbd><span class="new" title="${t('workbench.chatNew')}" hidden></span></button><button class="lnk" type="button" data-solo data-press="F8">${t('workbench.backToBench')}<kbd>F8</kbd></button></div>
+<div class="soloBar">${logo({ size: 18, label: 'caw' })}<span id="soloUrl"></span><span id="soloConn" hidden></span><button class="btn btn-s btn-sm cbtn" type="button" id="chatPop" data-press="Ctrl+J" aria-pressed="false" title="${t('workbench.page.showChat')} (${ctrl} J)">${icon('msg')}${t('workbench.chat')}<span class="new" title="${t('workbench.chatNew')}" hidden></span></button><button class="lnk" type="button" data-solo data-press="F8">${t('workbench.backToBench')}</button></div>
 <header class="top"><button type="button" class="stoggle" id="stepsToggle" aria-expanded="false" aria-controls="stepsCard" data-press="F4" title="${t('workbench.page.showSteps')} (F4)">${icon('chev-r')}<span>${t('workbench.steps')}</span><span id="tally"></span></button><div class="brand" title="${esc(LONG_NAME)}">${logo({ size: 28, label: 'caw' })}<b class="word" aria-hidden="true">caw</b></div>
 <nav class="crumb" aria-label="${t('workbench.crumb')}"><span class="sl" id="projectSep" hidden>/</span><span id="project" hidden></span><span class="sl">/</span><b id="crumbTest">${esc(test || 'caw')}</b><span id="title" class="bdg line" data-test="${esc(test)}"></span></nav>
 <div class="top-r"><ul class="facts" id="facts" aria-label="${t('workbench.runFacts')}"></ul><span id="notice" role="status" hidden></span><button type="button" class="ib" id="more" aria-haspopup="menu" aria-expanded="false" aria-controls="menu" aria-label="${t('workbench.more')}" title="${t('workbench.more')} (${ctrl} K)">${icon('more')}</button></div></header>
@@ -434,7 +432,7 @@ ${settingsView(ctrl, prefs)}
 <div id="stateDlg" hidden role="dialog" aria-modal="true" aria-label="${t('workbench.stateTitle')}"><div class="dlg"><div class="dlg-h">${icon('play')}<h2>${t('workbench.stateTitle')}</h2></div>
 <div class="scols"><div class="scol"><div class="sec">${t('workbench.page.stateTest')}</div><label class="field sfilter">${icon('search')}<input id="sq" type="search" autocomplete="off" spellcheck="false" placeholder="${t('workbench.page.stateSearch')}" aria-label="${t('workbench.page.stateSearch')}"></label><div class="slist" id="stests" role="listbox" aria-label="${t('workbench.page.stateTest')}"></div></div>
 <div class="scol"><div class="sec" id="sstepsHead">${t('workbench.page.stateSteps')}</div><div class="slist" id="ssteps" role="listbox" aria-label="${t('workbench.page.stateSteps')}"></div></div></div>
-<div class="sfoot"><p id="sfoot"></p><button type="button" class="lnk lnk-m" id="scancel">${t('workbench.page.stateCancel')}</button><button type="button" class="btn btn-p" id="sgo" disabled>${t('workbench.page.stateGo')}<kbd>↵</kbd></button></div></div></div>
+<div class="sfoot"><p id="sfoot"></p><button type="button" class="lnk lnk-m" id="scancel">${t('workbench.page.stateCancel')}</button><button type="button" class="btn btn-p" id="sgo" disabled>${t('workbench.page.stateGo')}</button></div></div></div>
 <script>
 const T=${json(texts('workbench.page.'))};
 const FLOW=${json(flow)};

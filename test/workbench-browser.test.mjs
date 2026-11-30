@@ -478,7 +478,7 @@ test('workbench: the logo is an SVG in currentColor; system mode follows the bro
     return undefined;
 });
 
-test('workbench: no transport chip in the header; the panel says recording and paused, F9 stays at "Pause"', async (t) => {
+test('workbench: no transport chip in the header; the panel says recording and paused, the toggle stays at "Pause" (F9)', async (t) => {
     if (browser === null) return t.skip('no Chrome');
     const { bench, chat, frame } = await chatReady(t);
     const page = bench.page;
@@ -486,7 +486,8 @@ test('workbench: no transport chip in the header; the panel says recording and p
     assert.ok(await until(async () => (await frame.textContent('#workLabel')) === 'Claude Code arbeitet'));
     await bench.transport('record');
     assert.ok(await until(async () => (await frame.textContent('#workLabel')) === 'Claude Code nimmt auf'), 'recording, in the working block');
-    assert.match(await frame.textContent('#toggle'), /^Pause\s*F9$/, 'the F9 hint under what runs');
+    assert.equal((await frame.textContent('#toggle')).trim(), 'Pause', 'under what runs');
+    assert.equal(await frame.getAttribute('#toggle', 'title'), 'F9', 'its key in the tooltip');
     chat.enter('paused');
     assert.ok(await until(async () => (await frame.textContent('#workLabel')) === 'Pausiert'), 'paused, in the working block');
     chat.leave();
@@ -1127,13 +1128,14 @@ test('chat: /checkpoint and Alt+Enter set a checkpoint while demonstrating; /ele
     return undefined;
 });
 
-test('chat: the main action sits in the panel with Ctrl+Enter; while Claude Code works it is "Pause F9" under what runs', async (t) => {
+test('chat: the main action sits in the panel with Ctrl+Enter; while Claude Code works it is "Pause" (F9) under what runs', async (t) => {
     if (browser === null) return t.skip('no Chrome');
     const { bench, chat, frame } = await chatReady(t);
     // Running: a link with F9 next to the status, no button row under the input.
     assert.ok(await until(() => frame.evaluate(() => document.body.dataset.state === 'running')));
     assert.equal(await frame.getAttribute('#toggle', 'class'), 'lnk');
-    assert.match(await frame.textContent('#toggle'), /^Pause\s*F9$/);
+    assert.equal((await frame.textContent('#toggle')).trim(), 'Pause');
+    assert.equal(await frame.getAttribute('#toggle', 'title'), 'F9');
     assert.equal(await frame.evaluate(() => document.getElementById('toggle').parentElement.id), 'now', 'in the panel, under what runs');
     assert.equal(await frame.locator('#form button').evaluateAll((list) => list.filter((b) => b.offsetParent !== null).map((b) => b.id).join(',')), 'send', 'only the send arrow in the field');
     assert.equal(await frame.locator('#hint').count(), 0, 'no line that only explains the keys');
@@ -1143,7 +1145,8 @@ test('chat: the main action sits in the panel with Ctrl+Enter; while Claude Code
     chat.enter('asking');
     assert.ok(await until(() => frame.evaluate(() => document.body.dataset.state === 'asking')));
     assert.match(await frame.getAttribute('#toggle', 'class'), /btn btn-p/);
-    assert.match(await frame.textContent('#toggle'), new RegExp(`^Fertig\\s*${MOD} ↵$`));
+    assert.equal((await frame.textContent('#toggle')).trim(), 'Fertig');
+    assert.equal(await frame.getAttribute('#toggle', 'title'), `${MOD} ↵`);
     const [toggle, form] = await Promise.all([frame.locator('#toggle').boundingBox(), frame.locator('#form').boundingBox()]);
     assert.ok(toggle.y + toggle.height <= form.y, 'above the input');
     assert.ok(Math.abs(toggle.width - form.width) < 2, 'full width');
@@ -1688,7 +1691,8 @@ test('chat: in the guided flow the panel shows the current activity with its tim
     assert.ok(await until(() => seen('#status')));
     assert.equal(await frame.textContent('#status'), 'Vor Eingaben in der Anwendung pausieren.');
     assert.equal(await seen('#workLabel'), false);
-    assert.match(await frame.textContent('#toggle'), /^Pause\s*F9$/);
+    assert.equal((await frame.textContent('#toggle')).trim(), 'Pause');
+    assert.equal(await frame.getAttribute('#toggle', 'title'), 'F9');
     assert.deepEqual([await frame.isVisible('#toggle'), await frame.isVisible('#abort'), await frame.isVisible('#ask')], [true, false, false]);
     chat.enter('paused');
     assert.ok(await until(() => frame.isVisible('#abort')));

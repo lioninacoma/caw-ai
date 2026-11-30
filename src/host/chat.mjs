@@ -656,7 +656,7 @@ body:has(#card:not(:empty)) #work,[data-state=closed] #work{display:none}
 #cancel{display:none;align-items:center;gap:8px}body.arming #cancel,body.stopping #cancel{display:flex}
 body:not(:has(#card:not(:empty))):is([data-state=running],[data-state=pausing],[data-state=paused],[data-state=asking],[data-state=showing],[data-state=describing],[data-state=handing],[data-state=verifying],[data-state=testing],[data-state=preparing],[data-state=advising]) #cancel{display:flex}
 #abort.sure{background:var(--fail);color:var(--on-accent);border-color:transparent}
-#toggle{display:none}#toggle.lnk{font-size:12px;align-self:flex-start}#toggle.lnk kbd{margin-left:2px}
+#toggle{display:none}#toggle.lnk{font-size:12px;align-self:flex-start}
 :is([data-state=running],[data-state=pausing]) #toggle{display:inline-flex}
 :is([data-state=paused],[data-state=asking],[data-state=showing],[data-state=describing]) #toggle{display:flex;width:100%}
 #toggle.busy .i{display:none}#toggle.busy::before{content:"";width:10px;height:10px;border-radius:50%;border:2px solid currentColor;border-right-color:transparent;animation:caw-spin .9s linear infinite}
@@ -747,7 +747,7 @@ details.activity li{overflow-wrap:anywhere}
 <main id="now"><div id="card"></div><div id="thread"></div><div id="thinking" aria-hidden="true">${ICON.loader}<span>${t('chat.page.thinking')}</span></div>
 <section id="work" aria-labelledby="workLabel"><h2 id="workLabel"></h2><p id="status" role="status" aria-live="polite"></p><ol id="lines"></ol></section>
 <div id="choices"></div>
-<button id="toggle" type="button" class="lnk"><span class="tic"></span><span id="toggleText"></span><kbd class="key" aria-hidden="true"></kbd></button>
+<button id="toggle" type="button" class="lnk"><span class="tic"></span><span id="toggleText"></span></button>
 <div id="cancel"><button id="abort" class="btn btn-s btn-sm" type="button" title="${t('chat.page.abortTitle')}">${t('chat.page.abort')}</button><button id="abortNo" class="btn btn-s btn-sm" type="button" hidden>${t('chat.page.no')}</button></div>
 <div id="next" class="card" role="region" aria-label="${t('chat.page.nextStep')}"><strong id="nextHead"><span id="nextIcon"></span><span id="nextTitle">${t('chat.page.nextStep')}</span></strong><p id="nextText"></p><div id="nextRepro"></div><div class="cmd" id="nextCmd"></div>
 <div class="acts" id="nextActs"><button id="closeWindow" type="button" class="btn btn-s" hidden></button><button id="report" type="button" class="btn btn-s">${t('chat.page.openReport')}</button></div></div></main>
@@ -756,7 +756,7 @@ details.activity li{overflow-wrap:anywhere}
 <div id="ask"><label id="inputLabel" for="input"></label><form id="form"><div id="slash" class="pop" role="listbox" aria-label="${t('chat.page.commands')}" hidden><div class="pop-h">${t('chat.page.commands')}</div>${slash}<div id="slashEmpty" hidden>${t('chat.page.noCommand')}</div></div>
 <div id="chip"><span id="chipText"></span><button id="chipRemove" type="button" aria-label="${t('chat.page.removeElement')}" title="${t('chat.page.removeElement')}">${icon('x')}</button></div>
 <div class="inp-row"><textarea id="input" rows="1" aria-controls="slash" aria-autocomplete="list" placeholder="${t('chat.page.placeholder')}"></textarea><button id="send" type="submit" aria-label="${t('chat.page.send')}" title="${t('chat.page.send')} (Enter)" disabled>${icon('up')}</button></div></form></div></footer>
-<section id="history" role="dialog" aria-modal="true" aria-labelledby="histTitle" hidden><header class="h-top"><h2 id="histTitle" tabindex="-1">${t('chat.page.history')}</h2><button id="histClose" type="button" class="lnk">${t('chat.page.historyClose')}<kbd>Esc</kbd></button></header><ol id="hist"></ol></section>
+<section id="history" role="dialog" aria-modal="true" aria-labelledby="histTitle" hidden><header class="h-top"><h2 id="histTitle" tabindex="-1">${t('chat.page.history')}</h2><button id="histClose" type="button" class="lnk">${t('chat.page.historyClose')}</button></header><ol id="hist"></ol></section>
 <script>
 const T=${json(texts('chat.page.'))};
 const ICON=${json(ICON)};
@@ -1069,10 +1069,10 @@ window.setStatus=(state,text,label,button,options)=>{if(state==='closed')documen
   input.readOnly=state==='closed';input.placeholder=locked?T['chat.page.lockedPlaceholder']:state==='closed'?T['chat.page.endedPlaceholder']:state==='planning'?T['chat.page.planPlaceholder']:state==='showing'?T['chat.page.showPlaceholder']:state==='describing'?T['chat.page.describePlaceholder']:hint;fit();
   // The main action: a link with F9 while the agent works, else the full-width button with Ctrl+Enter.
   const asLink=state==='running'||state==='pausing';toggleBase=!asLink?'btn btn-p':inFlow()?'btn btn-s':'lnk';
-  toggleButton.querySelector('.tic').replaceChildren(ic(TOGGLE_ICON[state]??'play'));toggleButton.querySelector('.key').textContent=asLink?'F9':KEY;$('toggleText').textContent=button;
+  toggleButton.querySelector('.tic').replaceChildren(ic(TOGGLE_ICON[state]??'play'));toggleButton.title=asLink?'F9':KEY;$('toggleText').textContent=button;
   closeMenus();
   const all=state==='planning'&&!(options?.length)?[{id:'approve',label:T['chat.page.approvePlan'],primary:true,big:true}]:options??[];
-  const buttons=all.map((option)=>{const choice=el('button','',option.label);choice.type='button';if(option.primary)choice.classList.add('primary');if(option.beside)choice.classList.add('beside');if(option.big){choice.classList.add('big');choice.id='approve';const key=el('kbd','',KEY);key.setAttribute('aria-hidden','true');choice.append(key);}
+  const buttons=all.map((option)=>{const choice=el('button','',option.label);choice.type='button';if(option.primary)choice.classList.add('primary');if(option.beside)choice.classList.add('beside');if(option.big){choice.classList.add('big');choice.id='approve';choice.title=KEY;}
     choice.addEventListener('click',()=>{if(choice.disabled)return;if(option.confirm&&confirmFirst(choice,option))return;choice.disarm?.();closeMenus();lockChoices(choice);if(option.id==='approve'&&state==='planning')send('toggle');else send('choose',option.id);});return choice;});
   // No button waits any more: the checkboxes of an earlier card stay as they were.
   const main=buttons.find((b)=>b.classList.contains('primary'))??buttons[0];for(const b of buttons)b.classList.toggle('primary',b===main);
