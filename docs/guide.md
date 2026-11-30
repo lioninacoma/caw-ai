@@ -47,23 +47,23 @@ A test is a plan in plain language. You or the agent walk it once in the browser
 ```bash
 # New test: demonstrate, approve the plan, adopt at the end
 # (--role can be omitted if caw.config.json has only one role)
-caw record bestellung --env local --role kunde
+caw record first-errand --env local --role user
 
 # Test without AI
-caw run bestellung --env local
+caw run first-errand --env local
 
 # Test; on errors or warnings the agent advises in the chat (costs tokens)
-caw run bestellung --env local --explain
+caw run first-errand --env local --explain
 
 # Test without chat as in CI, with or without a visible window
-caw run bestellung --env local --no-chat
-caw run bestellung --env local --headless
+caw run first-errand --env local --no-chat
+caw run first-errand --env local --headless
 
 # Up to the entry of S4 (S1 to S3 done, its inputs open) and keep working on local code there
-caw open bestellung@S4 --env local
+caw open first-errand@S4 --env local
 
 # Re-record from S4 to the end
-caw record bestellung@S4 --env local
+caw record first-errand@S4 --env local
 ```
 
 In Claude Code one sentence is enough: "take me to where the cart is filled". The session finds test and step and starts `open`. If nothing fits, it suggests `record`.
@@ -85,11 +85,11 @@ You name the role only the first time; the tool writes `role` and `writes` (`tru
 
 - **Recorded:** successful `click`, `fill`, `type`, `press`, `goto`, `reload`, `wait-ready`, `remember` and `check`. Failed attempts, `eval` and `snapshot` are left out.
 - **Completeness:** Saved only if every step has a passed `check` with no action after it. Otherwise the output names what's missing and the run ends with `fail`.
-- **Stable targets:** Instead of references, the file stores how a human finds the element, as a Playwright locator: role and full name, label or text, scoped to the dialog or row around it, e.g. `getByRole('dialog', { name: 'Neue Bestellung' }).getByRole('button', { name: 'Senden', exact: true })`; for ExtJS components without a role also `locator('extjs=…')` ([ExtJS](extensions/extjs.md)). List entries are thus tied to their text; if the data changes, the step fails.
+- **Stable targets:** Instead of references, the file stores how a human finds the element, as a Playwright locator: role and full name, label or text, scoped to the dialog or row around it, e.g. `getByRole('dialog', { name: 'New todo' }).getByRole('button', { name: 'Add todo', exact: true })`; for ExtJS components without a role also `locator('extjs=…')` ([ExtJS](extensions/extjs.md)). List entries are thus tied to their text; if the data changes, the step fails.
 - **Detours:** On submitting, the agent names what doesn't belong to the path (`"omit": [12, "14-16"]`). If all steps passed, `omit` is required, even empty, and the rejection shows the agent the full action list. Checks and `remember` can't be dropped. The report lists everything dropped. If the agent misses a detour, it stays in. The check run proves the path works, not that it is the shortest: review the file before committing, because its expressions later run in the signed-in page without the agent.
-- **Run tag:** Each run has its own `runTag`, e.g. `CAW-20261105185233`. The agent writes it into free-text fields that identify a record. The recording stores `{{runTag}}`, and every replay substitutes its own value, so a run finds its own record instead of an earlier one. If the application turns the name into a lowercase address (`/akten/akte-caw-20261105185233`), it stores `{{runTagLower}}`.
+- **Run tag:** Each run has its own `runTag`, e.g. `CAW-20261105185233`. The agent writes it into free-text fields that identify a record. The recording stores `{{runTag}}`, and every replay substitutes its own value, so a run finds its own record instead of an earlier one. If the application turns the name into a lowercase address (`/todos/feed-the-raven-caw-20261105185233`), it stores `{{runTagLower}}`.
 - **Dates relative to today:** A date at most 60 days before or after the recording day (in the browser locale's format or `YYYY-MM-DD`) is stored as `{{date}}`, `{{date+7}}` or `{{isoDate-1}}`; `{{date}}` writes the date the way the locale does (`de-DE` 23.11.2026, `en-US` 11/23/2026). Replay substitutes the date of its own day, so a test doesn't fail the next day on "date is in the past". Dates further away stay fixed.
-- **Values from the run:** An order number is new in every run. The agent reads it with `remember bestellnr "<expression>"`; the recording then stores `{{bestellnr}}` with the expression, and replay reads the value from the page again. The command rejects an empty value.
+- **Values from the run:** A todo's number is new in every run. The agent reads it with `remember nr "<expression>"`; the recording then stores `{{nr}}` with the expression, and replay reads the value from the page again. The command rejects an empty value.
 - **Project context across tests:** `caw/caw.md` is to the tests what CLAUDE.md is to Claude Code: relevant project information and quirks of the applications. You maintain it by hand and check it in, e.g. "search remembers the last input". The agent gets it in every run in which it works. The file isn't part of the step hash, so changing it invalidates no recording. If a note affects the path, re-record. Behavior only, no personal data.
 
 **Limits:**
@@ -158,10 +158,10 @@ Every action (click, input, key) has an effect on the page. The tool measures it
 
 | List | Content | Example |
 |---|---|---|
-| `controls` | State of visible controls: disabled, required, read-only, invalid, checked, expanded, selected, empty/filled. Elements in list and table rows don't count, since they are data, often someone else's. For a list only whether it has rows counts. | `+ input "Lieferadresse*" empty`, `+ list "Bestellungen" rows` |
+| `controls` | State of visible controls: disabled, required, read-only, invalid, checked, expanded, selected, empty/filled. Elements in list and table rows don't count, since they are data, often someone else's. For a list only whether it has rows counts. | `+ input "Title*" empty`, `+ list "Todos" rows` |
 | `requests` | answered requests of the action with status | `GET /api/orders 200` |
 | `responses` | shape of JSON responses (key paths as a short hash) and domain error markers such as `success=false` | `GET /… form 3fa2c… success=true` |
-| `console` | console messages | `error: Bestellung laden fehlgeschlagen` |
+| `console` | console messages | `error: Loading todos failed` |
 
 Numbers become `#`, so order numbers and dates don't interfere.
 
@@ -176,7 +176,7 @@ Numbers become `#`, so order numbers and dates don't interfere.
 
 #### Renamed targets
 
-If a click or input finds its element gone because the UI renamed it (button "Speichern" now says "Sichern") and exactly one similar element is there, caw tries that one, without the agent and without tokens, and proves it: only for a click, double click, fill or type whose effect is learned and does not write. caw runs the action on the candidate while it aborts every write, and keeps it only if the learned effect comes again, nothing tried to write, and the step's unchanged check passes. The step still fails (kind `target`), the replay goes on, since the check holds, and the step carries `proposal` (`step`, `action`, `from`, `to`, `evidence`) in `result.json`; `report.md` lists it under "Proposed targets". In the chat **Use "Sichern"** changes only that action's target in the recording (hash, description and learned effects stay) and runs the test again. In CI there is only the report section. `caw audit` lists such a change, it is no weakening.
+If a click or input finds its element gone because the UI renamed it (button "Add todo" now says "Add") and exactly one similar element is there, caw tries that one, without the agent and without tokens, and proves it: only for a click, double click, fill or type whose effect is learned and does not write. caw runs the action on the candidate while it aborts every write, and keeps it only if the learned effect comes again, nothing tried to write, and the step's unchanged check passes. The step still fails (kind `target`), the replay goes on, since the check holds, and the step carries `proposal` (`step`, `action`, `from`, `to`, `evidence`) in `result.json`; `report.md` lists it under "Proposed targets". In the chat **Use "Sichern"** changes only that action's target in the recording (hash, description and learned effects stay) and runs the test again. In CI there is only the report section. `caw audit` lists such a change, it is no weakening.
 
 ### Advice on errors and warnings
 
@@ -443,12 +443,12 @@ The workbench stays as it is, with steps and chat; F8 shows the app alone (**App
 
 - **Keep clicking:** You continue in the same page and the same form state, including unsaved input and DevTools.
 - **Keep developing:** Against your dev server as the environment, F5 loads your current code. With the [overlay extension](extensions/overlay.md) the local code stays in place until you close the window. There is no automatic reload apart from the dev server's hot reload.
-- **State:** F5 loses whatever existed only in the browser, such as open dialogs and unsaved input. "Restore state" in the chat or a new test run brings you back.
+- **State:** F5 loses whatever existed only in the browser, such as open dialogs and unsaved input. "Open again" in the chat or a new test run brings you back.
 - **End:** Closing the window ends the run. The exit code remains the verdict.
-- **Keyboard in the chat:** Ctrl+↵ (Cmd+↵) triggers the main action while the input is empty, e.g. "Approve plan" or "Finish demo"; that button shows `Ctrl ↵`. Alt+↵ sends a checkpoint while you demonstrate. Esc first closes an open menu, then clears the input field if you are typing in it. Otherwise Esc requests cancellation ("Really cancel? (Esc)" and "No"); only a second Esc within 4 seconds confirms it. New choice buttons get focus unless you are typing.
-- **Your turn:** When the chat waits for you (plan, decision, clarifying a failure), "YOUR TURN" shows above the application, and the terminal prints once "Waiting for you in the Chrome window: …".
-- **Recording, pause:** The panel on the right says what the run does: its working block reads "Claude Code recording" while the agent records or fixes, "Paused" while the run is paused (F9; "Pause F9" stays under what runs), "caw working" while caw replays. The header has no status chip of its own.
-- **After the run:** The outcome is the last line in the chat, e.g. "Saved: caw/tests/bestellung.yaml". Below it the end card says "Run passed" or "Run failed" (for `reproduce` the verdict, with observed, expected and cause), counts the steps and shows the command for a new run, with a button to copy it. Its main action is "Close window", with "Open report" beside it. "Open report" opens the [report page](workbench.md#the-report-page) in a new tab. The window stays open for 15 seconds, counting down on "Close window", and then closes itself; a click into the chat input stops the countdown for good ("Stays open"). Above the card a notice names the steps whose baselines this run saved. If a new window is about to open (for the agent or the check run), chat and terminal say so first.
+- **Keyboard in the chat:** Ctrl+↵ (Cmd+↵) triggers the main action while the input is empty, e.g. "Approve plan" or "Finish demo"; its tooltip names the key. Alt+↵ sends a checkpoint while you demonstrate. Esc first closes an open menu, then clears the input field if you are typing in it. Otherwise Esc requests cancellation ("Really cancel? (Esc)" and "No"); only a second Esc within 4 seconds confirms it. New choice buttons get focus unless you are typing.
+- **Your turn:** When the chat waits for you (plan, decision, clarifying a failure), its card has the focus, and the terminal prints once "Waiting for you in the Chrome window: …".
+- **Recording, pause:** The panel on the right says what the run does: its working block reads "Claude Code recording" while the agent records or fixes, "Paused" while the run is paused (F9; "Pause" stays under what runs), "caw working" while caw replays. The header has no status chip of its own.
+- **After the run:** The outcome is the last line in the chat, e.g. "Saved: caw/tests/first-errand.yaml". Below it the end card says "Run passed" or "Run failed" (for `reproduce` the verdict, with observed, expected and cause), counts the steps and shows the command for a new run, with a button to copy it. Its main action is "Open report", which opens the [report page](workbench.md#the-report-page) in a new tab; "Close window" is beside it. The window stays open for 15 seconds, counting down on "Close window", and then closes itself; any click or key in the chat stops the countdown for good. In the settings the window can stay open until you close it. Above the card a notice names the steps whose baselines this run saved. If a new window is about to open (for the agent or the check run), chat and terminal say so first.
 
 You can open your own tabs at any time, even during a run: only the application tab and its popups are controlled, and only their errors count. Clicking in the application tab while a run is working, however, affects the test.
 

@@ -2,7 +2,7 @@
 
 # Testdateien
 
-Jeder Test hat zwei YAML-Dateien:
+Jeder Test hat zwei YAML-Dateien, ein Entwurf aus `reproduce` eine:
 
 | Datei | Schreibt | Committen? |
 |---|---|---|

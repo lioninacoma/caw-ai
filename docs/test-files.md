@@ -2,7 +2,7 @@ English · [Deutsch](test-files.de.md)
 
 # Test files
 
-Each test has two YAML files:
+Each test has two YAML files, a draft from `reproduce` one:
 
 | File | Written by | Commit? |
 |---|---|---|
