@@ -1,6 +1,6 @@
 {
     "name": "caw-ai",
-    "version": "1.0.0-rc.2",
+    "version": "1.0.0",
     "description": "caw-ai, Context-Aware Web Testing: plain-language web tests, recorded once by an agent, replayed without AI. Failures assessed as test, app or environment; bug reports taken to a proven fix.",
     "keywords": [
         "testing",
