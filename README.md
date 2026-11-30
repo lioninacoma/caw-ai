@@ -20,7 +20,8 @@ English · [Deutsch](README.de.md)
 - **Failures with a side.** caw judges a failed step as test, app, environment or unclear from requests, console and the
   effects it learned, without AI. While an expectation stays, no agent may weaken its check.
 - **From bug report to regression test.** The agent reproduces a report in your app; the guided fix records a test that fails
-  on the bug, has it fixed, tests again, and on "Adopt" keeps the test with a fix report.
+  on the bug, has it fixed, tests again, and on "Adopt" keeps the test with a fix report. In the window, or entirely from your
+  Claude Code session.
 
 ## Quick start
 
@@ -95,6 +96,18 @@ npx caw record search-by-tag --env local --file search.md --delta main..search-b
 From a description of what was to be built and the commits that built it, the agent presents the plan, you approve it, and
 the report names the tested commit and the step that proves each requirement. caw reads no ticket; `--ref` stays as it is.
 Details: [Guide](docs/guide.md#a-test-for-a-ticket-or-a-delta).
+
+## All of it from your Claude Code session
+
+```bash
+claude mcp add caw --scope project -- npx caw-ai mcp
+```
+
+Then ask in your session, for example "Reproduce: searching for home finds nothing although todos are tagged #home, then fix
+it" or "Write a test for TCK-1234 from main..search-by-tag". The session reproduces the bug, records the test red, fixes the
+code, tests again and adopts the test, without a window and without steps by hand. Where a decision changes what a test checks
+(approving the plan, adopting the test), Claude Code asks you in a form only you can confirm.
+Details: [Claude Code and the agent](docs/mcp.md#from-your-claude-code-session).
 
 ## Any state of your app
 

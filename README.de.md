@@ -21,7 +21,7 @@
   Konsole und den gelernten Wirkungen, ohne KI. Solange eine Erwartung bleibt, darf kein Agent ihre Prüfung abschwächen.
 - **Vom Fehlerbericht zum Regressionstest.** Der Agent stellt einen Bericht in deiner App nach; der geführte Fix nimmt einen
   Test auf, der am Fehler scheitert, lässt ihn beheben, testet erneut und behält den Test bei „Übernehmen“ mit einem
-  Fix-Bericht.
+  Fix-Bericht. Im Fenster oder ganz aus deiner Claude-Code-Session.
 
 ## Schnellstart
 
@@ -99,6 +99,18 @@ npx caw record search-by-tag --env local --file search.md --delta main..search-b
 Aus einer Beschreibung dessen, was gebaut werden sollte, und den Commits, die es gebaut haben, legt der Agent den Plan vor, du
 gibst ihn frei, und der Bericht nennt den getesteten Commit und den Schritt, der jede Anforderung belegt. caw liest kein
 Ticket; `--ref` bleibt, wie es ist. Details: [Handbuch](docs/guide.de.md#ein-test-für-ein-ticket-oder-ein-delta).
+
+## Alles aus deiner Claude-Code-Session
+
+```bash
+claude mcp add caw --scope project -- npx caw-ai mcp
+```
+
+Dann bitte deine Session zum Beispiel: „Stell nach: Die Suche nach home findet nichts, obwohl Todos #home haben, und behebe
+es“ oder „Schreib einen Test für TCK-1234 aus main..search-by-tag“. Die Session stellt den Fehler nach, nimmt den Test rot auf,
+behebt den Code, testet erneut und übernimmt den Test, ohne Fenster und ohne Handgriffe. Wo eine Entscheidung ändert, was ein
+Test prüft (den Plan freigeben, den Test übernehmen), fragt Claude Code dich in einem Formular, das nur du bestätigen kannst.
+Details: [Claude Code und der Agent](docs/mcp.de.md#aus-deiner-claude-code-session).
 
 ## Jeder Zustand deiner App
 
