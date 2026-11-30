@@ -401,8 +401,12 @@ test('chat: Esc first clears the field, then only asks to abort, only a second E
     assert.equal(await frame.isVisible('#abortNo'), true, 'with "Nein"');
     // The question takes the bar's row: question and "Nein" side by side, of equal height, whole and inside the panel.
     assert.equal(await frame.isVisible('#toggle'), false, 'the main action steps aside while asking');
-    const [sure, no, bar] = await Promise.all(['#abort', '#abortNo', '#ctl'].map((selector) => frame.locator(selector).boundingBox()));
-    assert.ok(Math.abs(sure.y - no.y) < 1 && Math.abs(sure.height - no.height) < 1 && Math.abs(sure.width - no.width) < 2, JSON.stringify([sure, no]));
+    let [sure, no, bar] = [];
+    const paired = async () => {
+        [sure, no, bar] = await Promise.all(['#abort', '#abortNo', '#ctl'].map((selector) => frame.locator(selector).boundingBox()));
+        return Math.abs(sure.y - no.y) < 1 && Math.abs(sure.height - no.height) < 1 && Math.abs(sure.width - no.width) < 2;
+    };
+    assert.ok(await until(paired), JSON.stringify([sure, no]));
     assert.ok(no.x + no.width <= bar.x + bar.width, 'inside the panel');
     assert.ok(await frame.evaluate(() => ['abort', 'abortNo'].every((id) => { const b = document.getElementById(id); return b.scrollWidth <= b.clientWidth && b.scrollHeight <= b.clientHeight; })), 'no label cut off');
     await pause(300);
@@ -1179,8 +1183,9 @@ test('chat: the main action sits above the input with Ctrl+Enter; while Claude C
     assert.equal(await frame.getAttribute('#toggle', 'title'), 'F9');
     assert.equal(await frame.evaluate(() => document.getElementById('toggle').parentElement.id), 'ctl', 'in the bar above the input');
     const box = () => Promise.all(['#toggle', '#abort'].map((selector) => frame.locator(selector).boundingBox()));
-    const [pausing, cancel] = await box();
-    assert.ok(Math.abs(pausing.width - cancel.width) < 2 && Math.abs(pausing.y - cancel.y) < 1, JSON.stringify([pausing, cancel]));
+    // The pairing follows the state in the next frame, before it is drawn.
+    let [pausing, cancel] = await box();
+    assert.ok(await until(async () => { [pausing, cancel] = await box(); return Math.abs(pausing.width - cancel.width) < 2 && Math.abs(pausing.y - cancel.y) < 1; }), JSON.stringify([pausing, cancel]));
     // What runs grows above them: they do not move.
     for (let i = 0; i < 6; i += 1) chat.progress(`Aktion ${i}`);
     assert.ok(await until(async () => (await frame.locator('#lines li').count()) > 2));
@@ -1196,11 +1201,14 @@ test('chat: the main action sits above the input with Ctrl+Enter; while Claude C
     assert.match(await frame.getAttribute('#toggle', 'class'), /btn btn-p/);
     assert.equal((await frame.textContent('#toggle')).trim(), 'Fertig');
     assert.equal(await frame.getAttribute('#toggle', 'title'), `${MOD} ↵`);
-    const [toggle, form] = await Promise.all([frame.locator('#toggle').boundingBox(), frame.locator('#form').boundingBox()]);
+    // Cancelling under it, both as wide as the input (side by side only "Pause" and cancelling), once the next frame unpaired them.
+    let [toggle, form, abortBox] = [];
+    const stacked = async () => {
+        [toggle, form, abortBox] = await Promise.all(['#toggle', '#form', '#abort'].map((selector) => frame.locator(selector).boundingBox()));
+        return Math.abs(toggle.width - form.width) < 2 && Math.abs(abortBox.width - form.width) < 2 && abortBox.y >= toggle.y + toggle.height;
+    };
+    assert.ok(await until(stacked), JSON.stringify([toggle, abortBox, form]));
     assert.ok(toggle.y + toggle.height <= form.y, 'above the input');
-    // Cancelling under it, both as wide as the input (side by side only "Pause" and cancelling).
-    const abortBox = await frame.locator('#abort').boundingBox();
-    assert.ok(Math.abs(toggle.width - form.width) < 2 && Math.abs(abortBox.width - form.width) < 2 && abortBox.y >= toggle.y + toggle.height, JSON.stringify([toggle, abortBox, form]));
     const next = chat.operator.nextLine().then((line) => lines.push(line));
     await frame.focus('#input');
     await bench.page.keyboard.press('ControlOrMeta+Enter');
