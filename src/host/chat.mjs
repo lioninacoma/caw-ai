@@ -667,10 +667,10 @@ body.flow:not(:has(#card:not(:empty))):is([data-state=running],[data-state=pausi
 .flow[data-state=running] #ask{display:none}
 #choices{display:none;flex-direction:column;gap:8px}
 :is([data-state=choosing],[data-state=deciding],[data-state=reviewing],[data-state=discussing],[data-state=developing],[data-state=planning]) #choices{display:flex}
-.acts{position:relative;display:flex;flex-wrap:wrap;align-items:center;gap:8px}.acts>.btn,.acts>.more{flex:0 0 auto}.acts>.btn-p{flex:1 1 100%}
+.acts{position:relative;display:flex;flex-direction:column;align-items:stretch;gap:8px}.acts>*{flex:none}.acts>.btn,.acts .more>.btn{width:100%}
 #choices .btn,#next .btn{white-space:normal;height:auto;min-height:36px;padding:9px 15px;line-height:1.25;text-align:center}
-#choices .rest>.btn{flex:1 1 auto}#choices .rest>.btn-p{flex:1 1 100%;font-size:14px}
-.flow #choices .rest{flex-direction:column;align-items:stretch}.flow #choices .rest>*{flex:none}.flow #choices .rest>.btn,.flow .more>.btn{width:100%;padding:13px 15px}
+#choices .rest>.btn-p{font-size:14px}
+.flow #choices .rest>.btn,.flow .more>.btn{padding:13px 15px}
 #choices button.sure{background:var(--fail);color:var(--on-accent);border-color:transparent}
 #choices button:disabled{cursor:progress;opacity:.55}#choices button.busy{opacity:1}
 #choices button.busy::before{content:"";width:10px;height:10px;border-radius:50%;border:2px solid currentColor;border-right-color:transparent;animation:caw-spin .9s linear infinite}
@@ -820,7 +820,7 @@ const more=(id,items)=>{const wrap=el('div','more');const button=el('button','bt
     else if(event.key==='Escape'){event.preventDefault();event.stopPropagation();wrap.close();}else if(event.key==='Tab')wrap.close(false);});
   wrap.append(button,menu);return wrap;};
 addEventListener('pointerdown',(event)=>{for(const wrap of openMenus())if(!wrap.contains(event.target))wrap.close(false);},true);
-// One primary action, the rest next to it: one as a button, more than one behind "More"; a choice marked beside stays a button.
+// One primary action, the rest under it at the same width: one as a button, more than one behind "More"; a choice marked beside stays a button.
 const arrange=(box,id,primary,rest)=>{for(const b of primary){b.classList.remove('pop-i','btn-s');b.removeAttribute('role');b.classList.add('btn','btn-p');}
   const beside=rest.filter((b)=>b.classList.contains('beside')),others=rest.filter((b)=>!b.classList.contains('beside'));
   if(primary.length===1&&others.length>1){for(const b of beside)b.classList.add('btn','btn-s');box.replaceChildren(...primary,...beside,more(id,others));return;}

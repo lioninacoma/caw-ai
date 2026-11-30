@@ -1190,7 +1190,7 @@ test('chat: one main action at a time: a card without a marked main choice gets 
     void chat.choose('deciding', 'Text', [{ id: 'a', label: 'Erstes' }, { id: 'b', label: 'Zweites' }], { title: 'Ohne Haupt' });
     assert.ok(await until(() => frame.isVisible('#choices button.btn-p')));
     assert.deepEqual(await mains(), ['Erstes']);
-    const two = chat.choose('deciding', 'Text', [{ id: 'a', label: 'Erstes' }, { id: 'b', label: 'Zweites', primary: true }, { id: 'c', label: 'Drittes', primary: true }], { title: 'Zwei Haupt' });
+    const two =chat.choose('deciding', 'Text', [{ id: 'a', label: 'Erstes' }, { id: 'b', label: 'Zweites', primary: true }, { id: 'c', label: 'Drittes', primary: true }], { title: 'Zwei Haupt' });
     assert.ok(await until(async () => JSON.stringify(await mains()) === '["Zweites"]'), JSON.stringify(await mains()));
     // While a card waits the toggle steps back (checked above: only its main choice); answered, the toggle comes back.
     await frame.click('#choices button.btn-p');
@@ -1258,7 +1258,7 @@ test('chat: two choices need no menu; a confirming choice in "Mehr" still needs 
     return undefined;
 });
 
-test('chat: the end card has one main action, the report; closing the window beside it', async (t) => {
+test('chat: the end card has one main action, the report; closing the window under it at the same width', async (t) => {
     if (browser === null) return t.skip('no Chrome');
     const { chat, frame } = await chatReady(t);
     await chat.finished({ kind: 'pass', report: join(dir, 'x.md'), text: '4 von 4 Schritten bestanden.', command: 'caw run t' });
@@ -1269,8 +1269,12 @@ test('chat: the end card has one main action, the report; closing the window bes
     assert.equal(await frame.textContent('#nextText'), '4 von 4 Schritten bestanden.');
     assert.match(await frame.textContent('#nextCmd'), /Neuer Lauf: caw run t/);
     assert.ok(await until(async () => (await frame.getAttribute('#report', 'class'))?.includes('btn-p')), 'the report is the main action');
-    assert.equal(await frame.isVisible('#closeWindow'), true, 'closing beside it');
+    assert.equal(await frame.isVisible('#closeWindow'), true, 'closing under it');
     assert.match(await frame.getAttribute('#closeWindow', 'class'), /btn-s/);
+    // Closing under the report, at the same width.
+    const boxes = await frame.$$eval('#report, #closeWindow', (list) => list.map((b) => { const r = b.getBoundingClientRect(); return { id: b.id, x: Math.round(r.x), w: Math.round(r.width), y: r.y }; }));
+    const [report, close] = ['report', 'closeWindow'].map((id) => boxes.find((box) => box.id === id));
+    assert.ok(report.x === close.x && report.w === close.w && close.y > report.y, JSON.stringify(boxes));
     assert.equal(await frame.evaluate(() => document.activeElement?.id), 'report', 'the main action has the focus');
     assert.equal(await frame.isVisible('#nextMore'), false, 'nothing behind More');
     await frame.click('#closeWindow');
