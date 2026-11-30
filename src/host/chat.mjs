@@ -652,18 +652,18 @@ body:has(#card:not(:empty)) #work,[data-state=closed] #work{display:none}
 .diff-h b{color:var(--text);font:500 11px/1.3 var(--font-mono)}.diff-h .i{width:13px;height:13px}.diff-h span{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .prompt{display:flex;flex-direction:column;gap:6px;padding:9px 10px;border-radius:var(--r1);background:var(--panel2);font-size:12px;color:var(--muted)}
 .prompt .ptext{white-space:pre-wrap;overflow-wrap:break-word;max-height:200px;overflow:auto}.prompt .lnk{font-size:12px;align-self:flex-start}
-/* The buttons of the waiting card: one main action, the rest beside it or behind "More". */
 #cancel{display:none;align-items:center;gap:8px}body.arming #cancel,body.stopping #cancel{display:flex}
 body:not(:has(#card:not(:empty))):is([data-state=running],[data-state=pausing],[data-state=paused],[data-state=asking],[data-state=showing],[data-state=describing],[data-state=handing],[data-state=verifying],[data-state=testing],[data-state=preparing],[data-state=advising]) #cancel{display:flex}
 #abort.sure{background:var(--fail);color:var(--on-accent);border-color:transparent}
-#toggle{display:none}#toggle.lnk{font-size:12px;align-self:flex-start}
-:is([data-state=running],[data-state=pausing]) #toggle{display:inline-flex}
+#toggle{display:none}
+/* The run's controls: a bar of their own above the footer, always in the same place, the buttons of equal width. */
+#ctl{flex:none;display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);gap:8px;padding:0 18px}#ctl>#toggle,#ctl>#cancel{min-width:0;margin-bottom:12px}
+#ctl .btn{height:auto;min-height:36px;padding:9px 15px;justify-content:center}#cancel .btn{flex:1}
+:is([data-state=running],[data-state=pausing]) #toggle{display:flex}
 :is([data-state=paused],[data-state=asking],[data-state=showing],[data-state=describing]) #toggle{display:flex;width:100%}
 #toggle.busy .i{display:none}#toggle.busy::before{content:"";width:10px;height:10px;border-radius:50%;border:2px solid currentColor;border-right-color:transparent;animation:caw-spin .9s linear infinite}
-/* The guided flow: one button under the other over the full width; while the agent records, pausing is the one at hand. */
-.flow:is([data-state=running],[data-state=pausing]) #toggle{display:flex;width:100%;height:auto;padding:13px 15px}
+/* The guided flow: while the agent records, pausing is the one at hand. */
 body.flow:not(:has(#card:not(:empty))):is([data-state=running],[data-state=pausing]):not(.arming):not(.stopping) #cancel{display:none}
-.flow #cancel .btn{flex:1;height:auto;padding:13px 15px;font-size:13px}
 .flow[data-state=running] #ask{display:none}
 #choices{display:none;flex-direction:column;gap:8px}
 :is([data-state=choosing],[data-state=deciding],[data-state=reviewing],[data-state=discussing],[data-state=developing],[data-state=planning]) #choices{display:flex}
@@ -746,10 +746,10 @@ details.activity li{overflow-wrap:anywhere}
 <main id="now"><div id="card"></div><div id="thread"></div><div id="thinking" aria-hidden="true">${ICON.loader}<span>${t('chat.page.thinking')}</span></div>
 <section id="work" aria-labelledby="workLabel"><h2 id="workLabel"></h2><p id="status" role="status" aria-live="polite"></p><ol id="lines"></ol></section>
 <div id="choices"></div>
-<button id="toggle" type="button" class="lnk"><span class="tic"></span><span id="toggleText"></span></button>
-<div id="cancel"><button id="abort" class="btn btn-s btn-sm" type="button" title="${t('chat.page.abortTitle')}">${t('chat.page.abort')}</button><button id="abortNo" class="btn btn-s btn-sm" type="button" hidden>${t('chat.page.no')}</button></div>
 <div id="next" class="card" role="region" aria-label="${t('chat.page.nextStep')}"><strong id="nextHead"><span id="nextIcon"></span><span id="nextTitle">${t('chat.page.nextStep')}</span></strong><p id="nextText"></p><div id="nextRepro"></div><div class="cmd" id="nextCmd"></div>
 <div class="acts" id="nextActs"><button id="closeWindow" type="button" class="btn btn-s" hidden></button><button id="report" type="button" class="btn btn-s">${t('chat.page.openReport')}</button></div></div></main>
+<div id="ctl"><button id="toggle" type="button" class="btn btn-s"><span class="tic"></span><span id="toggleText"></span></button>
+<div id="cancel"><button id="abort" class="btn btn-s" type="button" title="${t('chat.page.abortTitle')}">${t('chat.page.abort')}</button><button id="abortNo" class="btn btn-s" type="button" hidden>${t('chat.page.no')}</button></div></div>
 <footer>
 <button id="histBtn" type="button" aria-haspopup="dialog" aria-expanded="false" aria-controls="history"><span class="hb">${t('chat.page.history')} <span id="histCount"></span></span>${icon('chev-r')}</button>
 <div id="ask"><label id="inputLabel" for="input"></label><form id="form"><div id="slash" class="pop" role="listbox" aria-label="${t('chat.page.commands')}" hidden><div class="pop-h">${t('chat.page.commands')}</div>${slash}<div id="slashEmpty" hidden>${t('chat.page.noCommand')}</div></div>
@@ -776,7 +776,7 @@ const stateNow=()=>document.body.dataset.state;
 const fit=()=>{input.style.height='auto';let height=input.scrollHeight;if(input.value===''&&input.placeholder){input.value=input.placeholder;height=input.scrollHeight;input.value='';}
   input.style.height=height+'px';input.classList.toggle('full',height>=160);sendButton.disabled=input.value.trim()==='';paintToggle();};
 // One main action at a time: with text to send, or a card's main choice shown, the toggle steps back to a secondary button.
-let toggleBase='lnk';
+let toggleBase='btn btn-s';
 const paintToggle=()=>{toggleButton.className=toggleBase==='btn btn-p'&&(!sendButton.disabled||$('choices').querySelector('.btn-p')!==null)?'btn btn-s':toggleBase;};
 addEventListener('resize',fit);
 // A message, or a checkpoint while demonstrating (Alt+Enter, or "/checkpoint " in front of the text).
@@ -1067,9 +1067,9 @@ window.setStatus=(state,text,label,button,options)=>{if(state==='closed')documen
   const locked=state==='running';input.disabled=locked;
   // After the run nothing listens any more: the input only stays reachable to stop the close countdown.
   input.readOnly=state==='closed';input.placeholder=locked?T['chat.page.lockedPlaceholder']:state==='closed'?T['chat.page.endedPlaceholder']:state==='planning'?T['chat.page.planPlaceholder']:state==='showing'?T['chat.page.showPlaceholder']:state==='describing'?T['chat.page.describePlaceholder']:hint;fit();
-  // The main action: a link with F9 while the agent works, else the full-width button with Ctrl+Enter.
-  const asLink=state==='running'||state==='pausing';toggleBase=!asLink?'btn btn-p':inFlow()?'btn btn-s':'lnk';
-  toggleButton.querySelector('.tic').replaceChildren(ic(TOGGLE_ICON[state]??'play'));toggleButton.title=asLink?'F9':KEY;$('toggleText').textContent=button;
+  // The main action: "Pause" (F9) as a secondary button while the agent works, else the main button with Ctrl+Enter.
+  const working=state==='running'||state==='pausing';toggleBase=working?'btn btn-s':'btn btn-p';
+  toggleButton.querySelector('.tic').replaceChildren(ic(TOGGLE_ICON[state]??'play'));toggleButton.title=working?'F9':KEY;$('toggleText').textContent=button;
   closeMenus();
   const all=state==='planning'&&!(options?.length)?[{id:'approve',label:T['chat.page.approvePlan'],primary:true,big:true}]:options??[];
   const buttons=all.map((option)=>{const choice=el('button','',option.label);choice.type='button';if(option.primary)choice.classList.add('primary');if(option.beside)choice.classList.add('beside');if(option.big){choice.classList.add('big');choice.id='approve';choice.title=KEY;}

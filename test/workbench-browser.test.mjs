@@ -486,7 +486,7 @@ test('workbench: no transport chip in the header; the panel says recording and p
     assert.ok(await until(async () => (await frame.textContent('#workLabel')) === 'Claude Code arbeitet'));
     await bench.transport('record');
     assert.ok(await until(async () => (await frame.textContent('#workLabel')) === 'Claude Code nimmt auf'), 'recording, in the working block');
-    assert.equal((await frame.textContent('#toggle')).trim(), 'Pause', 'under what runs');
+    assert.equal((await frame.textContent('#toggle')).trim(), 'Pause', 'in the bar above the input');
     assert.equal(await frame.getAttribute('#toggle', 'title'), 'F9', 'its key in the tooltip');
     chat.enter('paused');
     assert.ok(await until(async () => (await frame.textContent('#workLabel')) === 'Pausiert'), 'paused, in the working block');
@@ -1128,15 +1128,23 @@ test('chat: /checkpoint and Alt+Enter set a checkpoint while demonstrating; /ele
     return undefined;
 });
 
-test('chat: the main action sits in the panel with Ctrl+Enter; while Claude Code works it is "Pause" (F9) under what runs', async (t) => {
+test('chat: the main action sits above the input with Ctrl+Enter; while Claude Code works "Pause" (F9) and "Abbrechen" stay in place, of equal width', async (t) => {
     if (browser === null) return t.skip('no Chrome');
     const { bench, chat, frame } = await chatReady(t);
-    // Running: a link with F9 next to the status, no button row under the input.
+    // Running: "Pause" (F9) and cancelling in the bar above the input, side by side at the same width.
     assert.ok(await until(() => frame.evaluate(() => document.body.dataset.state === 'running')));
-    assert.equal(await frame.getAttribute('#toggle', 'class'), 'lnk');
+    assert.equal(await frame.getAttribute('#toggle', 'class'), 'btn btn-s');
     assert.equal((await frame.textContent('#toggle')).trim(), 'Pause');
     assert.equal(await frame.getAttribute('#toggle', 'title'), 'F9');
-    assert.equal(await frame.evaluate(() => document.getElementById('toggle').parentElement.id), 'now', 'in the panel, under what runs');
+    assert.equal(await frame.evaluate(() => document.getElementById('toggle').parentElement.id), 'ctl', 'in the bar above the input');
+    const box = () => Promise.all(['#toggle', '#abort'].map((selector) => frame.locator(selector).boundingBox()));
+    const [pausing, cancel] = await box();
+    assert.ok(Math.abs(pausing.width - cancel.width) < 2 && Math.abs(pausing.y - cancel.y) < 1, JSON.stringify([pausing, cancel]));
+    // What runs grows above them: they do not move.
+    for (let i = 0; i < 6; i += 1) chat.progress(`Aktion ${i}`);
+    assert.ok(await until(async () => (await frame.locator('#lines li').count()) > 2));
+    const [pauseAfter, cancelAfter] = await box();
+    assert.deepEqual([pauseAfter.y, cancelAfter.y], [pausing.y, cancel.y], 'the same place while the lines grow');
     assert.equal(await frame.locator('#form button').evaluateAll((list) => list.filter((b) => b.offsetParent !== null).map((b) => b.id).join(',')), 'send', 'only the send arrow in the field');
     assert.equal(await frame.locator('#hint').count(), 0, 'no line that only explains the keys');
     assert.equal(await frame.textContent('#inputLabel'), 'Hinweis an Claude Code', 'while the agent works: a hint');
@@ -1149,7 +1157,9 @@ test('chat: the main action sits in the panel with Ctrl+Enter; while Claude Code
     assert.equal(await frame.getAttribute('#toggle', 'title'), `${MOD} ↵`);
     const [toggle, form] = await Promise.all([frame.locator('#toggle').boundingBox(), frame.locator('#form').boundingBox()]);
     assert.ok(toggle.y + toggle.height <= form.y, 'above the input');
-    assert.ok(Math.abs(toggle.width - form.width) < 2, 'full width');
+    // Beside cancelling, at the same width; together as wide as the input.
+    const abortBox = await frame.locator('#abort').boundingBox();
+    assert.ok(Math.abs(toggle.width - abortBox.width) < 2 && Math.abs(abortBox.x + abortBox.width - toggle.x - form.width) < 2, JSON.stringify([toggle, abortBox, form]));
     const next = chat.operator.nextLine().then((line) => lines.push(line));
     await frame.focus('#input');
     await bench.page.keyboard.press('ControlOrMeta+Enter');

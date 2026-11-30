@@ -13,13 +13,14 @@ test('chat: buttons come in two sizes from the base, actions .btn 36 px and tool
     assert.match(base, /\.btn\{[^}]*height:36px/);
     assert.match(base, /\.btn-sm\{height:28px/);
     const chat = read('src/host/chat.mjs');
-    const sizes = new Set([...chat.matchAll(/\bbtn(?:-sm)?\b/g)].map(([name]) => name));
-    assert.deepEqual([...sizes].sort(), ['btn', 'btn-sm']);
+    // The chat uses the base sizes only (since the run's controls sit in their bar at full size, only .btn).
+    const sizes = new Set([...chat.matchAll(/\bbtn(?:-[a-z]+)?\b/g)].map(([name]) => name).filter((name) => /^btn(-sm)?$|^btn-[a-z]{2,}$/.test(name) && !['btn-p', 'btn-s'].includes(name)));
+    assert.ok(sizes.has('btn') && [...sizes].every((name) => ['btn', 'btn-sm'].includes(name)), JSON.stringify([...sizes]));
     // Own rules for buttons (not their icons or spinners) only ever set the two sizes, and no third size for a main button.
     const css = chat.slice(chat.indexOf('<style>'), chat.indexOf('</style>'));
     const rules = css.split('}').map((rule) => rule.split('{')).filter(([selector, body]) => body !== undefined && /button|\.btn|#send/.test(selector) && !/::|\s\.i\b|\.i\{/.test(selector));
     const heights = new Set(rules.flatMap(([, body]) => [...body.matchAll(/(?:^|;)(?:min-)?height:(\d+)px/g)].map(([, px]) => Number(px))));
-    assert.deepEqual([...heights].sort(), [28, 36]);
+    assert.ok([...heights].every((px) => [28, 36].includes(px)), JSON.stringify([...heights]));
     assert.ok(!/button\.big\{/.test(chat), 'no third size for a main button');
 });
 
