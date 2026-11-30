@@ -1142,10 +1142,12 @@ scenario('N15', 'Reproduce → red draft → fix (server switch) → green → p
         verify('(1) not in caw/tests', !existsSync(join(fixRoot, 'caw/tests', `${id}.yaml`)));
 
         // (2) record the draft; after the red proof the card offers the fix, Später ends the run with the proof saved.
+        let learnNotice = '';
         const redCard = async (chat) => {
             await adoptRed(chat);
             verify('(2) the fix card has one main action (the agent), fixing myself and later beside it', await chat.locator('#choices button.btn-p', { hasText: /beheben lassen/ }).count() === 1 && await chat.locator('#choices button.btn-p').count() === 1 && await chat.locator('#choices button.btn-s', { hasText: 'Ich behebe selbst' }).isVisible() && await chat.locator('#choices button', { hasText: 'Später' }).count() === 1);
             await decide(chat, 'Später');
+            learnNotice = await inChat(chat, /Vergleichswerte gespeichert|Wirkungen behalten jetzt/, 5000).then(() => entries(chat, /Vergleichswerte gespeichert|Wirkungen behalten jetzt/).first().textContent(), () => '');
         };
         // Windows: the recording (the draft's own plan, approved by caw), the check run with the captured card.
         const h = humans(watchOnly, redCard);
@@ -1154,6 +1156,8 @@ scenario('N15', 'Reproduce → red draft → fix (server switch) → green → p
         const red = loadTest(fixRoot, id);
         verify('(2) recorded red: exit 0, red at S2 with run and commit, still a draft', recorded === 0 && red.draft === true && red.red?.step === 'S2' && /Z-bug-die-summe/.test(red.red?.run ?? '') && /^[0-9a-f]{4,40}$/.test(red.red?.head ?? ''), `${recorded} ${JSON.stringify(red.red)}`);
         verify('(2) S2 keeps the failing check of the expected total', red.steps[1].recording?.check === "document.getElementById('sum').textContent==='Total: 5'", red.steps[1].recording?.check);
+        const learningFile = join(fixRoot, '.caw/learning', `${id}.json`);
+        verify('(2) the check run claims no baselines it does not write', learnNotice === '' || existsSync(learningFile) || red.steps[0].recording?.effects !== undefined, `notice: ${learnNotice} | learning: ${existsSync(learningFile) ? readFileSync(learningFile, 'utf8') : '-'} | S1 effects: ${JSON.stringify(red.steps[0].recording?.effects)}`);
 
         // (3) Still red without the fix; --promote refuses (exit 1) and the draft stays.
         const still = await runQuietly(id, [], fixRoot);

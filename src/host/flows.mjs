@@ -605,6 +605,8 @@ export const fixFlow = async ({ draft, target = null, changes: done = [], whole 
             const repaired = await execute({
                 sandbox: fixer.sandbox(),
                 spec: current,
+                // Only a test run learns baselines (runFlow): this flow writes none, so its window does not claim any.
+                learns: false,
                 repair: { id, reason, ...(rerecord ? { rerecord } : {}), ...(from ? { from } : {}), ...(diagnosis === undefined ? {} : { diagnosis, evidence }), ...(agreed === undefined ? {} : { agreed }), ...(failures === undefined ? {} : { failures }) },
                 conclude: async (concluded) => {
                     const { verdict, candidate, failed, chat, repairAdvice } = concluded;
@@ -646,6 +648,7 @@ export const fixFlow = async ({ draft, target = null, changes: done = [], whole 
             spec: current,
             replay: replayUpToStale(current),
             note: changeNote(changes),
+            learns: false,
             conclude: async (concluded) => {
                 const { verdict, failed, chat, runId } = concluded;
                 // Advice on the bug the draft catches would only cost tokens: fixing the app is the person's next step.
