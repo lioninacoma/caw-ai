@@ -12,8 +12,8 @@
 //   4/4 Kept as a regression test                    adopted, every step of the bar done
 //   Or just ask your Claude Code session             a drawn console with what a real session did (shortened from a recorded
 //                                                    take): the request, reproduced, red, the fix, green, caw's form, promoted
-// The window part is filmed from the Errand example with a scripted agent; waiting is cut. It writes demo.mp4 (H.264) and
-// teaser.webp, the key moments as a short loop.
+// The window part is filmed from the Errand example with a scripted agent; waiting is cut. It writes reproduce.mp4 (H.264)
+// and reproduce-teaser.webp, the key moments as a short loop.
 // e2e is the second video, a plain end-to-end test: described in the chat, the plan approved, recorded once by the agent,
 // replayed without AI in the terminal, exported as a Playwright test shown in outline, on one screen: the test and each step with
 // its first line (record.mp4, record-teaser.webp).
@@ -359,7 +359,7 @@ const film = (name) => {
             const frameList = concat('frames.txt', timed).slice(0, -4);
             encode([...frameList, ...inputs, '-filter_complex', chain.join(';'), '-map', `[v${captions.length}]`, '-c:v', 'libx264', '-preset', 'slow', '-crf', '18', '-pix_fmt', 'yuv420p', '-movflags', '+faststart'], `${name}.mp4`);
             // The teaser: the marked moments, the logo once, as a loop.
-            if (teaser.length > 0) webp([...concat('teaser.txt', [...teaser, closing.at(-1)]), '-loop', '0', '-c:v', 'libwebp_anim', '-quality', '75'], name === 'demo' ? 'teaser' : `${name}-teaser`);
+            if (teaser.length > 0) webp([...concat('teaser.txt', [...teaser, closing.at(-1)]), '-loop', '0', '-c:v', 'libwebp_anim', '-quality', '75'], `${name}-teaser`);
             return timed.length;
         },
     };
@@ -915,7 +915,7 @@ for (const name of [...new Set(wanted.map((id) => STILLS[id]))]) {
 // The video: one camera across the use case, in a Git repository (the green card shows the changed line from git).
 if (scene === 'all' || scene === 'main') {
     await inProject({ git: true }, async (p) => {
-        const camera = film('demo');
+        const camera = film('reproduce');
         await play('reproduce', p, camera);
         camera.caption(null);
         await camera.insert(await chapter(camera.dir, 'Or just ask your Claude Code session', 2.5));

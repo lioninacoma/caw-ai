@@ -68,7 +68,7 @@ on `PATH` and Chrome; Chrome windows open while it records.
 
 | Command | Writes to `.caw/media-preview/` (git-ignored) |
 | --- | --- |
-| `npm run media -- --scene main` | `demo.mp4`, `teaser.webp`: a bug fixed in the window, then from a Claude Code session |
+| `npm run media -- --scene main` | `reproduce.mp4`, `reproduce-teaser.webp`: a bug fixed in the window, then from a Claude Code session |
 | `npm run media -- --scene e2e` | `record.mp4`, `record-teaser.webp`: described, recorded, replayed without AI, exported |
 | `npm run media -- --scene stills` | `plan.webp`, `triage.webp`, `fix.webp`, `reproduce.webp`, `states.webp`, `develop.webp` |
 | `npm run media` | all of them |
