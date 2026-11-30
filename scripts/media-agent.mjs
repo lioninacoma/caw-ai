@@ -29,10 +29,21 @@ export const BREAK = (text) => {
 };
 
 const BIN = fileURLToPath(new URL('../bin/caw.mjs', import.meta.url));
+/** A pause between browser actions, so a person can watch and pause the agent (only the demo recording sets it). */
+let beat = 0;
+const ACTIONS = new Set(['click', 'type', 'fill', 'press', 'check']);
 const caw = (...args) => {
-    const done = spawnSync(process.execPath, [BIN, 'agent', ...args], { encoding: 'utf8', env: process.env });
-    if (done.status !== 0) throw new Error(`caw agent ${args[0]}: ${done.stdout}${done.stderr}`);
-    return done.stdout;
+    if (beat > 0 && ACTIONS.has(args[0])) Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, beat);
+    for (;;) {
+        const done = spawnSync(process.execPath, [BIN, 'agent', ...args], { encoding: 'utf8', env: process.env });
+        if (done.status === 0) return done.stdout;
+        // As the guide asks of the agent: the person paused or wrote, so read the chat (it waits while paused), then go on.
+        if (args[0] !== 'chat' && /human-message/.test(`${done.stdout}${done.stderr}`)) {
+            caw('chat');
+            continue;
+        }
+        throw new Error(`caw agent ${args[0]}: ${done.stdout}${done.stderr}`);
+    }
 };
 let work = null;
 const file = (name, text) => {
@@ -69,6 +80,7 @@ const SEARCH_STEP = { name: 'Search by tag', do: 'Search the list for "home".', 
 const modes = {
     // A new test described in the chat: the plan, then the steps in the app.
     demo: () => {
+        beat = 450;
         const runTag = runTagOf(caw('task'));
         const title = `Feed the raven ${runTag}`;
         const first = "document.querySelector('#list li')";

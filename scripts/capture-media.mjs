@@ -14,8 +14,8 @@
 //                                                    take): the request, reproduced, red, the fix, green, caw's form, promoted
 // The window part is filmed from the Errand example with a scripted agent; waiting is cut. It writes reproduce.mp4 (H.264)
 // and reproduce-video.webp, the whole video as an animated WebP for the README.
-// e2e is the second video, a plain end-to-end test: described in the chat, the plan approved, recorded once by the agent,
-// replayed without AI in the terminal, exported as a Playwright test shown in outline, on one screen: the test and each step with
+// e2e is the README's first video, a plain end-to-end test the standard way: asked for in a (drawn) Claude Code session, the
+// plan approved in the workbench, paused once for a hint, recorded once by the agent, replayed without AI in the terminal, exported as a Playwright test shown in outline, on one screen: the test and each step with
 // its first line (record.mp4, record-video.webp).
 // The stills come from flows of their own, in windows of the video's size, so they have its zoom: plan (create), triage and fix
 // (breaks), reproduce, states (the F1 dialog), develop. --media writes the files elsewhere than docs/media.
@@ -548,17 +548,17 @@ const codeView = (dir, { file, code, from = 1, numbers = true, hold }) => card(a
 
 let consoles = 0;
 /**
- * A Claude Code session as a drawn console: the request typed, then each line of what it did, held to be read. The words are
- * a recorded real session's, shortened; no vendor logo.
+ * A Claude Code session as a drawn console: the request typed, then what the session did, held to be read. No vendor logo.
+ * @param play gets { show(html, seconds), say(html), screen() } and adds the session's lines
+ * @param labelled room at the bottom for the label over the picture, as in the terminal
  * @returns frames with their duration
  */
-const consoleScene = (dir) => card(async (shown) => {
-    const request = 'Reproduce with caw, without a window, then fix it and promote the test: Searching for "home" finds nothing although todos are tagged #home.';
+const consoleScene = (dir, request, play, { labelled = false } = {}) => card(async (shown) => {
     const esc = (text) => text.replace(/[&<>]/g, (c) => `&#${c.charCodeAt(0)};`);
     await shown.setContent(page(`body{display:flex;align-items:center;justify-content:center}
 .term{width:calc(100% - 64px);height:calc(100% - 64px);box-sizing:border-box;border:1px solid var(--line);border-radius:var(--r3);background:var(--panel);box-shadow:var(--shadow-lg);display:flex;flex-direction:column;overflow:hidden}
 .bar{display:flex;align-items:center;gap:7px;padding:11px 14px;border-bottom:1px solid var(--line);font:500 12.5px/1 var(--font);color:var(--muted)}.bar i{width:11px;height:11px;border-radius:50%;background:var(--line2)}.bar b{margin-left:10px;font-weight:500}
-#screen{flex:1;padding:22px 26px 26px;font:400 16.5px/1.55 var(--font-mono);white-space:pre-wrap;overflow:hidden;display:flex;flex-direction:column;justify-content:flex-end;gap:10px}
+#screen{flex:1;padding:22px 26px ${labelled ? 112 : 26}px;font:400 16.5px/1.55 var(--font-mono);white-space:pre-wrap;overflow:hidden;display:flex;flex-direction:column;justify-content:flex-end;gap:10px}
 .ask{background:var(--panel2);border-radius:6px;padding:8px 12px}.ask .p{color:var(--muted)}.k{display:inline-block;width:.6em;height:1.1em;vertical-align:text-bottom;background:var(--accent)}
 .l{padding-left:1.4em;text-indent:-1.4em}.l::before{content:"● ";color:var(--pass)}.l.c::before{color:var(--text)}.m{color:var(--muted)}.code{color:var(--accent-text)}
 .diff{text-indent:0;margin:2px 0 0 1.4em;border:1px solid var(--line);border-radius:6px;overflow:hidden;font-size:14px}.diff div{padding:2px 10px}.del{background:var(--diff-del)}.add{background:var(--diff-add)}
@@ -581,6 +581,13 @@ const consoleScene = (dir) => card(async (shown) => {
     await show(ask('', true), 0.6);
     for (let at = 3; at < request.length + 3; at += 3) await show(ask(request.slice(0, at), true), 0.04);
     await show(screen(), 1.8);
+    await play({ show, say, screen });
+    return frames;
+});
+
+/** The guided fix from a session: the words of a recorded real session, shortened. */
+const REPRODUCE_REQUEST = 'Reproduce with caw, without a window, then fix it and promote the test: Searching for "home" finds nothing although todos are tagged #home.';
+const reproduceSession = async ({ show, say, screen }) => {
     say('Reproduced; cause at <span class="code">server.mjs:199</span> (title only).');
     await show(screen(), 1.8);
     say('Red is proven. Now fixing the app: search should match the tag too.');
@@ -595,8 +602,14 @@ const consoleScene = (dir) => card(async (shown) => {
     await show(screen() + form(true, true), 1.4);
     say('The search bug is fixed and its test is promoted.<div class="m">- Proof: the draft test failed before the fix and passes after it. The existing first-errand test also passes.<br>- Promoted: the test now lives in caw/tests, with its fix report.</div>');
     await show(screen(), 4.5);
-    return frames;
-});
+};
+
+/** Recording from a session, the standard way: asked in a sentence, the plan waits in the workbench for the person. */
+const RECORD_REQUEST = 'Record a test with caw: add "Feed the raven" tagged #home for tomorrow, find it and tick it off.';
+const recordSession = async ({ show, say, screen }) => {
+    say('caw record <span class="code">morning-errand</span> on local: I wrote the plan (3 steps).<div class="m">The workbench is open; approve the plan there, then I record it.</div>');
+    await show(screen(), 3);
+};
 
 // The agent's part: always the same plan, clicks and answers (see the script), as the local agent on this machine.
 const script = (mode) => [process.execPath, join(repo, 'scripts/media-agent.mjs'), mode];
@@ -792,32 +805,38 @@ const flows = {
         const id = 'morning-errand';
         rmSync(join(p.dir, `caw/tests/${id}.yaml`), { force: true });
         await cam.insert(await chapter(cam.dir, 'Plain-language tests, replayed without AI', 2.5));
-        await record(p.dir, [id, ...ENV, ...LOCAL], {
+        // The standard way: asked in your Claude Code session, in a sentence. The session starts the recording from it.
+        cam.caption('1/4|Ask your Claude Code session');
+        await cam.insert(await consoleScene(cam.dir, RECORD_REQUEST, recordSession, { labelled: true }));
+        const request = join(p.dir, 'request.md');
+        writeFileSync(request, `${RECORD_REQUEST.replace(/^Record a test with caw: /, '')}\n`);
+        await record(p.dir, [id, '--file', request, ...ENV, ...LOCAL], {
             interactive: true,
             ...agent({ run: 'demo' }),
             onChatOpen: windows(async (chat, which) => {
                 const bench = benchOf(chat);
                 if (which === 1) {
-                    // Described in the chat, typed as a person types, then held.
-                    await stateOf(chat, 'choosing');
-                    await choose(chat, 'Describe it');
-                    await stateOf(chat, 'describing');
-                    cam.caption('1/4|Describe a test');
-                    await cam.follow(bench);
-                    await sleep(400);
-                    await chat.locator('#input').pressSequentially('Add "Feed the raven" tagged #home for tomorrow, find it and tick it off.', { delay: 30 });
-                    await cam.freeze(bench, 2);
-                    await chat.locator('#input').press('Enter');
-                    await sleep(500);
-                    await chat.locator('#toggle').click();
-                } else if (which === 2) {
-                    // The agent's plan, held; approved, the recording starts.
+                    // The plan from the request, its approve button in sight, held; approved, the recording starts.
                     await stateOf(chat, 'planning');
-                    await sleep(1500);
+                    await sleep(1200);
+                    await chat.locator('#approve').scrollIntoViewIfNeeded();
                     cam.caption('2/4|Approve the plan');
                     await cam.freeze(bench, 4.5);
                     await chat.locator('#approve').click();
+                    cam.caption(null);
                     await cam.follow(bench);
+                    // Stepping in right away: paused, a hint written in the chat, then on. The agent reads it before its next action.
+                    await stateOf(chat, 'running');
+                    await sleep(700);
+                    await chat.locator('#toggle').click();
+                    await stateOf(chat, 'paused');
+                    cam.caption('2/4|Pause and give a hint');
+                    await chat.locator('#input').pressSequentially('The tag is "#home", not "home".', { delay: 30 });
+                    await cam.freeze(bench, 2);
+                    await chat.locator('#input').press('Enter');
+                    await sleep(600);
+                    await chat.locator('#toggle').click();
+                    cam.caption(null);
                     await sleep(3000);
                     await cam.hold(bench);
                 } else {
@@ -914,7 +933,7 @@ if (scene === 'all' || scene === 'main') {
         await play('reproduce', p, camera);
         camera.caption(null);
         await camera.insert(await chapter(camera.dir, 'Or just ask your Claude Code session', 2.5));
-        await camera.insert(await consoleScene(camera.dir));
+        await camera.insert(await consoleScene(camera.dir, REPRODUCE_REQUEST, reproduceSession));
         console.log(`reproduce: ${await camera.stop()} frames`);
     });
 }
