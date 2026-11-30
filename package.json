@@ -1,7 +1,7 @@
 {
     "name": "caw-ai",
     "version": "1.0.0-rc.2",
-    "description": "caw-ai, Context-Aware Web Testing: target-driven development for web apps. The plain-language test plan is the spec; caw checks it without AI until the app meets it, then keeps it as a regression test.",
+    "description": "caw-ai, Context-Aware Web Testing: plain-language web tests, recorded once by an agent, replayed without AI. Failures assessed as test, app or environment; bug reports taken to a proven fix.",
     "keywords": [
         "testing",
         "e2e",

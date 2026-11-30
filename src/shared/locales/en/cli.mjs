@@ -2,8 +2,8 @@
 export default {
     // bin/caw.mjs and help.mjs: help, one block per command. caw --help shows all blocks, caw <command> --help only its own.
     'cli.help.intro': `caw - Context-Aware Web Testing
-End-to-end regression tests for your web app: plain-language steps, recorded once with {agent} or by demonstration,
-replayed with Playwright locally and in CI without AI.
+Plain-language web tests: recorded once by {agent}, replayed with Playwright locally and in CI without AI.
+Failures assessed as test, app or environment; bug reports taken to a proven fix.
 
 Set up (in the project folder, app running):
   npx caw init --url http://localhost:5173       sign in once in the window; writes caw.config.json, caw/.env.example
