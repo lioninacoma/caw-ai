@@ -48,6 +48,7 @@
         "lint": "eslint .",
         "test": "node --import ./test/setup-de.mjs --test \"test/*.test.mjs\"",
         "e2e": "node e2e/native-e2e.mjs",
+        "media": "node scripts/capture-media.mjs --media .caw/media-preview",
         "pack:check": "node scripts/pack-check.mjs",
         "prepack": "node scripts/pack-check.mjs"
     },

@@ -3,7 +3,7 @@
 // pace of the commands themselves, so the media can be recorded again and again without tokens and show the same.
 // It runs as the run's agent on the host, in the project folder, and drives the browser with `caw agent`, as the real agent does.
 //
-//   media-agent.mjs [demo|develop|cause|reproduce|plan-it|idle]
+//   media-agent.mjs [demo|develop|cause|reproduce|fix-search|plan-it|idle]
 //
 // The answers name real places in the example's server.mjs, found in the file at hand: the search there really compares the
 // title only, and BREAK (applied by capture-media before the failing run) really refuses long titles.
@@ -63,6 +63,8 @@ const lineOf = (snippet) => {
 const runTagOf = (task) => task.match(/CAW-[0-9]+/)[0];
 
 const SEARCH = 't.title.toLowerCase().includes(q)';
+/** The draft's one step, as the verdict writes it and the recording plans it. */
+const SEARCH_STEP = { name: 'Search by tag', do: 'Search the list for "home".', expect: 'The todos tagged "#home" are listed.' };
 
 const modes = {
     // A new test described in the chat: the plan, then the steps in the app.
@@ -142,9 +144,23 @@ heard:
         })));
     },
 
-    // caw reproduce: the agent alone, walking the report, then the verdict with the steps for the draft.
+    // caw reproduce: the agent alone, walking the report, then the verdict with the steps for the draft. The same agent then
+    // records the draft (the guided fix): its one step fails while the bug is there.
     reproduce: async () => {
-        caw('task');
+        if (!/"mode": ?"reproduce"/.test(caw('task'))) {
+            caw('plan', '--file', file('plan.yaml', `notes: Searching by tag.
+steps:
+  - id: S1
+    name: ${SEARCH_STEP.name}
+    do: '${SEARCH_STEP.do}'
+    expect: '${SEARCH_STEP.expect}'
+`));
+            caw('type', role('searchbox', 'Search todos'), 'home');
+            caw('wait-ready');
+            caw('check', 'S1', "(()=>{const li=[...document.querySelectorAll('#list li')];return li.length>0 && li.every((item)=>item.querySelector('.chip').textContent==='#home');})()");
+            caw('finish', '--file', file('finish.json', JSON.stringify({ expectations: [{ id: 'S1', status: 'fail', evidence: { type: 'eval', value: 'no todo listed' } }], omit: [] })));
+            return;
+        }
         const search = lineOf(SEARCH);
         caw('say', 'Signed in. Searching the list for "home", as the report says.');
         caw('snapshot');
@@ -158,12 +174,27 @@ heard:
             reproduced: 'yes',
             observed: 'Searching for "home" lists no todo; GET /api/todos?q=home answers an empty list.',
             expected: 'The todos tagged "#home" are listed.',
-            steps: [
-                { name: 'Search by tag', do: 'Search the list for "home".', expect: 'The todos tagged "#home" are listed.' },
-            ],
+            steps: [SEARCH_STEP],
             writes: false,
             cause: `${search} compares the search with the title only, never with the tag.`,
             screenshots: ['search-home.png'],
+        })));
+    },
+
+    // The guided fix after the red proof: the search compares the tag too.
+    'fix-search': () => {
+        caw('task');
+        const search = lineOf(SEARCH);
+        caw('advise', '--file', file('advice.json', JSON.stringify({
+            items: [{
+                about: 'S1',
+                side: 'app',
+                title: 'The search ignores the tag',
+                evidence: search,
+                reason: `${search} compares the search with the title only, never with the tag.`,
+                prompt: `In server.mjs the search at ${search} compares the title only; compare the tag too.`,
+                edits: [{ file: 'server.mjs', find: SEARCH, replace: '(t.title.toLowerCase().includes(q) || t.tag === q)', why: 'A todo is found by its tag too' }],
+            }],
         })));
     },
 

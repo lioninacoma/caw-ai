@@ -62,8 +62,19 @@ caw has been tried with ExtJS 6.5.3 Modern. `e2e/frameworks` tests React 19 (Vit
 
 ## Media
 
-`node scripts/capture-media.mjs` records the README's video and stills from the Errand example, with a scripted agent (no
-tokens). It needs ffmpeg on `PATH` and Chrome. Review every frame before you commit `docs/media/`.
+The README's videos and stills are recorded from the Errand example with a scripted agent (`scripts/media-agent.mjs`): the
+same plan, clicks and answers on every run, no tokens. Record them again after any change to the UI they show. Needs ffmpeg
+on `PATH` and Chrome; Chrome windows open while it records.
+
+| Command | Writes to `.caw/media-preview/` (git-ignored) |
+| --- | --- |
+| `npm run media -- --scene main` | `demo.mp4`, `teaser.webp`: a bug fixed in the window, then from a Claude Code session |
+| `npm run media -- --scene e2e` | `record.mp4`, `record-teaser.webp`: described, recorded, replayed without AI, exported |
+| `npm run media -- --scene stills` | `plan.webp`, `triage.webp`, `fix.webp`, `reproduce.webp`, `states.webp`, `develop.webp` |
+| `npm run media` | all of them |
+
+`--mode light` records the light theme (default dark). Review every frame, then copy the files to `docs/media/` and commit
+them; `node scripts/capture-media.mjs` without `--media` writes to `docs/media/` directly.
 
 ## Releases
 

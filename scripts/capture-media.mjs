@@ -1,26 +1,27 @@
 #!/usr/bin/env node
-// Records the README media (docs/media/*.webp) from the Errand example, in English, with fictitious data only.
+// Records the README media from the Errand example, in English, with fictitious data only.
 //
-//   node scripts/capture-media.mjs [--scene main|stills|all|plan|triage|fix|reproduce|states|develop] [--parts <a,b>]
+//   node scripts/capture-media.mjs [--scene main|e2e|stills|all|plan|triage|fix|reproduce|states|develop] [--mode dark|light]
 //                                  [--media <dir>] [--out <dir>]
 //
-// main is the README video (demo.webp), filmed by one camera across its parts:
-//   breaks     a regression in the app fails S1 of first-errand; caw's assessment says app; the agent finds the cause,
-//              "Apply change" writes the fix, the server restarts on its own (node --watch), "Test again" is green
-//   develop    open first-errand@S3, /element on the disabled "Add todo", the agent answers with file and line
-//   reproduce  caw reproduce of the search bug, the end card says "Reproduced"
-//   create     a new test described in the chat: the plan, approved, recorded, the check run, adopted (short)
-//   audit      caw audit names the check S4 got in place of the old one
-//   ci         the regression again: run --all headless, JUnit types the failure by caw's assessment (app)
-// --parts runs only some of them, to try one. The terminal parts show the
-// real output of the command, run in the project.
-// The stills come from the same flows, in windows of the video's size, so they have its zoom: plan (create), triage and fix
-// (breaks), reproduce, states (the F1 dialog), develop. --media writes the WebP files elsewhere than docs/media.
+// main is the README video: the same bug fixed twice, in the window and from a Claude Code session, each scene's result held
+// long enough to read, a short label over the picture (step, few words) instead of chapter cards:
+//   1/4 Report a bug, reproduced with its cause     caw reproduce typed; the card with what was observed, expected, the cause
+//   2/4 A test that fails on the bug                 the check run red at the step
+//   3/4 Fixed: the same test passes                  "Bug fixed" with the changed line
+//   4/4 Kept as a regression test                    adopted, every step of the bar done
+//   Or just ask your Claude Code session             a drawn console with what a real session did (shortened from a recorded
+//                                                    take): the request, reproduced, red, the fix, green, caw's form, promoted
+// The window part is filmed from the Errand example with a scripted agent; waiting is cut. It writes demo.mp4 (H.264) and
+// teaser.webp, the key moments as a short loop.
+// e2e is the second video, a plain end-to-end test: described in the chat, the plan approved, recorded once by the agent,
+// replayed without AI in the terminal, exported as a Playwright test shown in outline, on one screen: the test and each step with
+// its first line (record.mp4, record-teaser.webp).
+// The stills come from flows of their own, in windows of the video's size, so they have its zoom: plan (create), triage and fix
+// (breaks), reproduce, states (the F1 dialog), develop. --media writes the files elsewhere than docs/media.
 //
 // No scene uses a real agent: scripts/media-agent.mjs plays its part with the same plan, clicks and answers every time, so the
-// media come out the same on every run and cost no tokens. The video runs in real time (not sped up); left out are the waits
-// between windows and the replays before the moment a part is about (each a cut), with the logo at the end. Needs ffmpeg on
-// PATH and Chrome.
+// media come out the same on every run and cost no tokens. Needs ffmpeg on PATH and Chrome.
 import { spawn, spawnSync } from 'node:child_process';
 import { cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 import { createServer } from 'node:net';
@@ -31,27 +32,28 @@ import { fileURLToPath } from 'node:url';
 import { BREAK } from './media-agent.mjs';
 
 const repo = join(dirname(fileURLToPath(import.meta.url)), '..');
-const BIN = join(repo, 'bin/caw.mjs');
 const args = process.argv.slice(2);
 const option = (name, fallback) => (args.includes(name) ? args[args.indexOf(name) + 1] : fallback);
 const scene = option('--scene', 'all');
 const media = option('--media', join(repo, 'docs/media'));
 const out = option('--out', join(tmpdir(), 'caw-media'));
-const PARTS = ['breaks', 'develop', 'reproduce', 'create', 'audit', 'ci'];
+/** One look for every frame: the workbench, the terminal, the chapters and the logo. */
+const MODE = option('--mode', 'dark');
+if (!['dark', 'light'].includes(MODE)) throw new Error('--mode: dark or light');
 /** Each still and the flow it comes from. */
 const STILLS = { plan: 'create', triage: 'breaks', fix: 'breaks', reproduce: 'reproduce', states: 'states', develop: 'develop' };
-const SCENES = ['main', 'stills', 'all', ...Object.keys(STILLS)];
+const SCENES = ['main', 'e2e', 'stills', 'all', ...Object.keys(STILLS)];
 if (!SCENES.includes(scene)) throw new Error(`--scene: one of ${SCENES.join(', ')}`);
-const parts = option('--parts', PARTS.join(',')).split(',');
-if (parts.some((part) => !PARTS.includes(part))) throw new Error(`--parts: some of ${PARTS.join(', ')}`);
 if (spawnSync('ffmpeg', ['-version'], { stdio: 'ignore' }).status !== 0) throw new Error('ffmpeg is not on PATH');
 
-// The README shows the English UI. Personal settings in a folder of their own: no token notice, the system's light or dark mode.
+// The README shows the English UI. Personal settings in a folder of their own: no token notice, the mode of --mode.
 process.env.CAW_LANG = 'en';
 delete process.env.CI;
+// Started by npm (npm run media): INIT_CWD names the repo, and caw would take it for the project instead of the example's copy.
+delete process.env.INIT_CWD;
 process.env.CAW_AI_HOME = mkdtempSync(join(tmpdir(), 'caw-media-home-'));
 // The steps column stays open: below 1500 px the workbench folds it on its own, and the media are filmed narrower than that.
-writeFileSync(join(process.env.CAW_AI_HOME, 'prefs.json'), JSON.stringify({ tokenNotice: 'off', steps: 'open', chat: 'open' }));
+writeFileSync(join(process.env.CAW_AI_HOME, 'prefs.json'), JSON.stringify({ tokenNotice: 'off', steps: 'open', chat: 'open', mode: MODE }));
 // The example's fictitious account.
 process.env.CAW_USER_USER = 'demo';
 process.env.CAW_USER_PASSWORD = 'demo';
@@ -200,6 +202,8 @@ const settled = async () => {
  */
 const PAGE = { width: 1140, height: 712 };
 const VIDEO = PAGE;
+/** The label over the picture: an image of this height at the bottom, the label centred in it. */
+const LABEL = 108;
 /** At most this many frames a second. */
 const FPS = 12;
 /**
@@ -217,20 +221,17 @@ const fitWindow = async (bench) => {
     await own.send('Browser.setWindowBounds', { windowId, bounds: { width: 2 * PAGE.width - inner.width, height: 2 * PAGE.height - inner.height } });
     await bench.waitForFunction(({ width, height }) => globalThis.innerWidth === width && globalThis.innerHeight === height, PAGE, { timeout: 5000 }).catch(() => {});
     await sleep(300);
-    // The workbench follows the system's light or dark mode; the terminal and the closing card show the same.
-    scheme = await bench.evaluate(() => (globalThis.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light'));
     return own;
 };
-/** The mode the workbench showed last (headless Chrome alone would always be light). */
-let scheme = 'light';
 
-const webp = (input, name) => {
+const encode = (input, file) => {
     mkdirSync(media, { recursive: true });
-    const target = join(media, `${name}.webp`);
+    const target = join(media, file);
     const done = spawnSync('ffmpeg', ['-y', '-loglevel', 'error', ...input, target], { stdio: 'inherit' });
-    if (done.status !== 0) throw new Error(`ffmpeg failed for ${name}`);
+    if (done.status !== 0) throw new Error(`ffmpeg failed for ${file}`);
     console.log(`written: ${target}`);
 };
+const webp = (input, name) => encode(input, `${name}.webp`);
 /** A still image as WebP, at the window's size (fitWindow). */
 const still = async (bench, name) => {
     const png = join(out, `${name}.png`);
@@ -240,16 +241,19 @@ const still = async (bench, name) => {
 };
 
 /**
- * Films whichever workbench is current, in real time: screenshots in a loop at the screen's resolution, each frame lasting
- * until the next. Nothing is sped up; only waiting is left out: hold() stops filming until the next window, and the step from
- * one window to the next is a cut. insert() adds frames made elsewhere (the terminal), each with its own duration. stop()
- * appends the logo and writes the WebP.
+ * Films whichever workbench follow() names, in real time: screenshots in a loop, each frame lasting until the next, none longer
+ * than 2.5 s. Nothing is sped up; only waiting is left out: hold() stops filming, and the step to the next shot is a cut. fit()
+ * gives a window the video's size without filming it. freeze(bench, seconds, teaser) holds what the window shows now, also in
+ * the teaser for `teaser` seconds. insert() adds frames made elsewhere (the terminal, a card, the console), each with its own
+ * duration, captions among them. caption(text) puts a label over the picture from now on ("2/4|Text"; null clears it). stop()
+ * appends the logo and writes the MP4 and the teaser.
  */
 const film = (name) => {
     const dir = join(out, `${name}-frames`);
     rmSync(dir, { recursive: true, force: true });
     mkdirSync(dir, { recursive: true });
     const frames = [];
+    const teaser = [];
     let session = null;
     let filmed = null;
     /** Stops filming; with a workbench only while that one is filmed. */
@@ -266,7 +270,12 @@ const film = (name) => {
         hold,
         follow: async (bench) => {
             await hold();
-            const own = await fitWindow(bench);
+            // A window that closed meanwhile (its part was over) is not filmed.
+            const own = await fitWindow(bench).catch((error) => {
+                if (bench.isClosed()) return null;
+                throw error;
+            });
+            if (own === null) return;
             session = own;
             filmed = bench;
             own.looping = (async () => {
@@ -281,48 +290,94 @@ const film = (name) => {
                 }
             })();
         },
-        insert: async (made) => {
+        fit: async (bench) => {
+            await hold();
+            await fitWindow(bench).catch((error) => {
+                if (!bench.isClosed()) throw error;
+            });
+        },
+        freeze: async (bench, seconds, teaserSeconds) => {
+            await hold();
+            const path = join(dir, `z${String(frames.length).padStart(5, '0')}.jpg`);
+            await bench.screenshot({ path, type: 'jpeg', quality: 92 });
+            frames.push({ path, seconds }, { cut: true });
+            if (teaserSeconds !== undefined) teaser.push({ path, seconds: teaserSeconds });
+        },
+        insert: async (made, teaserSeconds) => {
             await hold();
             frames.push(...made, { cut: true });
+            // A made frame into the teaser: the last picture of what was added.
+            const last = made.findLast((frame) => frame.path !== undefined);
+            if (teaserSeconds !== undefined && last !== undefined) teaser.push({ path: last.path, seconds: teaserSeconds });
+        },
+        caption: (text) => {
+            frames.push({ caption: text });
         },
         stop: async () => {
             await hold();
-            if (!frames.some((frame) => frame.cut === undefined)) return 0;
-            // Each frame until the next; at a cut between windows 0.4 s, and no frame longer than 2.5 s.
+            if (!frames.some((frame) => frame.path !== undefined)) return 0;
+            // Each frame until the next; at a cut between windows 0.4 s, and no frame longer than 2.5 s. The captions from when
+            // they were set until the next one.
             const timed = [];
-            frames.forEach((frame, index) => {
-                if (frame.cut) return;
-                if (frame.seconds !== undefined) {
-                    timed.push(frame);
-                    return;
+            const captions = [];
+            let at = 0;
+            const pictures = frames.filter((frame) => frame.cut || frame.path !== undefined);
+            for (const frame of frames) {
+                if (frame.caption !== undefined) {
+                    if (captions.length > 0 && captions.at(-1).to === undefined) captions.at(-1).to = at;
+                    if (frame.caption !== null) captions.push({ text: frame.caption, from: at });
+                    continue;
                 }
-                const next = frames[index + 1];
-                const seconds = next === undefined || next.cut || next.at === undefined ? 0.4 : Math.min(next.at - frame.at, 2.5);
+                if (frame.cut) continue;
+                let { seconds } = frame;
+                if (seconds === undefined) {
+                    const next = pictures[pictures.indexOf(frame) + 1];
+                    seconds = next === undefined || next.cut || next.at === undefined ? 0.4 : Math.min(next.at - frame.at, 2.5);
+                }
                 timed.push({ path: frame.path, seconds });
-            });
-            timed.push(...await outro(dir));
+                at += seconds;
+            }
+            if (captions.length > 0 && captions.at(-1).to === undefined) captions.at(-1).to = at;
+            const closing = await outro(dir);
+            timed.push(...closing);
             const slash = (path) => path.replaceAll('\\', '/');
-            const list = join(dir, 'frames.txt');
-            writeFileSync(list, `ffconcat version 1.0\n${timed.map(({ path, seconds }) => `file '${slash(path)}'\nduration ${seconds.toFixed(3)}\n`).join('')}file '${slash(timed.at(-1).path)}'\n`);
-            webp(['-f', 'concat', '-safe', '0', '-i', list, '-fps_mode', 'vfr', '-vf', `scale=${VIDEO.width}:${VIDEO.height}:flags=lanczos`, '-loop', '0', '-c:v', 'libwebp_anim', '-quality', '70'], name);
+            const concat = (file, list) => {
+                writeFileSync(join(dir, file), `ffconcat version 1.0\n${list.map(({ path, seconds }) => `file '${slash(path)}'\nduration ${seconds.toFixed(3)}\n`).join('')}file '${slash(list.at(-1).path)}'\n`);
+                return ['-f', 'concat', '-safe', '0', '-i', join(dir, file), '-fps_mode', 'vfr', '-vf', `scale=${VIDEO.width}:${VIDEO.height}:flags=lanczos`];
+            };
+            // The MP4 with the labels: each an image of its own, faded in and out over its time. overlay only follows `enable`
+            // on a stream of a constant rate, with each image looped at that rate (a frame list with durations shows none).
+            writeFileSync(join(dir, 'captions.json'), JSON.stringify(captions, null, 1));
+            const labels = await captionImages(dir, captions.map(({ text }) => text));
+            const inputs = labels.flatMap((path) => ['-loop', '1', '-framerate', String(FPS), '-i', path]);
+            const fade = 0.3;
+            const chain = [`[0:v]fps=${FPS},scale=${VIDEO.width}:${VIDEO.height}:flags=lanczos[v0]`,
+                ...captions.flatMap(({ from, to }, index) => [
+                    `[${index + 1}:v]format=rgba,fade=t=in:st=${from.toFixed(2)}:d=${fade}:alpha=1,fade=t=out:st=${(to - fade).toFixed(2)}:d=${fade}:alpha=1[c${index}]`,
+                    `[v${index}][c${index}]overlay=0:${VIDEO.height - LABEL}:shortest=1:enable='between(t,${from.toFixed(2)},${to.toFixed(2)})'[v${index + 1}]`,
+                ])];
+            const frameList = concat('frames.txt', timed).slice(0, -4);
+            encode([...frameList, ...inputs, '-filter_complex', chain.join(';'), '-map', `[v${captions.length}]`, '-c:v', 'libx264', '-preset', 'slow', '-crf', '18', '-pix_fmt', 'yuv420p', '-movflags', '+faststart'], `${name}.mp4`);
+            // The teaser: the marked moments, the logo once, as a loop.
+            if (teaser.length > 0) webp([...concat('teaser.txt', [...teaser, closing.at(-1)]), '-loop', '0', '-c:v', 'libwebp_anim', '-quality', '75'], name === 'demo' ? 'teaser' : `${name}-teaser`);
             return timed.length;
         },
     };
 };
 /** For the stills: every window gets the video's size, nothing is filmed. */
-const NO_FILM = { hold: async () => {}, follow: async (bench) => { await fitWindow(bench); }, insert: async () => {} };
+const NO_FILM = { hold: async () => {}, fit: async (bench) => { await fitWindow(bench); }, follow: async () => {}, freeze: async () => {}, insert: async () => {} };
 
 /** A page at the film's size in a Chrome of its own: the outro and the terminal. */
 const card = async (work) => {
     const { chromium } = await import('playwright-core');
     const browser = await chromium.launch({ channel: 'chrome' });
     try {
-        return await work(await browser.newPage({ viewport: { width: VIDEO.width, height: VIDEO.height }, colorScheme: scheme }));
+        return await work(await browser.newPage({ viewport: { width: VIDEO.width, height: VIDEO.height }, colorScheme: MODE }));
     } finally {
         await browser.close();
     }
 };
-const page = (css, body) => `<!doctype html><html${modeAttr('system')}><head><meta charset="utf-8"><script>${MODE_SCRIPT}</script><style>${styleSheet()}
+const page = (css, body) => `<!doctype html><html${modeAttr(MODE)}><head><meta charset="utf-8"><script>${MODE_SCRIPT}</script><style>${styleSheet()}
 html,body{margin:0;height:100%;background:var(--bg);color:var(--text)}${css}</style></head><body>${body}</body></html>`;
 
 /**
@@ -347,15 +402,50 @@ const outro = (dir) => card(async (shown) => {
     return [...[0, 1, 0, 1, 0, 1].map((index) => ({ path: shots[index], seconds: 0.55 })), { path: shots[0], seconds: 2.5 }];
 });
 
+/**
+ * The labels as transparent images of the video's width: a pill with the step ("2/4") and the text, in the workbench's font.
+ * @param texts "2/4|Text" or "Text"
+ * @returns the image paths
+ */
+const captionImages = (dir, texts) => card(async (shown) => {
+    await shown.setViewportSize({ width: VIDEO.width, height: LABEL });
+    await shown.setContent(page(`html,body{background:transparent!important}body{display:flex;align-items:flex-start;justify-content:center}
+.pill{display:inline-flex;align-items:center;gap:14px;margin-top:22px;padding:14px 26px;border-radius:999px;border:1px solid var(--line2);
+background:color-mix(in srgb,var(--panel) 94%,transparent);box-shadow:0 8px 28px rgba(0,0,0,.4);font:600 25px/1.2 var(--font);letter-spacing:-.01em}
+.n{font:600 18px/1 var(--font-mono);color:var(--accent-text)}.n:empty{display:none}`, '<div class="pill"><span class="n" id="n"></span><span id="t"></span></div>'));
+    await shown.evaluate(() => globalThis.document.fonts.ready);
+    const images = [];
+    for (const [index, text] of texts.entries()) {
+        const [step, words] = text.includes('|') ? text.split('|') : ['', text];
+        await shown.evaluate(({ n, w }) => { globalThis.document.getElementById('n').textContent = n; globalThis.document.getElementById('t').textContent = w; }, { n: step, w: words });
+        const path = join(dir, `caption-${index}.png`);
+        await shown.screenshot({ path, omitBackground: true });
+        images.push(path);
+    }
+    return images;
+});
+let chapters = 0;
+/**
+ * A chapter's title, centred, for a moment.
+ * @returns frames with their duration
+ */
+const chapter = (dir, title, seconds = 2.2) => card(async (shown) => {
+    await shown.setContent(page('body{display:flex;align-items:center;justify-content:center;text-align:center}h1{margin:0;padding:0 80px;font:600 46px/1.15 var(--font);letter-spacing:-.03em}', `<h1>${title}</h1>`));
+    await shown.evaluate(() => globalThis.document.fonts.ready);
+    chapters += 1;
+    const path = join(dir, `chapter-${chapters}.jpg`);
+    await shown.screenshot({ path, type: 'jpeg', quality: 95 });
+    return [{ path, seconds }];
+});
 /** caw in the project, as the terminal shows it: its plain output (no colours in a pipe). */
 const cawIn = (dir, ...more) => {
-    const done = spawnSync(process.execPath, [BIN, ...more], { cwd: dir, encoding: 'utf8', env: process.env });
-    return { code: done.status, text: `${done.stdout}${done.stderr}`.replace(/\r\n/g, '\n').trimEnd() };
+    const done = spawnSync(process.execPath, [join(repo, 'bin/caw.mjs'), ...more], { cwd: dir, encoding: 'utf8', env: process.env });
+    return `${done.stdout}${done.stderr}`.replace(/\r\n/g, '\n').trimEnd();
 };
 let terminals = 0;
 /**
  * A terminal at the film's size: each command is typed, then its real output shows and stays for `hold` seconds.
- * @param shell [{ command, output, hold }], command as typed (without the prompt), output as text
+ * @param shell [{ command, output, hold }], command as typed (without the prompt), output as text (none: the command stays)
  * @returns frames with their duration
  */
 const terminal = (dir, shell) => card(async (shown) => {
@@ -363,7 +453,7 @@ const terminal = (dir, shell) => card(async (shown) => {
     await shown.setContent(page(`body{display:flex;align-items:center;justify-content:center}
 .term{width:calc(100% - 64px);height:calc(100% - 64px);box-sizing:border-box;border:1px solid var(--line);border-radius:var(--r3);background:var(--panel);box-shadow:var(--shadow-lg);display:flex;flex-direction:column;overflow:hidden}
 .bar{display:flex;gap:7px;padding:11px 14px;border-bottom:1px solid var(--line)}.bar i{width:11px;height:11px;border-radius:50%;background:var(--line2)}
-pre{flex:1;margin:0;padding:16px 20px;font:400 15px/1.5 var(--font-mono);white-space:pre-wrap;overflow:hidden;display:flex;flex-direction:column;justify-content:flex-end}#screen{white-space:pre-wrap}
+pre{flex:1;margin:0;padding:20px 24px 112px;font:400 19px/1.5 var(--font-mono);white-space:pre-wrap;overflow:hidden;display:flex;flex-direction:column;justify-content:flex-end}#screen{white-space:pre-wrap}
 .p{color:var(--accent-text)}.c{color:var(--text)}.o{color:var(--muted)}.k{display:inline-block;width:.6em;height:1.1em;vertical-align:text-bottom;background:var(--accent)}`,
     '<div class="term"><div class="bar"><i></i><i></i><i></i></div><pre><div id="screen"></div></pre></div>'));
     await shown.evaluate(() => globalThis.document.fonts.ready);
@@ -377,16 +467,139 @@ pre{flex:1;margin:0;padding:16px 20px;font:400 15px/1.5 var(--font-mono);white-s
         frames.push({ path, seconds });
     };
     for (const { command, output, hold } of shell) {
-        // Typed in a few strokes, a short pause, then the output.
-        const strokes = 8;
+        // Typed three characters a frame, a short pause, then the output.
+        const strokes = Math.ceil(command.length / 3);
         for (let stroke = 1; stroke <= strokes; stroke += 1) {
             const typed = command.slice(0, Math.ceil((command.length * stroke) / strokes));
-            await shoot(`${done}<span class="p">$ </span><span class="c">${esc(typed)}</span><span class="k"></span>`, 0.07);
+            await shoot(`${done}<span class="p">$ </span><span class="c">${esc(typed)}</span><span class="k"></span>`, 0.04);
+        }
+        if (output === undefined) {
+            await shoot(`${done}<span class="p">$ </span><span class="c">${esc(command)}</span>`, hold);
+            continue;
         }
         await shoot(`${done}<span class="p">$ </span><span class="c">${esc(command)}</span>`, 0.5);
         done += `<span class="p">$ </span><span class="c">${esc(command)}</span>\n<span class="o">${esc(output)}</span>\n\n`;
         await shoot(`${done}<span class="p">$ </span><span class="k"></span>`, hold);
     }
+    return frames;
+});
+
+/**
+ * A generated spec in outline: from its first import, each step with its first line and "…" for the rest, every line at
+ * most 76 characters ("…" where cut).
+ */
+const outline = (spec) => {
+    const lines = spec.replace(/\r\n/g, '\n').trimEnd().split('\n');
+    const kept = [];
+    let inStep = 0;
+    for (const [at, line] of lines.entries()) {
+        if (at < lines.findIndex((text) => text.startsWith('import '))) continue;
+        if (/^\s*await test\.step\(/.test(line)) { inStep = 1; kept.push(line); continue; }
+        if (inStep > 0 && /^\s*\}\);\s*$/.test(line) && line.search(/\S/) === 4) { inStep = 0; kept.push(line); continue; }
+        if (inStep > 0) {
+            if (inStep === 1) kept.push(line);
+            else if (inStep === 2) kept.push(`${line.match(/^\s*/)[0]}…`);
+            inStep += 1;
+            continue;
+        }
+        // The imports together, without the empty line between them.
+        if (line.trim() === '' && kept.at(-1)?.startsWith('import ') && !lines[at + 1]?.startsWith('import ')) { kept.push(line); continue; }
+        if (line.trim() === '' && kept.at(-1)?.startsWith('import ')) continue;
+        kept.push(line);
+    }
+    return kept.map((line) => (line.length > 76 ? `${line.slice(0, 75)}…` : line)).join('\n');
+};
+let codeViews = 0;
+/**
+ * A file as an editor shows it: its path in a tab, line numbers, plain colours for strings, comments and keywords. Lines longer
+ * than the view are cut at its edge. A file taller than the view shows its top, then its end.
+ * @param from the first line shown (1-based)
+ * @returns frames with their duration
+ */
+const codeView = (dir, { file, code, from = 1, numbers = true, hold }) => card(async (shown) => {
+    const esc = (text) => text.replace(/[&<>]/g, (c) => `&#${c.charCodeAt(0)};`);
+    // One pass over each line: comments, strings, then keywords outside them.
+    const tint = (line) => line.split(/(\/\/.*$|"(?:[^"\\]|\\.)*"|'(?:[^'\\]|\\.)*')/).map((part, index) => {
+        if (index % 2 === 1) return `<span class="${part.startsWith('//') ? 'cm' : 'st'}">${esc(part)}</span>`;
+        return esc(part).replace(/\b(import|from|await|async|const|return)\b/g, '<span class="kw">$1</span>').replace(/\b(test(?:\.step|\.use)?)(?=\()/g, '<span class="fn">$1</span>');
+    }).join('');
+    const lines = code.replace(/\r\n/g, '\n').trimEnd().split('\n').slice(from - 1);
+    const rows = lines.map((line, index) => `<div class="ln">${numbers ? `<span class="no">${from + index}</span>` : ''}<span class="tx">${tint(line) || ' '}</span></div>`).join('');
+    await shown.setContent(page(`body{display:flex;align-items:center;justify-content:center}
+.ed{width:calc(100% - 64px);height:calc(100% - 64px);box-sizing:border-box;border:1px solid var(--line);border-radius:var(--r3);background:var(--panel);box-shadow:var(--shadow-lg);display:flex;flex-direction:column;overflow:hidden}
+.tabs{display:flex;align-items:flex-end;gap:7px;padding:8px 14px 0;border-bottom:1px solid var(--line)}.tabs i{width:11px;height:11px;border-radius:50%;background:var(--line2);align-self:center;margin-bottom:8px}
+.tab{margin-left:12px;padding:8px 14px;border:1px solid var(--line);border-bottom:0;border-radius:6px 6px 0 0;background:var(--bg);font:500 14px/1 var(--font-mono);color:var(--text);position:relative;top:1px}
+#code{flex:1;overflow:hidden;padding:16px 0 96px;font:400 16px/1.5 var(--font-mono)}
+.ln{display:flex;white-space:pre}${numbers ? '' : '#code{padding-left:28px}'}.no{flex:none;width:3.2em;padding-right:1.2em;text-align:right;color:var(--faint)}.tx{overflow:hidden;text-overflow:clip}
+.cm{color:var(--faint)}.st{color:var(--pass)}.kw{color:var(--accent-text)}.fn{color:var(--text);font-weight:600}`,
+    `<div class="ed"><div class="tabs"><i></i><i></i><i></i><span class="tab">${esc(file)}</span></div><div id="code">${rows}</div></div>`));
+    await shown.evaluate(() => globalThis.document.fonts.ready);
+    const frames = [];
+    const shoot = async (seconds) => {
+        codeViews += 1;
+        const path = join(dir, `code-${String(codeViews).padStart(3, '0')}.jpg`);
+        await shown.screenshot({ path, type: 'jpeg', quality: 92 });
+        frames.push({ path, seconds });
+    };
+    await shoot(hold);
+    // Taller than the view: its end, held as long.
+    const below = await shown.evaluate(() => { const box = globalThis.document.getElementById('code'); return box.scrollHeight - box.clientHeight; });
+    if (below > 0) {
+        await shown.evaluate(() => { const box = globalThis.document.getElementById('code'); box.scrollTop = box.scrollHeight; });
+        await shoot(hold);
+    }
+    return frames;
+});
+
+let consoles = 0;
+/**
+ * A Claude Code session as a drawn console: the request typed, then each line of what it did, held to be read. The words are
+ * a recorded real session's, shortened; no vendor logo.
+ * @returns frames with their duration
+ */
+const consoleScene = (dir) => card(async (shown) => {
+    const request = 'Reproduce with caw, without a window, then fix it and promote the test: Searching for "home" finds nothing although todos are tagged #home.';
+    const esc = (text) => text.replace(/[&<>]/g, (c) => `&#${c.charCodeAt(0)};`);
+    await shown.setContent(page(`body{display:flex;align-items:center;justify-content:center}
+.term{width:calc(100% - 64px);height:calc(100% - 64px);box-sizing:border-box;border:1px solid var(--line);border-radius:var(--r3);background:var(--panel);box-shadow:var(--shadow-lg);display:flex;flex-direction:column;overflow:hidden}
+.bar{display:flex;align-items:center;gap:7px;padding:11px 14px;border-bottom:1px solid var(--line);font:500 12.5px/1 var(--font);color:var(--muted)}.bar i{width:11px;height:11px;border-radius:50%;background:var(--line2)}.bar b{margin-left:10px;font-weight:500}
+#screen{flex:1;padding:22px 26px 26px;font:400 16.5px/1.55 var(--font-mono);white-space:pre-wrap;overflow:hidden;display:flex;flex-direction:column;justify-content:flex-end;gap:10px}
+.ask{background:var(--panel2);border-radius:6px;padding:8px 12px}.ask .p{color:var(--muted)}.k{display:inline-block;width:.6em;height:1.1em;vertical-align:text-bottom;background:var(--accent)}
+.l{padding-left:1.4em;text-indent:-1.4em}.l::before{content:"● ";color:var(--pass)}.l.c::before{color:var(--text)}.m{color:var(--muted)}.code{color:var(--accent-text)}
+.diff{text-indent:0;margin:2px 0 0 1.4em;border:1px solid var(--line);border-radius:6px;overflow:hidden;font-size:14px}.diff div{padding:2px 10px}.del{background:var(--diff-del)}.add{background:var(--diff-add)}
+.form{border:1px solid var(--accent);border-radius:8px;padding:12px 16px;display:flex;flex-direction:column;gap:6px}.form .h{color:var(--accent-text);font-weight:600}.form .why{color:var(--muted);padding-left:1.6em}
+.form .acts{display:flex;gap:28px;padding-left:1.6em}.form .sel{color:var(--accent-text);font-weight:600}`,
+    '<div class="term"><div class="bar"><i></i><i></i><i></i><b>Claude Code</b></div><div id="screen"></div></div>'));
+    await shown.evaluate(() => globalThis.document.fonts.ready);
+    const frames = [];
+    const show = async (html, seconds) => {
+        await shown.evaluate((text) => { globalThis.document.getElementById('screen').innerHTML = text; }, html);
+        consoles += 1;
+        const path = join(dir, `console-${String(consoles).padStart(4, '0')}.jpg`);
+        await shown.screenshot({ path, type: 'jpeg', quality: 92 });
+        frames.push({ path, seconds });
+    };
+    const ask = (typed, cursor) => `<div class="ask"><span class="p">❯ </span>${esc(typed)}${cursor ? '<span class="k"></span>' : ''}</div>`;
+    const lines = [];
+    const say = (html) => lines.push(`<div class="l">${html}</div>`);
+    const screen = () => ask(request, false) + lines.join('');
+    await show(ask('', true), 0.6);
+    for (let at = 3; at < request.length + 3; at += 3) await show(ask(request.slice(0, at), true), 0.04);
+    await show(screen(), 1.8);
+    say('Reproduced; cause at <span class="code">server.mjs:199</span> (title only).');
+    await show(screen(), 1.8);
+    say('Red is proven. Now fixing the app: search should match the tag too.');
+    await show(screen(), 1.8);
+    say(`Update(<span class="code">server.mjs</span>)<div class="diff"><div class="del">199 − todos.filter((t) =&gt; t.title.toLowerCase().includes(q))</div><div class="add">199 + todos.filter((t) =&gt; t.title.toLowerCase().includes(q) || t.tag.includes(q.replace(/^#/, '')))</div></div>`);
+    await show(screen(), 2.6);
+    say('Green. Promoting (caw will ask for your approval).');
+    await show(screen(), 1.4);
+    const form = (box, focus) => `<div class="form"><div class="h">MCP server "caw" requests your input</div><div class="m">caw run bug-searching-for-home… on local with --promote: if it passes and so does every other test there, it becomes a regression test in caw/tests with a fix report.</div><div>${box ? '✔' : '❯'} Yes: Adopt ${box ? '☒' : '☐'}</div><div class="why">Only you decide this; the agent cannot answer this form.</div><div class="acts"><span class="${focus ? 'sel' : ''}">${focus ? '❯ ' : ''}Accept</span><span>Decline</span></div></div>`;
+    await show(screen() + form(false, false), 1.8);
+    await show(screen() + form(true, false), 0.9);
+    await show(screen() + form(true, true), 1.4);
+    say('The search bug is fixed and its test is promoted.<div class="m">- Proof: the draft test failed before the fix and passes after it. The existing first-errand test also passes.<br>- Promoted: the test now lives in caw/tests, with its fix report.</div>');
+    await show(screen(), 4.5);
     return frames;
 });
 
@@ -478,19 +691,63 @@ const flows = {
             }),
         });
     },
-    // caw reproduce: the agent alone walks a bug report; the end card with the verdict.
-    reproduce: async (p, { windows, shot }) => {
-        await reproduce(p.dir, ['Searching for "home" finds nothing although todos are tagged #home.', ...ENV, ...LOCAL], {
+    // caw reproduce: the agent walks the bug report; "Create test and fix" records the draft red, the agent's fix is applied,
+    // the draft is tested again green and adopted. Windows: the verdict, the recording, the check run with the fix, the green run.
+    reproduce: async (p, { cam, windows, shot }) => {
+        const report = 'Searching for "home" finds nothing although todos are tagged #home.';
+        const restarts = [];
+        const filming = cam.dir !== undefined;
+        if (filming) {
+            await cam.insert(await chapter(cam.dir, 'From a bug report to a regression test', 2.5));
+            cam.caption('1/4|Report a bug');
+            await cam.insert(await terminal(cam.dir, [{ command: `npx caw reproduce "${report}"`, hold: 1.8 }]));
+        }
+        await reproduce(p.dir, [report, ...ENV, ...LOCAL], {
             interactive: true,
-            ...agent({ run: 'reproduce' }),
-            onChatOpen: windows(async (chat) => {
+            ...agent({ run: 'reproduce', advise: 'fix-search' }),
+            onChatOpen: windows(async (chat, which) => {
                 const bench = benchOf(chat);
-                await chat.locator('#next.on').waitFor({ timeout: AGENT_MS });
-                await sleep(3000);
-                await shot('reproduce', bench);
-                await bench.close();
+                if (which === 1) {
+                    // The agent at work, briefly; then its verdict, held.
+                    await cam.follow(bench);
+                    await sleep(2500);
+                    await cam.hold(bench);
+                    await chat.locator('#choices button', { hasText: 'Create test and fix' }).waitFor({ timeout: AGENT_MS });
+                    await sleep(800);
+                    if (filming) cam.caption('1/4|Reproduced, with its cause');
+                    await cam.freeze(bench, 4, 3.5);
+                    await shot('reproduce', bench);
+                    await choose(chat, 'Create test and fix');
+                    return;
+                }
+                if (which === 3) {
+                    // The check run red at the step, held; then the agent fixes it.
+                    restarts.push(p.watch());
+                    await bench.locator('#flow [aria-current=step]', { hasText: /^\s*3\s*Fix\s*$/ }).waitFor({ timeout: AGENT_MS });
+                    await sleep(600);
+                    if (filming) cam.caption('2/4|A test that fails on the bug');
+                    await cam.freeze(bench, 3.5, 2.5);
+                    return;
+                }
+                if (which === 4) {
+                    // Tested again: green, the change on the card; adopted after the other tests.
+                    await cam.follow(bench);
+                    await sleep(2000);
+                    await cam.hold(bench);
+                    await chat.locator('#choices button', { hasText: /^Adopt$/ }).waitFor({ timeout: AGENT_MS });
+                    await sleep(800);
+                    if (filming) cam.caption('3/4|Fixed: the same test passes');
+                    await cam.freeze(bench, 4.5, 4);
+                    await choose(chat, 'Adopt');
+                    await bench.locator('#flow li.done').nth(4).waitFor({ timeout: AGENT_MS });
+                    await sleep(800);
+                    if (filming) cam.caption('4/4|Kept as a regression test');
+                    await cam.freeze(bench, 3.5, 3);
+                    await bench.close();
+                }
             }),
         });
+        await Promise.all(restarts.map((restarted) => restarted().catch(() => {})));
     },
     // A new test described in the chat: the plan, approved, the agent records, the check run, adopted. Short: the agent's
     // recording is cut after its start.
@@ -534,22 +791,66 @@ const flows = {
             }),
         });
     },
-    // caw audit against the commit the copy started from: the check S4 got instead of the one it had.
-    audit: async (p, { cam }) => {
-        const audit = cawIn(p.dir, 'audit', 'main');
-        await cam.insert(await terminal(cam.dir ?? out, [{ command: 'npx caw audit main', output: audit.text, hold: 3.5 }]));
-    },
-    // The regression again, in CI: the failed step typed by caw's assessment in JUnit.
-    ci: async (p, { cam }) => {
-        await p.restart(BREAK);
-        const ci = cawIn(p.dir, 'run', '--all', ...ENV, '--headless', '--report', 'junit=out/caw.xml');
-        const xml = existsSync(join(p.dir, 'out/caw.xml')) ? readFileSync(join(p.dir, 'out/caw.xml'), 'utf8') : '';
-        const typed = xml.split('\n').filter((line) => line.includes('<failure')).map((line) => line.trim()).join('\n');
-        await p.restart();
-        await cam.insert(await terminal(cam.dir ?? out, [
-            { command: 'npx caw run --all --env local --headless --report junit=out/caw.xml', output: ci.text, hold: 1 },
-            { command: 'grep "<failure" out/caw.xml', output: typed || '(no failure in out/caw.xml)', hold: 3.5 },
-        ]));
+    // The second video: a test described in the chat, its plan approved, recorded once by the agent, adopted; then replayed
+    // without AI in the terminal and exported as a Playwright test.
+    e2e: async (p, { cam, windows }) => {
+        const id = 'morning-errand';
+        rmSync(join(p.dir, `caw/tests/${id}.yaml`), { force: true });
+        await cam.insert(await chapter(cam.dir, 'Plain-language tests, replayed without AI', 2.5));
+        await record(p.dir, [id, ...ENV, ...LOCAL], {
+            interactive: true,
+            ...agent({ run: 'demo' }),
+            onChatOpen: windows(async (chat, which) => {
+                const bench = benchOf(chat);
+                if (which === 1) {
+                    // Described in the chat, typed as a person types, then held.
+                    await stateOf(chat, 'choosing');
+                    await choose(chat, 'Describe it');
+                    await stateOf(chat, 'describing');
+                    cam.caption('1/4|Describe a test');
+                    await cam.follow(bench);
+                    await sleep(400);
+                    await chat.locator('#input').pressSequentially('Add "Feed the raven" tagged #home for tomorrow, find it and tick it off.', { delay: 30 });
+                    await cam.freeze(bench, 2);
+                    await chat.locator('#input').press('Enter');
+                    await sleep(500);
+                    await chat.locator('#toggle').click();
+                } else if (which === 2) {
+                    // The agent's plan, held; approved, the recording starts.
+                    await stateOf(chat, 'planning');
+                    await sleep(1500);
+                    cam.caption('2/4|Approve the plan');
+                    await cam.freeze(bench, 4.5, 4);
+                    await chat.locator('#approve').click();
+                    await cam.follow(bench);
+                    await sleep(3000);
+                    await cam.hold(bench);
+                } else {
+                    // The check run passed: the proven test, held, then adopted.
+                    await chat.locator('#choices button.primary').waitFor({ timeout: AGENT_MS });
+                    await sleep(800);
+                    cam.caption('3/4|Recorded once, checked');
+                    await cam.freeze(bench, 3.5, 3);
+                    await chat.locator('#choices button.primary').click();
+                    await sleep(1200);
+                }
+            }),
+        });
+        await settled();
+        // Replayed without AI, then exported: the commands' real output.
+        // The terminal shows the filter it applies, as grep would.
+        const grep = (text, pattern) => text.split('\n').filter((line) => pattern.test(line)).join('\n');
+        const replayed = grep(cawIn(p.dir, 'run', id, ...ENV, '--headless'), /check S\d|: pass|: fail/);
+        cam.caption('4/4|Replayed without AI');
+        await cam.insert(await terminal(cam.dir, [{ command: `npx caw run ${id} --env local --headless | grep -E "check S|: pass"`, output: replayed, hold: 4 }]), 3.5);
+        const exported = cawIn(p.dir, 'export', id, ...ENV);
+        const spec = readFileSync(join(p.dir, `caw/export/playwright/${id}.spec.mjs`), 'utf8');
+        cam.caption('Export to Playwright');
+        await cam.insert(await terminal(cam.dir, [{ command: `npx caw export ${id} --env local`, output: exported, hold: 2.5 }]));
+        // The exported test in outline, on one screen: its imports, the test and every step with its first line; the rest
+        // of a step as "…", long lines cut with "…". Without line numbers, since lines are left out.
+        await cam.insert(await codeView(cam.dir, { file: `caw/export/playwright/${id}.spec.mjs`, code: outline(spec), numbers: false, hold: 6 }), 4);
+        cam.caption(null);
     },
     // The F1 dialog with the example's test and its steps.
     states: async (p, { windows, shot }) => {
@@ -576,7 +877,7 @@ const play = async (name, p, cam, shots = new Set()) => {
     const windows = (handler) => async (chat) => {
         window += 1;
         const which = window;
-        await cam.follow(benchOf(chat));
+        await cam.fit(benchOf(chat));
         background((opened) => handler(opened, which))(chat);
     };
     const shot = async (id, bench) => { if (shots.has(id)) await still(bench, id); };
@@ -611,12 +912,22 @@ const wanted = scene === 'all' || scene === 'stills' ? Object.keys(STILLS) : Obj
 for (const name of [...new Set(wanted.map((id) => STILLS[id]))]) {
     await inProject({}, (p) => play(name, p, NO_FILM, new Set(wanted.filter((id) => STILLS[id] === name))));
 }
-// The video: one camera across its parts, in one project that they build on.
+// The video: one camera across the use case, in a Git repository (the green card shows the changed line from git).
 if (scene === 'all' || scene === 'main') {
     await inProject({ git: true }, async (p) => {
         const camera = film('demo');
-        for (const name of PARTS.filter((part) => parts.includes(part))) await play(name, p, camera);
+        await play('reproduce', p, camera);
+        camera.caption(null);
+        await camera.insert(await chapter(camera.dir, 'Or just ask your Claude Code session', 2.5));
+        await camera.insert(await consoleScene(camera.dir));
         console.log(`demo: ${await camera.stop()} frames`);
+    });
+}
+if (scene === 'all' || scene === 'e2e') {
+    await inProject({}, async (p) => {
+        const camera = film('record');
+        await play('e2e', p, camera);
+        console.log(`record: ${await camera.stop()} frames`);
     });
 }
 console.log(`frames and stills: ${out}${readdirSync(out).length === 0 ? ' (empty)' : ''}`);
