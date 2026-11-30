@@ -216,7 +216,7 @@ A test that ends in [pending steps](test-files.md#pending-steps) (written, not r
 | `--start` | As for `record`. |
 | `--reset`, `--no-reset` | The environment's `reset` runs once before the first writing test; `--reset` before the first test, `--no-reset` never. |
 | `--explain` | On errors or warnings the agent explains the cause without being asked. Costs tokens. |
-| `--no-chat` | Visible window, no chat, no agent. Like CI. |
+| `--no-chat` | Visible window, no chat, no agent. Like CI. The page gets the recorded viewport. |
 | `--headless` | No window, no chat. The recorded viewport (else 1920×1080). |
 | `--learn` | In CI: learn missing baselines and effects from passed steps, as every run outside CI does anyway. Effects count in `.caw/learning` until they freeze; one job alone never freezes them, so keep that folder between jobs (a CI cache) if CI is to learn them. |
 | `--strict` | Pending steps fail the run with exit 4 instead of passing without them, e.g. for a release pipeline. |

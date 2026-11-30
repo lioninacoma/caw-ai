@@ -656,8 +656,9 @@ const HEADLESS_VIEWPORT = { width: 1920, height: 1080 };
  * @param headless    no visible window, in Chrome's new headless mode: same engine, same host lock
  * @param insecureTls skip certificate checks, for internal environments with their own CA (config `insecureTls`)
  * @param launch      from browserLaunch: channel or executablePath, chromiumSandbox
+ * @param embedded    the workbench is the window and scales the app frame itself; the page keeps the window's size
  */
-const launchChrome = async (profileDir, lock, { headless = false, insecureTls = false, httpCredentials, launch = { channel: 'chrome', chromiumSandbox: true }, region, ownSignals = false } = {}) => {
+const launchChrome = async (profileDir, lock, { headless = false, embedded = false, insecureTls = false, httpCredentials, launch = { channel: 'chrome', chromiumSandbox: true }, region, ownSignals = false } = {}) => {
     quietProfile(profileDir);
     // Before every launch: recordings may use the extjs= selector engine (a no-op without Ext).
     await registerEngines();
@@ -676,8 +677,10 @@ const launchChrome = async (profileDir, lock, { headless = false, insecureTls = 
             // Language and time zone of the recording, so dates, numbers and translations look the same on every machine.
             ...(region?.locale === undefined ? {} : { locale: region.locale }),
             ...(region?.timezone === undefined ? {} : { timezoneId: region.timezone }),
-            // Headless: the recorded (or configured) size. A window keeps its own size; the workbench scales the app frame (OPEN-15).
-            viewport: headless ? region?.viewport ?? HEADLESS_VIEWPORT : null,
+            // The recorded (or configured) size, headless or in a window without the workbench (--no-chat, the regression tests after a
+            // fix): a maximised window would change the layout. In the workbench the page keeps its size, the workbench scales the app
+            // frame (OPEN-15). Without a recorded size a window keeps its own.
+            viewport: embedded ? null : region?.viewport ?? (headless ? HEADLESS_VIEWPORT : null),
             // No emulation: the page follows the system like in any Chrome. Otherwise Playwright pins it to light, and opening the
             // DevTools would drop that and switch everything to dark mode mid-run.
             colorScheme: null,
@@ -1012,7 +1015,7 @@ export const openBrowserSession = async (spec) => {
                 : credentials?.gate === undefined ? undefined : { ...credentials.gate, origin };
             // With Claude attached (spec.reach), the browser reaches only those hosts, plus the overlay's dev servers.
             const reach = spec.reach === undefined ? undefined : [...spec.reach, ...(overlay?.devServers ?? []).map((server) => new URL(server).hostname)];
-            raw = await launchChrome(dir, { navigation: hosts, blocked: blockedHosts(config, resolved.name), reach, onBlocked: (event) => blockedSink(event) }, { headless: spec.headless === true, insecureTls: resolved.insecureTls === true, httpCredentials, launch: browserLaunch(config), region, ownSignals: true });
+            raw = await launchChrome(dir, { navigation: hosts, blocked: blockedHosts(config, resolved.name), reach, onBlocked: (event) => blockedSink(event) }, { headless: spec.headless === true, embedded: spec.embed === true, insecureTls: resolved.insecureTls === true, httpCredentials, launch: browserLaunch(config), region, ownSignals: true });
             raw.on('close', closedSignal);
             // Chrome runs: whatever fails from here (sign-in, a session file) is not a launch problem and keeps its own message.
             try {

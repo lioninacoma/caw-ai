@@ -217,7 +217,7 @@ Ein Test, der mit [offenen Schritten](test-files.de.md#offene-schritte) endet (g
 | `--start` | Wie bei `record`. |
 | `--reset`, `--no-reset` | Der `reset` der Umgebung läuft einmal vor dem ersten schreibenden Test; `--reset` vor dem ersten Test, `--no-reset` nie. |
 | `--explain` | Bei Fehlern oder Warnungen erklärt der Agent die Ursache ungefragt. Kostet Token. |
-| `--no-chat` | Sichtbares Fenster, kein Chat, kein Agent. Wie in der CI. |
+| `--no-chat` | Sichtbares Fenster, kein Chat, kein Agent. Wie in der CI. Die Seite bekommt die aufgenommene Größe. |
 | `--headless` | Kein Fenster, kein Chat. In der aufgenommenen Größe (sonst 1920×1080). |
 | `--learn` | In CI: fehlende Vergleichswerte und Effekte bestandener Schritte lernen, wie es jeder Lauf außerhalb von CI ohnehin tut. Effekte zählen in `.caw/learning`, bis sie eingefroren sind; ein Job allein friert sie nie ein, darum den Ordner zwischen den Jobs erhalten (ein CI-Cache), wenn CI sie lernen soll. |
 | `--delta`, `--ref` | Wie bei `record`, mit einem Test. |

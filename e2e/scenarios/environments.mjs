@@ -754,7 +754,7 @@ scenario('U3', 'Popups and new tabs on the app host: target=_blank and window.op
     print('     to a foreign host: blocked (D4)');
 });
 
-scenario('U6', 'Viewport: headless replay uses the recorded 600×800 and takes the hamburger path; browser.viewport overrides; the workbench pins the app frame', spa, async () => {
+scenario('U6', 'Viewport: headless replay and a window without the workbench use the recorded 600×800 and take the hamburger path; browser.viewport overrides; the workbench pins the app frame', spa, async () => {
     actionConfig();
     writeSpaTest(root, 'nav-small');
     const small = await go(['nav-small', '--env', 'extra']);
@@ -763,6 +763,9 @@ scenario('U6', 'Viewport: headless replay uses the recorded 600×800 and takes t
     const wide = await go(['nav-small', '--env', 'extra']);
     verify('browser.viewport 1280 overrides: no Menu button, the step fails', wide.exit === 1, `${shown(wide)} ${failNote('nav-small')}`);
     actionConfig();
+    // A visible window without the workbench is maximised; the page still gets the recorded size, as for the regression tests after a fix.
+    const windowed = await callWith({ CI: '' }, () => run(root, ['nav-small', '--env', 'extra', '--no-chat', '--step-timeout', '5s'], { interactive: true }));
+    verify('in a window without the workbench (--no-chat) the recorded 600×800 holds: Menu path, the run passes', windowed.value.exit === 0, `${shown(windowed.value)}${failNote('nav-small')}`);
     quietTokens();
     let frame = '';
     const watcher = humans(async (chat) => {
