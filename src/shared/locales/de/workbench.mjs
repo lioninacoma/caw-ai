@@ -48,6 +48,7 @@ export default {
     'workbench.set.languageHint': 'Werkbank, Chat und Bericht. Festgelegt mit CAW_LANG oder "language" in prefs.json; ohne beides folgt sie dem Projekt, dann dem System.',
     'workbench.set.stepsPanel': 'Schrittliste',
     'workbench.set.chatPanel': 'Chat',
+    'workbench.set.autoClose': 'Fenster nach einem Lauf von selbst schließen',
     'workbench.set.panelHint': 'Offen, wenn ein Lauf beginnt.',
     'workbench.set.token': 'Fragen, bevor {agent} Token verbraucht',
     'workbench.set.tokenHint': '„Nicht mehr fragen“ im Hinweis schaltet es aus; tokenNotice aus prefs.json zu entfernen bringt ihn zurück. Die Werkbank kann es nicht ändern: Sie teilt ihren Ursprung mit der getesteten Anwendung.',

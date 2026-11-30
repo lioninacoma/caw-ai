@@ -46,15 +46,17 @@ test('prefs: mode is system, light or dark; an old theme pref is ignored', (t) =
 
 test('prefs: the workbench page sets only cosmetic keys, never tokenNotice', (t) => {
     const { env } = home(t);
-    assert.deepEqual(PAGE_PREFS, ['animations', 'steps', 'chat', 'mode']);
+    assert.deepEqual(PAGE_PREFS, ['animations', 'steps', 'chat', 'mode', 'autoClose']);
     writePagePref('animations', 'off', env);
     writePagePref('steps', 'closed', env);
     writePagePref('mode', 'system', env);
+    // Closing the window after a run: harmless for the application to set, it only keeps the window open.
+    writePagePref('autoClose', 'off', env);
     assert.throws(() => writePagePref('tokenNotice', 'off', env), /cannot be changed from the page/);
     assert.throws(() => writePagePref('tokenNotice', null, env), /cannot be changed from the page/);
     assert.throws(() => writePagePref('theme', 'studio', env), /cannot be changed from the page/);
     assert.throws(() => writePagePref('chat', 'gone', env), /Unknown setting/);
-    assert.deepEqual(readPrefs(env), { animations: 'off', steps: 'closed', mode: 'system' });
+    assert.deepEqual(readPrefs(env), { animations: 'off', steps: 'closed', mode: 'system', autoClose: 'off' });
     // The host itself (token-gate) still may.
     writePref('tokenNotice', 'off', env);
     assert.equal(readPrefs(env).tokenNotice, 'off');

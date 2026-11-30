@@ -1427,7 +1427,7 @@ ${text}`) ?? 0;
             const kind = reproduce !== undefined ? 'reproduce' : verdict.status === 'pass' ? 'pass' : 'fail';
             const repro = verdict.reproduce;
             const reproduced = reproduce === undefined ? {} : { reproduce: { bug: repro?.bug, observed: repro?.observed, expected: repro?.expected, cause: repro?.cause, readOnly: repro?.writable === false } };
-            await chat.finished?.({ report: join(runDir, 'report.md'), shown: posix.join(relativeRun, 'report.md'), text, command, adopt: reproduce !== undefined && draft !== undefined, kind, ...reproduced });
+            await chat.finished?.({ report: join(runDir, 'report.md'), shown: posix.join(relativeRun, 'report.md'), lang: teamLanguage(config), text, command, adopt: reproduce !== undefined && draft !== undefined, kind, ...reproduced });
             // The window changes: chat and terminal say so before it closes. Headless no window opens: the next run follows.
             if (after.next !== undefined) {
                 const line = headless ? t(`run.nextHeadless.${after.next}`) : t('run.newWindow', { what: t(`run.newWindow.${after.next}`) });
@@ -1441,7 +1441,7 @@ ${text}`) ?? 0;
         // After the last decision the window does not just vanish: it stays open briefly, the human can close it.
         // Without a chat (CI, --no-chat, headless) nothing waits here.
         if (!developing && !handing && after.next === undefined && chat !== null && alive && !headless && chat.linger !== undefined) {
-            await Promise.race([chat.linger(LINGER_MS), session.closed, aborted]);
+            await Promise.race([chat.linger(readPrefs().autoClose === 'off' ? null : LINGER_MS), session.closed, aborted]);
         }
         if (handing) {
             // What the session had noted when the window became the human's: whatever comes later goes into the report on closing.

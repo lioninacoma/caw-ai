@@ -25,7 +25,7 @@ export const modeOf = (pref) => (MODES.includes(pref) ? pref : 'system');
 export const TOKENS = {
     light: {
         bg: '#F7F8F8', panel: '#FFFFFF', panel2: '#F2F4F4', sunk: '#F7F8F8', line: '#E5E8E9', line2: '#D4D8DA',
-        text: '#0E1112', muted: '#5D6568', faint: '#899194',
+        text: '#0E1112', muted: '#5D6568', faint: '#697174',
         accent: '#0891B2', 'accent-text': '#0E7490', 'accent-soft': '#E3F6FA', 'on-accent': '#FFFFFF',
         prim: '#0E1112', 'prim-hi': '#2A3033', 'on-prim': '#FFFFFF',
         pass: '#18794E', 'pass-soft': '#E8F7EE', fail: '#CD2B31', 'fail-soft': '#FDECEC', warn: '#9E5000', 'warn-soft': '#FFF3DA',
@@ -38,7 +38,7 @@ export const TOKENS = {
     },
     dark: {
         bg: '#0A0C0D', panel: '#0F1213', panel2: '#171B1C', sunk: '#0A0C0D', line: '#22282A', line2: '#323A3C',
-        text: '#ECEFF0', muted: '#9AA3A6', faint: '#677174',
+        text: '#ECEFF0', muted: '#9AA3A6', faint: '#7C8487',
         accent: '#22D3EE', 'accent-text': '#5EE0F2', 'accent-soft': 'rgba(34,211,238,.11)', 'on-accent': '#04191D',
         prim: '#ECEFF0', 'prim-hi': '#FFFFFF', 'on-prim': '#0A0C0D',
         pass: '#3DD68C', 'pass-soft': 'rgba(61,214,140,.11)', fail: '#FF6B70', 'fail-soft': 'rgba(255,99,105,.11)', warn: '#F5B83D', 'warn-soft': 'rgba(245,184,61,.11)',

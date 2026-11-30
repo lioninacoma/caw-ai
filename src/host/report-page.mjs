@@ -297,16 +297,17 @@ export const imagesIn = (dir) => (href) => {
 
 // A click on a thumbnail shows the screenshot large; Esc or a click closes it.
 const VIEWER = `document.addEventListener('click',(event)=>{const shot=event.target.closest('.shot');const view=document.getElementById('view');
-if(shot){view.querySelector('img').src=shot.dataset.full;view.showModal();}else if(event.target.closest('#view'))view.close();});`;
+if(shot){const img=view.querySelector('img');img.src=shot.dataset.full;img.alt=shot.getAttribute('aria-label')??'';view.showModal();}else if(event.target.closest('#view'))view.close();});`;
 
 /**
  * The whole page.
  * @param mode the personal mode pref (system, light or dark)
  * @param dir  the run folder: screenshots the report links are shown from there
+ * @param lang the language the report is written in (the team language); the page's own labels follow the UI language
  */
-export const reportPage = ({ markdown, path = '', mode = readPrefs().mode, dir }) => {
+export const reportPage = ({ markdown, path = '', mode = readPrefs().mode, dir, lang = language() }) => {
     const title = t('workbench.report.title');
-    return `<!doctype html><html lang="${language()}"${modeAttr(mode)}><head><meta charset="utf-8"><title>caw · ${escape(title)}</title><script>${MODE_SCRIPT}</script>${FAVICON}<style>
+    return `<!doctype html><html lang="${escape(lang)}"${modeAttr(mode)}><head><meta charset="utf-8"><title>caw · ${escape(title)}</title><script>${MODE_SCRIPT}</script>${FAVICON}<style>
 ${styleSheet()}
 html{background:var(--bg)}
 body{margin:0;color:var(--text);font-size:13.5px;line-height:1.55}

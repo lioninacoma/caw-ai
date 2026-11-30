@@ -94,3 +94,10 @@ test('reportPage: the mode, the escaped path, fonts inline and no foreign host',
     assert.doesNotMatch(html, /https?:\/\/(?!www\.w3\.org\/2000\/svg)/);
     assert.match(reportPage({ markdown: '', mode: 'nonsense' }), /data-pref="system"/);
 });
+
+test('reportPage: the page is marked in the report\'s language, the enlarged screenshot is named like its thumbnail', () => {
+    const page = inLanguage('de', () => reportPage({ markdown: '# Report\n', mode: 'system', lang: 'en' }));
+    assert.match(page, /^<!doctype html><html lang="en"/);
+    assert.match(page, /img\.alt=shot\.getAttribute\('aria-label'\)/);
+    assert.match(inLanguage('de', () => reportPage({ markdown: '# Bericht\n', mode: 'system' })), /^<!doctype html><html lang="de"/, 'without a language: the UI language');
+});

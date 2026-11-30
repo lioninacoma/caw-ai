@@ -677,13 +677,12 @@ body.flow:not(:has(#card:not(:empty))):is([data-state=running],[data-state=pausi
 /* More: the other options of a card, a menu under the row. */
 .more{position:static}.more .btn .i{width:14px;height:14px}
 .more .pop{position:absolute;right:0;top:calc(100% + 6px);z-index:30;min-width:min(220px,100%);max-width:min(320px,100%)}
-.more .pop-i{display:block;white-space:normal;line-height:1.35;font-size:12.5px}.more .pop-i:focus{outline:none;background:var(--accent-soft)}
+.more .pop-i{display:block;white-space:normal;line-height:1.35;font-size:12.5px}.more .pop-i:focus{outline:none;background:var(--accent-soft)}.more .pop-i:focus-visible{outline:2px solid var(--accent);outline-offset:-2px}
 .more .pop-i.sure{background:var(--fail);color:var(--on-accent)}
 #nextActs .more .pop{top:auto;bottom:calc(100% + 6px)}
 /* The end card after the run; with a final card above it, only its command and buttons. */
 #next{display:none;flex-direction:column;gap:12px;overflow:visible}[data-state=closed] #next.on{display:flex}
 #next.merged #nextHead,#next.merged #nextText{display:none}
-#stays{display:flex;align-items:center;gap:6px;margin:0;font-size:12px;color:var(--muted)}#stays[hidden]{display:none}#stays .i{width:13px;height:13px}
 #next[data-kind=pass] #nextIcon .i{color:var(--pass)}#next[data-kind=fail] #nextIcon .i{color:var(--fail)}#next[data-kind=reproduce] #nextIcon .i{color:var(--warn)}
 #nextIcon{display:inline-grid}#nextIcon:empty{display:none}
 #nextText{color:var(--muted)}#nextText:empty,#nextRepro:empty{display:none}#nextRepro{display:flex;flex-direction:column;gap:10px}
@@ -704,7 +703,7 @@ footer{flex:none;position:relative;display:flex;flex-direction:column;gap:10px;p
 #ask{display:flex;flex-direction:column;gap:5px}
 #inputLabel{font-size:12px;color:var(--muted)}
 form{position:relative;display:flex;flex-direction:column;gap:8px;margin:0;padding:8px 10px;border-radius:var(--r2);background:var(--panel);border:1px solid var(--line2)}
-form:focus-within{border-color:var(--accent);box-shadow:0 0 0 3px var(--accent-soft)}form:has(textarea:disabled){opacity:.75}
+form:focus-within{border-color:var(--accent);box-shadow:0 0 0 1px var(--accent)}form:has(textarea:disabled){opacity:.75}
 :is([data-state=handing],[data-state=choosing],[data-state=deciding],[data-state=reviewing],[data-state=verifying],[data-state=testing],[data-state=preparing],[data-state=advising]) #ask{display:none}
 [data-state=closed] #ask{opacity:.7}.stopping #ask,.stopping #choices{opacity:.55;pointer-events:none}
 .inp-row{display:flex;align-items:flex-end;gap:8px;min-width:0}
@@ -745,13 +744,13 @@ details.activity li{overflow-wrap:anywhere}
 .activity li small.items{display:block;color:var(--faint);font-size:11px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 @media (prefers-reduced-motion:reduce){*{scroll-behavior:auto!important}}
 </style></head><body data-state="running">
-<main id="now" aria-live="polite"><div id="card"></div><div id="thread"></div><div id="thinking" aria-hidden="true">${ICON.loader}<span>${t('chat.page.thinking')}</span></div>
+<main id="now"><div id="card"></div><div id="thread"></div><div id="thinking" aria-hidden="true">${ICON.loader}<span>${t('chat.page.thinking')}</span></div>
 <section id="work" aria-labelledby="workLabel"><h2 id="workLabel"></h2><p id="status" role="status" aria-live="polite"></p><ol id="lines"></ol></section>
 <div id="choices"></div>
 <button id="toggle" type="button" class="lnk"><span class="tic"></span><span id="toggleText"></span><kbd class="key" aria-hidden="true"></kbd></button>
 <div id="cancel"><button id="abort" class="btn btn-s btn-sm" type="button" title="${t('chat.page.abortTitle')}">${t('chat.page.abort')}</button><button id="abortNo" class="btn btn-s btn-sm" type="button" hidden>${t('chat.page.no')}</button></div>
 <div id="next" class="card" role="region" aria-label="${t('chat.page.nextStep')}"><strong id="nextHead"><span id="nextIcon"></span><span id="nextTitle">${t('chat.page.nextStep')}</span></strong><p id="nextText"></p><div id="nextRepro"></div><div class="cmd" id="nextCmd"></div>
-<div class="acts" id="nextActs"><button id="closeWindow" type="button" class="btn btn-s" hidden></button><button id="report" type="button" class="btn btn-s">${t('chat.page.openReport')}</button></div><p id="stays" hidden>${icon('clock')}<span>${t('chat.page.stays')}</span></p></div></main>
+<div class="acts" id="nextActs"><button id="closeWindow" type="button" class="btn btn-s" hidden></button><button id="report" type="button" class="btn btn-s">${t('chat.page.openReport')}</button></div></div></main>
 <footer><p id="pickNote" hidden>${t('chat.page.picking')}</p>
 <button id="histBtn" type="button" aria-haspopup="dialog" aria-expanded="false" aria-controls="history"><span class="hb">${t('chat.page.history')} <span id="histCount"></span></span>${icon('chev-r')}</button>
 <div id="ask"><label id="inputLabel" for="input"></label><form id="form"><div id="slash" class="pop" role="listbox" aria-label="${t('chat.page.commands')}" hidden><div class="pop-h">${t('chat.page.commands')}</div>${slash}<div id="slashEmpty" hidden>${t('chat.page.noCommand')}</div></div>
@@ -953,7 +952,7 @@ window.addMessage=(who,text,about,at,past)=>{
   if(who==='starting'&&starting&&!past)return;
   total+=1;
   if(who==='activity'){
-    if(group===null){const li=el('li','h-act');const details=el('details','activity live');details.setAttribute('aria-live','off');const summary=el('summary');const mark=el('span','mk');mark.append(ic('chev','chev'));const count=el('span','count');const latest=el('span','latest');summary.append(mark,count,latest);const ol=el('ol');details.append(summary,ol);li.append(details);group={details,count,latest,list:ol,total:0};toHist(li);}
+    if(group===null){const li=el('li','h-act');const details=el('details','activity live');const summary=el('summary');const mark=el('span','mk');mark.append(ic('chev','chev'));const count=el('span','count');const latest=el('span','latest');summary.append(mark,count,latest);const ol=el('ol');details.append(summary,ol);li.append(details);group={details,count,latest,list:ol,total:0};toHist(li);}
     const merging=about?.merge===true&&group.list.lastElementChild!==null;const li=merging?group.list.lastElementChild:el('li');li.replaceChildren(el('span','',text));if(Array.isArray(about?.items)&&about.items.length>1)li.append(el('small','items',about.items.join(' · ')));if(typeof about?.raw==='string')li.title=about.raw;if(!merging)group.list.append(li);else total-=1;group.total+=1;group.count.textContent=group.total===1?T['chat.page.oneAction']:fill('chat.page.actions',{n:group.total});group.latest.textContent=text;
     if(!past){started();workLine(text,merging);}count();return;}
   endGroup();
@@ -1005,11 +1004,11 @@ report.addEventListener('click',()=>{closeMenus();send('report','');});
 // After the last decision the window stays open briefly: the human sees the result and closes it, otherwise it closes on timeout.
 let lingerTimer=0;
 closeWindow.addEventListener('click',()=>{closeMenus();clearInterval(lingerTimer);closeWindow.disabled=true;send('close');});
-// A click into the input while the window counts down: the person stays, the countdown stops for good.
-const stay=()=>{if(lingerTimer===0||closeWindow.disabled)return;clearInterval(lingerTimer);lingerTimer=0;closeWindow.textContent=T['chat.page.closeNow'];$('stays').hidden=false;send('stay');};
-input.addEventListener('pointerdown',stay);input.addEventListener('focus',stay);
-window.linger=(seconds)=>{let left=seconds;const paint=()=>{closeWindow.textContent=fill('chat.page.closeIn',{n:left});};closeWindow.hidden=false;closeWindow.disabled=false;paint();arrangeNext();
-  const main=$('nextActs').querySelector('.btn-p');if(main?.offsetParent)main.focus({preventScroll:true});clearInterval(lingerTimer);lingerTimer=setInterval(()=>{left=Math.max(0,left-1);paint();if(left===0)clearInterval(lingerTimer);},1000);};
+// Any click or key while the window counts down: the person stays, the countdown stops for good.
+const stay=()=>{if(lingerTimer===0||closeWindow.disabled)return;clearInterval(lingerTimer);lingerTimer=0;closeWindow.textContent=T['chat.page.closeNow'];send('stay');};
+input.addEventListener('focus',stay);document.addEventListener('pointerdown',stay,true);document.addEventListener('keydown',stay,true);
+window.linger=(seconds)=>{let left=seconds;const paint=()=>{closeWindow.textContent=seconds===null?T['chat.page.closeNow']:fill('chat.page.closeIn',{n:left});};closeWindow.hidden=false;closeWindow.disabled=false;paint();arrangeNext();
+  const main=$('nextActs').querySelector('.btn-p');if(main?.offsetParent)main.focus({preventScroll:true});clearInterval(lingerTimer);lingerTimer=0;if(seconds!==null)lingerTimer=setInterval(()=>{left=Math.max(0,left-1);paint();if(left===0)clearInterval(lingerTimer);},1000);};
 
 // The history over the panel: the button at the bottom opens it, Esc or its own button closes it.
 const histBtn=$('histBtn'),historyBox=$('history');
@@ -1204,7 +1203,7 @@ export const openChat = async ({ session, logPath, onAbort, onOpen, onWaiting, o
     let next = null;
     const openReport = async () => {
         const page = await chatWindow.context().newPage();
-        await page.setContent(reportPage({ markdown: readFileSync(next.report, 'utf8'), path: next.shown ?? next.report, dir: dirname(next.report) }));
+        await page.setContent(reportPage({ markdown: readFileSync(next.report, 'utf8'), path: next.shown ?? next.report, dir: dirname(next.report), ...(next.lang === undefined ? {} : { lang: next.lang }) }));
         await page.bringToFront();
     };
     const render = (state, options) => {
@@ -1354,15 +1353,16 @@ export const openChat = async ({ session, logPath, onAbort, onOpen, onWaiting, o
         working = on === true;
         quiet(inChat((value) => window.setWorking?.(value), working));
     };
+    /** @param ms  the countdown until the window closes by itself; null: it stays until the person closes it (prefs autoClose off) */
     chat.linger = async (ms) => {
         const clicked = new Promise((resolve) => { closeWanted = () => resolve('close'); });
         const stayed = new Promise((resolve) => { stayWanted = () => resolve('stay'); });
         let timer;
-        const elapsed = new Promise((resolve) => { timer = setTimeout(() => resolve('time'), ms); });
+        const elapsed = new Promise((resolve) => { if (ms !== null) timer = setTimeout(() => resolve('time'), ms); });
         await quiet(render('closed'));
         // In App only the end card shows over the app, so the countdown does not run out unseen.
         await quiet(Promise.resolve(bench.showChat?.()));
-        await quiet(inChat((seconds) => window.linger(seconds), Math.round(ms / 1000)));
+        await quiet(inChat((seconds) => window.linger(seconds), ms === null ? null : Math.round(ms / 1000)));
         if (await Promise.race([clicked, elapsed, stayed]) === 'stay') {
             clearTimeout(timer);
             await clicked;

@@ -9,6 +9,8 @@ const FILE = 'prefs.json';
 // The allowed values per key.
 const KNOWN = {
     animations: ['on', 'off'], steps: ['open', 'closed'], chat: ['open', 'closed'], tokenNotice: ['on', 'off'],
+    // After a run the window closes by itself after a countdown (on, the default) or stays until closed (off).
+    autoClose: ['on', 'off'],
     // The personal UI language; CAW_LANG wins over it.
     language: ['de', 'en'],
     // Light or dark; system follows the operating system (the default).
@@ -51,7 +53,7 @@ export const writePref = (key, value, env = process.env) => {
 
 // What the workbench page may set: only how it looks. The page shares its origin with the tested application, so whatever the
 // page may set, the application (or code Claude runs there) may set too. tokenNotice (skip the token notice) is never among them.
-export const PAGE_PREFS = ['animations', 'steps', 'chat', 'mode'];
+export const PAGE_PREFS = ['animations', 'steps', 'chat', 'mode', 'autoClose'];
 
 /** writePref for a value from the workbench page: only cosmetic keys, everything else is rejected like an unknown key. */
 export const writePagePref = (key, value, env = process.env) => {

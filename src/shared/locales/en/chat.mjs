@@ -53,7 +53,6 @@ export default {
     'chat.page.openReport': 'Open report',
     'chat.page.closeIn': 'Close window ({n})',
     'chat.page.closeNow': 'Close window',
-    'chat.page.stays': 'Stays open',
     'chat.page.endedPlaceholder': 'The run has ended. Clicking here keeps the window open.',
     'chat.page.newRun': 'New run: ',
     'chat.page.adoptDraft': 'Capture the bug in a test: ',

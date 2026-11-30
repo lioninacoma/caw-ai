@@ -549,7 +549,7 @@ test('chat: after the run the window stays open until the human closes it or the
     assert.ok(Date.now() - start < 3000, 'without a click after the timeout');
 });
 
-test('chat: a click into the input stops the close countdown; the window then waits for "Close window" only', async (t) => {
+test('chat: any click stops the close countdown; the window then waits for "Close window" only; without auto-close there is no countdown', async (t) => {
     if (browser === null) return t.skip('no Chrome');
     const { bench, chat } = await open(t);
     const frame = bench.chatFrame();
@@ -560,15 +560,22 @@ test('chat: a click into the input stops the close countdown; the window then wa
     assert.ok(await until(() => frame.isVisible('#closeWindow')));
     assert.equal(await frame.isVisible('#input'), true, 'the input stays reachable under the end card');
     assert.match(await frame.getAttribute('#input', 'placeholder'), /Ein Klick hier hält das Fenster offen/);
-    await frame.click('#input');
-    assert.ok(await until(() => frame.isVisible('#stays')));
-    assert.equal((await frame.textContent('#closeWindow')).trim(), 'Fenster schließen');
+    await frame.click('#nextTitle');
+    assert.ok(await until(async () => (await frame.textContent('#closeWindow')).trim() === 'Fenster schließen'), 'a click anywhere stops it');
     assert.equal(await frame.evaluate(() => document.getElementById('input').readOnly), true, 'nothing listens after the run');
     await pause(2500);
     assert.equal(done, false, 'the time no longer closes it');
     await frame.click('#closeWindow');
     await lingering;
     assert.equal(done, true);
+    // Auto-close off (prefs): no countdown at all, the window waits for the click.
+    let closed = false;
+    const waiting = chat.linger(null).then(() => { closed = true; });
+    assert.ok(await until(async () => (await frame.textContent('#closeWindow')).trim() === 'Fenster schließen' && frame.isEnabled('#closeWindow')));
+    await pause(1500);
+    assert.equal(closed, false);
+    await frame.click('#closeWindow');
+    await waiting;
 });
 
 test('workbench: the badge shows the mode only, the sentence is its tooltip; the breadcrumb names the test; the chips follow', async (t) => {
@@ -585,9 +592,9 @@ test('workbench: the badge shows the mode only, the sentence is its tooltip; the
     assert.ok(await until(async () => (await bench.page.textContent('#title')) === 'Claude Code nimmt auf'));
     assert.equal(await bench.page.getAttribute('#title', 'title'), 'Claude Code nimmt morning-errand auf');
     assert.equal(await bench.page.textContent('#crumbTest'), 'morning-errand');
-    // The facts by their values, the label in title and aria-label.
-    assert.deepEqual(await bench.page.locator('#facts li').allTextContents(), ['staging']);
-    assert.equal(await bench.page.getAttribute('#facts li', 'aria-label'), 'Umgebung: staging');
+    // The facts with their visible label, no tooltip needed.
+    assert.deepEqual(await bench.page.locator('#facts li').allTextContents(), ['Umgebung staging']);
+    assert.equal(await bench.page.getAttribute('#facts li', 'title'), null);
     // Without a mode no badge (the sentence would repeat the test); the sentence is the breadcrumb's tooltip.
     await bench.facts([['', 'morning-errand wird ohne Claude Code geprüft']]);
     assert.ok(await until(async () => (await bench.page.locator('#facts li').count()) === 0));

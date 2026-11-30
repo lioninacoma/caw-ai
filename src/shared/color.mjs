@@ -39,7 +39,7 @@ export const TERM_COLORS = {
     fail: '#FF6B70',
     warn: '#F5B83D',
     muted: '#9AA3A6',
-    faint: '#677174',
+    faint: '#7C8487',
     agent: '#22D3EE',
 };
 

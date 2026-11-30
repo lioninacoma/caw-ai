@@ -107,7 +107,7 @@ const keyList = (ctrl) => [
 ];
 
 /** The settings page: everything static here, the values come from the host (window.workbench.settings) as text. */
-const settingsView = (ctrl) => {
+const settingsView = (ctrl, prefs) => {
     const row = (title, hint, value, extra = '') => `<div class="set-r"${extra}><div class="l"><b>${title}</b>${hint ? `<small>${hint}</small>` : ''}</div><div class="set-v">${value}</div></div>`;
     const ro = (id = '') => `<span class="ro-tag"${id ? ` id="${id}"` : ''}>${icon('lock')}<span>${t('workbench.page.setReadOnly')}</span></span>`;
     const keyed = (key, id, label) => `<span class="kv-row"><kbd>${key}</kbd><button type="button" class="switch" role="switch" id="${id}" aria-checked="true" aria-label="${esc(label)}"></button></span>`;
@@ -125,6 +125,7 @@ ${row(t('workbench.set.language'), t('workbench.set.languageHint'), `<span class
 <section><h3 class="sgrp-h">${t('workbench.set.layout')}</h3><div class="sgrp">
 ${row(t('workbench.set.stepsPanel'), t('workbench.set.panelHint'), keyed('F4', 'setSteps', t('workbench.set.stepsPanel')))}
 ${row(t('workbench.set.chatPanel'), t('workbench.set.panelHint'), keyed('F6', 'setChat', t('workbench.set.chatPanel')))}
+${row(t('workbench.set.autoClose'), '', `<button type="button" class="switch" role="switch" id="setAutoClose" aria-checked="${prefs.autoClose !== 'off'}" aria-label="${esc(t('workbench.set.autoClose'))}"></button>`)}
 </div></section>
 <section data-sec="claude" id="set-claude"><h3 class="sgrp-h">${t('workbench.set.claude')}</h3><div class="sgrp">
 ${row(t('workbench.set.token'), t('workbench.set.tokenHint'), `<span class="stack"><span id="setToken"></span>${ro()}</span>`)}
@@ -192,12 +193,12 @@ body{background:var(--bg)}
 @media (max-width:799px){.flow{gap:8px;padding:10px 16px}.flow li:not([aria-current]) .nm{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}}
 .top-r{margin-left:auto;display:flex;align-items:center;gap:10px;min-width:0}
 .facts{display:flex;gap:14px;margin:0;padding:0;list-style:none;font:400 11.5px/1 var(--font-mono);color:var(--nav-muted);white-space:nowrap;min-width:0;overflow:hidden}
-.facts li{overflow:hidden;text-overflow:ellipsis}
+.facts li{overflow:hidden;text-overflow:ellipsis}.facts .k{color:var(--faint)}
 #notice{font-size:12px;color:var(--warn)}
 #more[aria-expanded=true]{background:var(--panel2);color:var(--text)}
 /* The ⋯ menu: every function with its key. */
 #menu{position:fixed;top:44px;right:12px;z-index:35;width:280px;max-width:calc(100vw - 24px);max-height:calc(100vh - 56px);overflow:auto}
-#menu .pop-i:focus{outline:none;background:var(--accent-soft)}#menu .pop-i:focus .i{color:var(--accent-text)}
+#menu .pop-i:focus{outline:none;background:var(--accent-soft)}#menu .pop-i:focus-visible{outline:2px solid var(--accent);outline-offset:-2px}#menu .pop-i:focus .i{color:var(--accent-text)}
 #menu .pop-i[aria-checked=true] .i{color:var(--accent-text)}
 .panes{flex:1;min-height:0;display:grid;gap:0;
 --col-steps:240px;--col-chat:minmax(320px,380px);grid-template-columns:var(--col-steps) minmax(0,1fr) var(--col-chat);grid-template-rows:minmax(0,1fr);
@@ -428,7 +429,7 @@ td.m{width:64px;color:var(--muted)}td.m.w{color:var(--warn)}td.p{width:auto;colo
 <div class="afoot"><button type="button" id="footRequests" data-tabkey="requests" data-press="F2" title="${t('workbench.requests')} (F2)"></button><span class="sep">·</span><button type="button" id="footConsole" data-tabkey="console" data-press="F3" title="${t('workbench.console')} (F3)"></button></div></section>
 <section class="pa-chat win" id="chatCard" aria-label="${t('workbench.chatLabel')}">${pane('chat', t('workbench.chat'), t('workbench.chatFold'), t('workbench.chatUnfold'), 'F6', 'chev-r', 'chev-l', `<button class="ib" id="chatHide" type="button" data-press="Ctrl+J" aria-label="${t('workbench.page.hideChat')}" title="${t('workbench.page.hideChat')} (${ctrl} J · Esc)">${icon('x')}</button>`)}<iframe id="chat" name="${CHAT_FRAME}" title="${t('workbench.chatLabel')}" sandbox="${CHAT_SANDBOX}" allow="clipboard-write" srcdoc="${esc(chatPlaceholder(prefs.mode))}"></iframe></section>
 </main>
-${settingsView(ctrl)}
+${settingsView(ctrl, prefs)}
 </div></div>
 <div id="stateDlg" hidden role="dialog" aria-modal="true" aria-label="${t('workbench.stateTitle')}"><div class="dlg"><div class="dlg-h">${icon('play')}<h2>${t('workbench.stateTitle')}</h2></div>
 <div class="scols"><div class="scol"><div class="sec">${t('workbench.page.stateTest')}</div><label class="field sfilter">${icon('search')}<input id="sq" type="search" autocomplete="off" spellcheck="false" placeholder="${t('workbench.page.stateSearch')}" aria-label="${t('workbench.page.stateSearch')}"></label><div class="slist" id="stests" role="listbox" aria-label="${t('workbench.page.stateTest')}"></div></div>
@@ -664,6 +665,7 @@ $('scont').addEventListener('scroll',()=>{const top=$('scont').getBoundingClient
 for(const b of $('setMode').querySelectorAll('button'))b.addEventListener('click',()=>setMode(b.dataset.mode));
 $('setStill').addEventListener('click',()=>setStill(!still()));
 $('setSteps').addEventListener('click',()=>toggleFold('steps'));$('setChat').addEventListener('click',()=>toggleFold('chat'));
+$('setAutoClose').addEventListener('click',()=>{const on=$('setAutoClose').getAttribute('aria-checked')!=='true';$('setAutoClose').setAttribute('aria-checked',String(on));pref('autoClose',on?'on':'off');});
 let shownPath='';
 $('setCopy').addEventListener('click',async()=>{if(!shownPath)return;let ok=false;try{await navigator.clipboard.writeText(shownPath);ok=true;}catch{}
   if(ok){const word=$('setCopy').querySelector('span');word.textContent=T['workbench.page.setCopied'];setTimeout(()=>{word.textContent=T['workbench.page.setCopy'];},1500);}});
@@ -806,7 +808,7 @@ window.workbench={
       if(settingsOn())titleNodes=nodes;else title.replaceChildren(...nodes);title.title=text;$('crumbTest').title=text;}
     // App only names who answers in its bar: the agent fact (--attach), e.g. "Claude Code connected".
     const conn=rest.find(([label])=>label===AGENT_FACT);$('soloConn').hidden=!conn;$('soloConn').textContent=conn?String(conn[1]):'';
-    $('facts').replaceChildren(...rest.map(([label,value])=>{const li=document.createElement('li');li.title=label+': '+value;li.setAttribute('aria-label',label+': '+value);li.textContent=String(value);return li;}));},
+    $('facts').replaceChildren(...rest.map(([label,value])=>{const li=document.createElement('li');const k=document.createElement('span');k.className='k';k.textContent=label;li.append(k,' '+String(value));return li;}));},
   url:(url)=>{appUrl=url;$('url').textContent=$('soloUrl').textContent=url;$('url').title=url;},
   steps:(groups)=>{aborted=false;$('steps').replaceChildren(...groups.map(makeGroup));openable();summarize();},
   // Adds or renames a group, e.g. "Fehler klären" when Claude investigates. Existing items stay.

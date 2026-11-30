@@ -48,6 +48,7 @@ export default {
     'workbench.set.languageHint': 'Workbench, chat and report. Set with CAW_LANG or "language" in prefs.json; without either it follows the project, then the system.',
     'workbench.set.stepsPanel': 'Steps panel',
     'workbench.set.chatPanel': 'Chat panel',
+    'workbench.set.autoClose': 'Close the window after a run by itself',
     'workbench.set.panelHint': 'Open when a run starts.',
     'workbench.set.token': 'Ask before {agent} uses tokens',
     'workbench.set.tokenHint': '“Don’t ask again” in the notice turns it off; removing tokenNotice from prefs.json brings it back. The workbench can’t change it: it shares its origin with the app under test.',
