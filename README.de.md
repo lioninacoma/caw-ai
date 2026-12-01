@@ -14,10 +14,21 @@
 
 ## So funktioniert es
 
-<img src="docs/media/how-it-works.de.svg" width="100%" alt="1 Du bittest Claude Code um einen Test. 2 Claude Code schreibt die Schritte in normaler Sprache. 3 Du gibst sie in der Werkbank frei und kannst anhalten und Hinweise geben. 4 Claude Code nimmt den Test einmal in deiner App auf. 5 caw spielt ihn ohne KI ab, lokal und in CI.">
+- **Du bittest.** In deiner Claude-Code-Session sagst du in einem Satz, was der Test belegen soll. Claude Code startet die
+  Aufnahme über die Werkzeuge von caw.
+- **Claude Code plant.** Es sieht sich deine App an und schreibt die Schritte: je Schritt, was zu tun ist und was danach
+  zu sehen sein soll. Ein Fenster mit deiner App und einem Chat geht auf; der Chat zeigt den Plan.
+- **Du gibst frei.** Klick **Plan freigeben** oder bitte im Chat um Änderungen.
+- **Claude Code nimmt auf.** Es führt die Schritte mit den festen Befehlen von caw im Browser aus. caw speichert jede Aktion
+  als Playwright-Locator und jede Erwartung als Prüfung. Du kannst jederzeit anhalten und einen Hinweis schreiben; Claude
+  Code liest ihn vor seiner nächsten Aktion.
+- **caw prüft die Aufnahme.** Ein Prüflauf spielt sie ohne Claude Code ab. Besteht er, übernimmst du sie, und der Test liegt
+  in `caw/tests`.
+- **Abspielen braucht keine KI.** `caw run` wiederholt die gespeicherten Aktionen und Prüfungen mit Playwright, lokal und in
+  CI. Scheitert ein Schritt, nennt caw die wahrscheinliche Ursache (Test, App oder Umgebung) aus den Requests und
+  Konsolenmeldungen, die es gesehen hat.
 
-Du schreibst keinen Testcode. Du sagst, was getestet werden soll; Claude Code plant und nimmt den Test auf, während du
-zusiehst. Danach läuft der Test von allein, so oft du willst, ohne KI und ohne Token.
+Token fallen nur an, während Claude Code plant und aufnimmt, nicht beim Abspielen.
 
 ## Loslegen
 

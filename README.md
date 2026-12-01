@@ -14,10 +14,20 @@ English · [Deutsch](README.de.md)
 
 ## How it works
 
-<img src="docs/media/how-it-works.svg" width="100%" alt="1 You ask Claude Code for a test. 2 Claude Code writes the steps in plain language. 3 You approve them in the workbench and can pause and give hints. 4 Claude Code records the test once in your app. 5 caw replays it without AI, locally and in CI.">
+- **You ask.** In your Claude Code session you say in a sentence what the test should prove. Claude Code starts the
+  recording through caw's tools.
+- **Claude Code plans.** It looks at your app and writes the steps: for each step, what to do and what should be visible
+  afterwards. A window opens with your app and a chat that shows the plan.
+- **You approve.** Click **Approve plan**, or ask for changes in the chat.
+- **Claude Code records.** It carries out the steps in the browser with caw's fixed commands. caw saves each action as a
+  Playwright locator and each expectation as a check. You can pause at any time and write a hint; Claude Code reads it
+  before its next action.
+- **caw checks the recording.** A check run replays it without Claude Code. If it passes, you adopt it and the test is
+  saved in `caw/tests`.
+- **Replays use no AI.** `caw run` repeats the saved actions and checks with Playwright, locally and in CI. If a step
+  fails, caw names the likely cause (test, app or environment) from the requests and console messages it saw.
 
-You never write test code. You say what to test; Claude Code plans and records it while you watch. After that the test
-runs on its own, as often as you like, without AI and without tokens.
+Tokens are used only while Claude Code plans and records, not for replays.
 
 ## Get started
 
