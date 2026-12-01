@@ -15,7 +15,7 @@
 // The window part is filmed from the Errand example with a scripted agent; waiting is cut. It writes reproduce.mp4 (H.264)
 // and reproduce-video.webp, the whole video as an animated WebP for the README.
 // e2e is the README's first video, a plain end-to-end test the standard way: asked for in a (drawn) Claude Code session, the
-// plan approved in the workbench, paused once for a hint, recorded once by the agent, replayed without AI in the terminal, exported as a Playwright test shown in outline, on one screen: the test and each step with
+// plan approved in the workbench, paused once for a hint on an element marked with /element, recorded once by the agent, replayed without AI in the terminal, exported as a Playwright test shown in outline, on one screen: the test and each step with
 // its first line (record.mp4, record-video.webp).
 // The stills come from flows of their own, in windows of the video's size, so they have its zoom: plan (create), triage and fix
 // (breaks), reproduce, states (the F1 dialog), develop. --media writes the files elsewhere than docs/media.
@@ -825,14 +825,25 @@ const flows = {
                     await chat.locator('#approve').click();
                     cam.caption(null);
                     await cam.follow(bench);
-                    // Stepping in right away: paused, a hint written in the chat, then on. The agent reads it before its next action.
-                    await stateOf(chat, 'running');
-                    await sleep(700);
+                    // Stepping in right away: paused, the Tag field marked with /element, a hint on it, then on. The agent gets the
+                    // element's description with the message and reads it before its next action.
+                    // Paused once the agent has opened the dialog, before it fills the tag.
+                    const tag = appOf(bench).locator('select[name=tag]');
+                    await tag.waitFor({ timeout: AGENT_MS });
                     await chat.locator('#toggle').click();
                     await stateOf(chat, 'paused');
-                    cam.caption('2/4|Pause and give a hint');
-                    await chat.locator('#input').pressSequentially('The tag is "#home", not "home".', { delay: 30 });
-                    await cam.freeze(bench, 2);
+                    cam.caption('2/4|Pause, mark an element, give a hint');
+                    await chat.locator('#input').pressSequentially('/el', { delay: 60 });
+                    await sleep(700);
+                    await chat.locator('#pick').click();
+                    await sleep(500);
+                    await tag.hover();
+                    await sleep(1400);
+                    await tag.click({ force: true });
+                    await chat.locator('#chip.on').waitFor({ timeout: 20000 });
+                    await sleep(600);
+                    await chat.locator('#input').pressSequentially('Pick "#home" here.', { delay: 30 });
+                    await cam.freeze(bench, 2.5);
                     await chat.locator('#input').press('Enter');
                     await sleep(600);
                     await chat.locator('#toggle').click();
