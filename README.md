@@ -40,6 +40,9 @@ npm i -D caw-ai
 npx caw init --url http://localhost:5173
 ```
 
+`--url` is the address your running app has in the browser, for example `http://localhost:5173` for a Vite dev
+server or `http://localhost:3000`. Without `--url`, `init` asks for it.
+
 caw opens your app in Chrome. Go to the page where tests should start and click **Done**. caw writes `caw.config.json`
 and registers itself with Claude Code in this project. Does your app have a sign-in? See
 [Getting started](docs/getting-started.md).

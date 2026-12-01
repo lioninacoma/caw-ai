@@ -35,6 +35,9 @@ npx caw init --url http://localhost:5173
 npx caw doctor
 ```
 
+`--url` ist die Adresse, unter der deine laufende App im Browser erreichbar ist, etwa `http://localhost:5173` bei einem
+Vite-Dev-Server oder `http://localhost:3000`; nimm deine eigene. Ohne `--url` fragt `init` danach.
+
 `init` öffnet die App in Chrome: Melde dich mit einem Testkonto an, geh auf die Seite, auf der Tests beginnen sollen, und klicke
 **Fertig**. Dann fragt es nach den Rollennamen und schreibt `caw.config.json`, `caw/.env.example` mit den Variablen jeder Rolle,
 `caw/caw.md` für die Notizen des Agenten und den MCP-Eintrag für deine Claude-Code-Session. Mit `--explore-only` schlägt es nur
