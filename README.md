@@ -49,6 +49,9 @@ caw writes `caw.config.json` and registers itself with Claude Code in this proje
 
 Does your app have a sign-in? See [Getting started](docs/getting-started.md).
 
+A Claude Code session can run both commands for you. The window, the test user and a restart of `claude` stay with
+you: [Let Claude Code run the setup](docs/getting-started.md#let-claude-code-run-the-setup).
+
 ### 2. Ask Claude Code for a test
 
 Start `claude` in the project. The first time it asks whether to use caw: say yes. Then write:

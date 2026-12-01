@@ -80,6 +80,36 @@ npx caw doctor
 
 `doctor` lists what is still missing.
 
+### Let Claude Code run the setup
+
+A Claude Code session in the project can run steps 1 and 4 in its shell. Write, with your own address:
+
+> Set up caw: install caw-ai as a dev dependency, run `npx caw init --url http://localhost:5173 --login`, then
+> `npx caw doctor`.
+
+Without a terminal `init` asks no questions, so the command has to say whether the app has a sign-in:
+
+| Flag | When | The window |
+|---|---|---|
+| `--login` | the app has a sign-in | you sign in, go to the start page and click **Done** |
+| `--no-login` | no sign-in | you go to the start page and click **Done** |
+| `--yes` | no sign-in, start at the given address | nothing to click |
+
+The role is then named `tester`; `npx caw role add <role>` adds more.
+
+What stays with you:
+
+1. **The window** (step 2), unless `init` ran with `--yes`.
+2. **The test user** (step 3): you put it into `caw/.env` by hand. caw tells the session not to ask for, read or write
+   passwords or `caw/.env`.
+3. **A restart of `claude`** in the project. A session reads `.mcp.json` when it starts, so only a new one has caw's
+   tools; the first time it asks whether to use caw.
+
+With caw's tools the session can go on: `caw_doctor` to check, `caw_role` for more roles, `caw_config` for more
+settings. `caw_config` refuses commands (`start`, `reset` …) and environment flags (`production`, `agent`,
+`writable` …); the session edits those in `caw.config.json` only after your yes
+([Claude Code and the agent](mcp.md#from-your-claude-code-session)).
+
 ## Your first test
 
 ### 1. Ask Claude Code

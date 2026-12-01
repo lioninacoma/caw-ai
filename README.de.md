@@ -50,6 +50,9 @@ caw schreibt `caw.config.json` und meldet sich in diesem Projekt bei Claude Code
 
 Hat deine App eine Anmeldung? Siehe [Erste Schritte](docs/getting-started.de.md).
 
+Eine Claude-Code-Session kann beide Befehle für dich ausführen. Das Fenster, der Testnutzer und ein Neustart von
+`claude` bleiben bei dir: [Von Claude Code einrichten lassen](docs/getting-started.de.md#von-claude-code-einrichten-lassen).
+
 ### 2. Claude Code um einen Test bitten
 
 Starte `claude` im Projekt. Beim ersten Mal fragt es, ob es caw benutzen soll: sag ja. Dann schreib:
