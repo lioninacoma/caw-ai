@@ -4,6 +4,12 @@
 
 Von null zu einem Regressionstest deiner eigenen App, in etwa zehn Minuten.
 
+Am Ende hast du:
+
+- caw in deinem Projekt eingerichtet
+- einen aufgenommenen Test, der ohne KI abspielt
+- denselben Test in der CI
+
 ## Was du brauchst
 
 - Node 22.4 oder neuer und Google Chrome (oder einen anderen Chromium-Browser), unter Windows oder Linux
@@ -12,8 +18,8 @@ Von null zu einem Regressionstest deiner eigenen App, in etwa zehn Minuten.
 
 ## Erst das Beispiel ausprobieren
 
-Das Repository bringt [Errand](../examples/errand/README.md) mit, eine kleine Todo-App mit Anmeldung und einem aufgenommenen
-Test. Er läuft sofort, ohne Agent und ohne Token:
+Optional. Das Repository bringt [Errand](../examples/errand/README.md) mit, eine kleine Todo-App mit Anmeldung und einem
+aufgenommenen Test. Er läuft sofort, ohne Agent und ohne Token:
 
 ```bash
 git clone https://github.com/lioninacoma/caw-ai.git && cd caw-ai && npm ci
@@ -22,37 +28,103 @@ npm run dev                                   # http://localhost:4174, laufen la
 npx caw run first-errand --env local          # in einem zweiten Terminal
 ```
 
-Das README des Beispiels geht von dort weiter: ein Zustand, ein kaputter Schritt, ein Fehler bis zum belegten Fix, ein Test für
-eine Änderung.
+Das README des Beispiels geht von dort weiter: ein Zustand, ein kaputter Schritt, ein Fehler bis zum belegten Fix, ein
+Test für eine Änderung.
 
 ## Dein eigenes Projekt einrichten
 
-In deinem Projekt, mit laufender App:
+Führ das in deinem Projekt aus, mit laufender App.
+
+### 1. caw installieren und `init` starten
 
 ```bash
 npm i -D caw-ai
 npx caw init --url http://localhost:5173
-npx caw doctor
 ```
 
 `--url` ist die Adresse, unter der deine laufende App im Browser erreichbar ist, etwa `http://localhost:5173` bei einem
 Vite-Dev-Server oder `http://localhost:3000`; nimm deine eigene. Ohne `--url` fragt `init` danach.
 
-`init` öffnet die App in Chrome: Melde dich mit einem Testkonto an, geh auf die Seite, auf der Tests beginnen sollen, und klicke
-**Fertig**. Dann fragt es nach den Rollennamen und schreibt `caw.config.json`, `caw/.env.example` mit den Variablen jeder Rolle,
-`caw/caw.md` für die Notizen des Agenten und den MCP-Eintrag für deine Claude-Code-Session. Mit `--explore-only` schlägt es nur
-Einstellungen vor. `doctor` listet, was noch fehlt.
+### 2. caw zeigen, wo Tests beginnen
 
-Trag das Konto eines Testnutzers in `caw/.env` ein (es bleibt außerhalb von git), benannt nach der Rolle:
+`init` öffnet die App in Chrome:
+
+1. Melde dich mit einem Testkonto an.
+2. Geh auf die Seite, auf der Tests beginnen sollen.
+3. Klick **Fertig**.
+
+Dann fragt `init` nach den Rollennamen und schreibt:
+
+| Datei | Inhalt |
+|---|---|
+| `caw.config.json` | die Konfiguration |
+| `caw/.env.example` | die Variablen jeder Rolle |
+| `caw/caw.md` | Notizen für den Agenten |
+| `.mcp.json` | der MCP-Eintrag für deine Claude-Code-Session |
+
+Mit `--explore-only` schlägt `init` nur Einstellungen vor.
+
+### 3. Einen Testnutzer eintragen
+
+Trag das Konto eines Testnutzers in `caw/.env` ein, benannt nach der Rolle. Die Datei bleibt außerhalb von git:
 
 ```bash
 CAW_TESTER_USER=tester@example.com
 CAW_TESTER_PASSWORD=...
 ```
 
+### 4. Die Einrichtung prüfen
+
+```bash
+npx caw doctor
+```
+
+`doctor` listet, was noch fehlt.
+
 ## Dein erster Test
 
-Beschreibe, was ein Nutzer tut und was danach stimmen soll, in `caw/tests/smoke.yaml`:
+### 1. Claude Code bitten
+
+Starte `claude` im Projekt. Beim ersten Mal fragt es, ob es caw benutzen soll: sag ja. Dann sag, was der Test belegen
+soll:
+
+> Nimm mit caw einen Test auf: „Dashboard“ in der Navigation öffnen; das Dashboard ist zu sehen.
+
+### 2. Den Plan freigeben
+
+Ein Fenster mit deiner App und einem Chat geht auf. Der Chat zeigt den Plan: je Schritt, was zu tun ist und was danach
+stimmen soll.
+
+1. Klick **Plan freigeben** oder schreib, was sich ändern soll.
+2. Sieh zu, wie Claude Code die Schritte im Fenster geht. Mit **Pause** schreibst du einen Hinweis; mit `/element`
+   markierst du ein Element in der App.
+
+### 3. Die Aufnahme übernehmen
+
+caw spielt die Aufzeichnung ohne KI ab. Besteht dieser Prüflauf, klick **Testplan übernehmen**.
+
+Jetzt hast du zwei Dateien:
+
+| Datei | Inhalt |
+|---|---|
+| `caw/tests/<test>.yaml` | der Testplan in einfacher Sprache |
+| `caw/recordings/<test>.yaml` | wie die Schritte ausgeführt wurden |
+
+### 4. Abspielen
+
+Von da an läuft der Test ohne KI, im Fenster oder ohne:
+
+```bash
+npx caw run smoke --env local
+npx caw run smoke --env local --headless
+```
+
+Setz den Namen deines Tests an die Stelle von `smoke`; `npx caw list` zeigt ihn.
+
+## Aus dem Terminal
+
+Du kannst den Plan auch selbst schreiben und ohne eigene Claude-Code-Session aufnehmen. Beschreibe, was ein Nutzer tut
+und was danach stimmen soll, in `caw/tests/smoke.yaml`:
 
 ```yaml
 id: smoke
@@ -65,27 +137,22 @@ steps:
     expect: Das Dashboard ist zu sehen.
 ```
 
-Nimm ihn einmal auf. Der Agent legt den Plan vor, du gibst ihn frei, er geht die Schritte im Fenster, und caw spielt die
-Aufzeichnung ohne KI ab, bevor du sie übernimmst:
+Nimm ihn einmal auf:
 
 ```bash
 npx caw record smoke --env local
 ```
 
-Von da an läuft der Test ohne KI, im Fenster oder ohne:
+Der Agent legt den Plan vor, du gibst ihn frei, er geht die Schritte im Fenster, und caw spielt die Aufzeichnung ohne
+KI ab, bevor du sie übernimmst.
 
-```bash
-npx caw run smoke --env local
-npx caw run smoke --env local --headless
-```
-
-Noch kein Testplan? `npx caw record smoke --env local` ohne Datei beginnt mit deiner Vorführung im Browser, oder du beschreibst
-den Test im Chat; der Agent schlägt den Plan daraus vor.
+Noch kein Testplan? `npx caw record smoke --env local` ohne Datei beginnt mit deiner Vorführung im Browser, oder du
+beschreibst den Test im Chat; der Agent schlägt den Plan daraus vor.
 
 ## In die CI
 
-Committe `caw.config.json`, `caw/tests` und `caw/recordings` und spiel sie in deiner Pipeline ab, mit dem Testnutzer als
-Secrets:
+Committe `caw.config.json`, `caw/tests` und `caw/recordings`. Spiel sie dann in deiner Pipeline ab, mit dem Testnutzer
+als Secrets:
 
 ```yaml
 - run: npx caw validate

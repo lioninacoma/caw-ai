@@ -24,7 +24,16 @@ The test plan can come before the screen. You write what a step should do and wh
 
 ### Pending steps
 
-Steps you write at the end of a test without recording them yet are pending. `run` plays the recorded steps and passes. The terminal, `report.md`, `result.json` and `list` (`pending (S4, S5)`) name the pending ones, and `run --all` counts the test as passed. `run --strict` exits 4 while anything is pending. `open <test>@S4` with S4 the first pending step hands you the window at its entry. Only the tail counts: an unrecorded step before a recorded one, a step changed after recording and a test with nothing recorded still exit 4. Details: [Test files](test-files.md#pending-steps).
+Steps you write at the end of a test without recording them yet are pending.
+
+- **`run`** plays the recorded steps and passes. `run --all` counts the test as passed.
+- **Where they are named:** the terminal, `report.md`, `result.json` and `list` (`pending (S4, S5)`).
+- **`run --strict`** exits 4 while anything is pending.
+- **`open <test>@S4`**, with S4 the first pending step, hands you the window at its entry.
+
+Only the tail counts. These still exit 4: an unrecorded step before a recorded one, a step changed after recording, and a test with nothing recorded.
+
+Details: [Test files](test-files.md#pending-steps).
 
 ## Plain-language tests: record once, replay without AI
 
@@ -38,7 +47,11 @@ A test is a plan in plain language. You or the agent walk it once in the browser
 | `run <test> --env <env>` | Test run by plan | On environments with `agent` the chat sits alongside from the start; the agent only after your message, your click on "Let Claude Code find the cause" or "Fix step", or with `--explain` | all |
 | `record <test>@S4 --env <env>` | Re-record from S4 to the end. S1 to S3 replay without the agent, then the agent follows the old plan from S4 on; there is no check run first, so look for causes with `run` | always | only environments with `agent` |
 
-`open --env <env>` opens the app signed in, with workbench and chat but without a test, see [Commands](commands.md#open). `open <test>` replays a test first, `open <test>@S4` stops at the entry of S4, see [Reaching a state and taking over](#reaching-a-state-and-taking-over).
+Besides these there is `open`:
+
+- `open --env <env>` opens the app signed in, with workbench and chat but without a test, see [Commands](commands.md#open).
+- `open <test>` replays a test first.
+- `open <test>@S4` stops at the entry of S4, see [Reaching a state and taking over](#reaching-a-state-and-taking-over).
 
 `<env>` is a name from `environments`, e.g. `local`. Tenants are environments of their own (`extends`).
 
@@ -70,14 +83,27 @@ In Claude Code one sentence is enough: "take me to where the cart is filled". Th
 
 ### Recording a test plan: `record`
 
-You name the role only the first time; the tool writes `role` and `writes` (`true` unless `--read-only`), never `environments`. A re-recording keeps them. Claude Code or Docker, token and image are checked up front so your demonstration isn't wasted.
+You name the role only the first time. The tool writes `role` and `writes` (`true` unless `--read-only`), never `environments`. A re-recording keeps them.
 
-1. **Start.** Chrome and the chat open, you are signed in. For a new test the chat asks: "Show it myself" or "Describe it, Claude Code records". Describing means writing in the chat what the test should do; you may go to the page a sentence is about, and each message keeps the page it was written on; the chat confirms it with its number (H1, H2 …) as the approval card shows it. Clicks are not recorded, "Hand over to Claude Code" ends it, and the agent finds the way itself. For an existing test the chat asks: "Show it myself" or "Claude Code follows the test plan".
-2. **Plan.** The agent presents the draft as a card in the chat: per test step ID, title, action and one expected result, plus notes on assumptions and open questions. The plan is the future test file without recording: YAML with `notes` and `steps`. Metadata or recordings the agent puts there are discarded by the tool. You approve or write what should change, and the agent presents a new version. Until approval the host rejects every action in the application with `plan-required`; reading is allowed.
-3. **Execute.** The agent walks the path in a fresh browser. You can pause, write, mark elements and click. If the path changes fundamentally, the agent presents a new version. All actions since the last check belong to the plan's next step, so the agent must check in that order (`step-order`).
+Claude Code or Docker, token and image are checked up front so your demonstration isn't wasted.
+
+1. **Start.** Chrome and the chat open, you are signed in. The chat asks how to begin:
+   - **New test:** "Show it myself" or "Describe it, Claude Code records".
+   - **Existing test:** "Show it myself" or "Claude Code follows the test plan".
+   - **Describing** means writing in the chat what the test should do. You may go to the page a sentence is about; each message keeps the page it was written on. The chat confirms it with its number (H1, H2 …) as the approval card shows it. Clicks are not recorded, "Hand over to Claude Code" ends it, and the agent finds the way itself.
+2. **Plan.** The agent presents the draft as a card in the chat: per test step ID, title, action and one expected result, plus notes on assumptions and open questions.
+   - The plan is the future test file without recording: YAML with `notes` and `steps`. Metadata or recordings the agent puts there are discarded by the tool.
+   - You approve or write what should change, and the agent presents a new version.
+   - Until approval the host rejects every action in the application with `plan-required`; reading is allowed.
+3. **Execute.** The agent walks the path in a fresh browser. You can pause, write, mark elements and click.
+   - If the path changes fundamentally, the agent presents a new version.
+   - All actions since the last check belong to the plan's next step, so the agent must check in that order (`step-order`).
 4. **Clean up.** The agent goes through the actions on its own and states in the chat what will be dropped, without needing your approval. The tool itself removes screenshots and the first of two `fill`s on the same field.
 5. **Check run.** The tool replays the recording without the agent; the chat shows progress. If a step fails, the chat offers to fix it, even in the not-yet-adopted draft.
-6. **Replace.** The chat shows a "Check run passed" card with what would be adopted; warnings and actions picked by position can be expanded. Then "Adopt test plan (N steps)" or "Discard draft", which a second click confirms. Only then is the test file written. If the check run doesn't pass, the old test plan stays untouched; plan (`plan.yaml`) and draft (`test-draft.yaml`) remain in the run folder. Nothing is committed automatically.
+6. **Replace.** The chat shows a "Check run passed" card with what would be adopted; warnings and actions picked by position can be expanded.
+   - Then "Adopt test plan (N steps)" or "Discard draft", which a second click confirms. Only then is the test file written.
+   - If the check run doesn't pass, the old test plan stays untouched; plan (`plan.yaml`) and draft (`test-draft.yaml`) remain in the run folder.
+   - Nothing is committed automatically.
 
 **Test data:** Runs with `writes: true` leave data behind: one record each from the agent and from the check run, up to two more per fix. Whatever the agent dropped also happened in the application.
 
@@ -85,29 +111,71 @@ You name the role only the first time; the tool writes `role` and `writes` (`tru
 
 - **Recorded:** successful `click`, `fill`, `type`, `press`, `goto`, `reload`, `wait-ready`, `remember` and `check`. Failed attempts, `eval` and `snapshot` are left out.
 - **Completeness:** Saved only if every step has a passed `check` with no action after it. Otherwise the output names what's missing and the run ends with `fail`.
-- **Stable targets:** Instead of references, the file stores how a human finds the element, as a Playwright locator: role and full name, label or text, scoped to the dialog or row around it, e.g. `getByRole('dialog', { name: 'New todo' }).getByRole('button', { name: 'Add todo', exact: true })`; for ExtJS components without a role also `locator('extjs=…')` ([ExtJS](extensions/extjs.md)). List entries are thus tied to their text; if the data changes, the step fails.
-- **Detours:** On submitting, the agent names what doesn't belong to the path (`"omit": [12, "14-16"]`). If all steps passed, `omit` is required, even empty, and the rejection shows the agent the full action list. Checks and `remember` can't be dropped. The report lists everything dropped. If the agent misses a detour, it stays in. The check run proves the path works, not that it is the shortest: review the file before committing, because its expressions later run in the signed-in page without the agent.
-- **Run tag:** Each run has its own `runTag`, e.g. `CAW-20261105185233`. The agent writes it into free-text fields that identify a record. The recording stores `{{runTag}}`, and every replay substitutes its own value, so a run finds its own record instead of an earlier one. If the application turns the name into a lowercase address (`/todos/feed-the-raven-caw-20261105185233`), it stores `{{runTagLower}}`.
-- **Dates relative to today:** A date at most 60 days before or after the recording day (in the browser locale's format or `YYYY-MM-DD`) is stored as `{{date}}`, `{{date+7}}` or `{{isoDate-1}}`; `{{date}}` writes the date the way the locale does (`de-DE` 23.11.2026, `en-US` 11/23/2026). Replay substitutes the date of its own day, so a test doesn't fail the next day on "date is in the past". Dates further away stay fixed.
+- **Stable targets:** Instead of references, the file stores how a human finds the element, as a Playwright locator.
+  - It uses role and full name, label or text, scoped to the dialog or row around it, e.g. `getByRole('dialog', { name: 'New todo' }).getByRole('button', { name: 'Add todo', exact: true })`.
+  - For ExtJS components without a role also `locator('extjs=…')` ([ExtJS](extensions/extjs.md)).
+  - List entries are thus tied to their text; if the data changes, the step fails.
+- **Detours:** On submitting, the agent names what doesn't belong to the path (`"omit": [12, "14-16"]`).
+  - If all steps passed, `omit` is required, even empty, and the rejection shows the agent the full action list.
+  - Checks and `remember` can't be dropped. The report lists everything dropped.
+  - If the agent misses a detour, it stays in. The check run proves the path works, not that it is the shortest.
+  - Review the file before committing, because its expressions later run in the signed-in page without the agent.
+- **Run tag:** Each run has its own `runTag`, e.g. `CAW-20261105185233`. The agent writes it into free-text fields that identify a record.
+  - The recording stores `{{runTag}}`, and every replay substitutes its own value, so a run finds its own record instead of an earlier one.
+  - If the application turns the name into a lowercase address (`/todos/feed-the-raven-caw-20261105185233`), it stores `{{runTagLower}}`.
+- **Dates relative to today:** A date at most 60 days before or after the recording day (in the browser locale's format or `YYYY-MM-DD`) is stored as `{{date}}`, `{{date+7}}` or `{{isoDate-1}}`.
+  - `{{date}}` writes the date the way the locale does (`de-DE` 23.11.2026, `en-US` 11/23/2026).
+  - Replay substitutes the date of its own day, so a test doesn't fail the next day on "date is in the past".
+  - Dates further away stay fixed.
 - **Values from the run:** A todo's number is new in every run. The agent reads it with `remember nr "<expression>"`; the recording then stores `{{nr}}` with the expression, and replay reads the value from the page again. The command rejects an empty value.
-- **Project context across tests:** `caw/caw.md` is to the tests what CLAUDE.md is to Claude Code: relevant project information and quirks of the applications. You maintain it by hand and check it in, e.g. "search remembers the last input". The agent gets it in every run in which it works. The file isn't part of the step hash, so changing it invalidates no recording. If a note affects the path, re-record. Behavior only, no personal data.
+- **Project context across tests:** `caw/caw.md` is to the tests what CLAUDE.md is to Claude Code: relevant project information and quirks of the applications.
+  - You maintain it by hand and check it in, e.g. "search remembers the last input". Behavior only, no personal data.
+  - The agent gets it in every run in which it works.
+  - The file isn't part of the step hash, so changing it invalidates no recording. If a note affects the path, re-record.
 
 **Limits:**
 
-- **The agent can write while exploring.** There is deliberately no write lock: in many applications submitting and follow-up steps depend on each other, and reading and writing requests often look the same at the HTTP level. Instead: recording only on environments with `agent` and only with test accounts, the guide rule "own records only", plan approval, the step budget, and the report lists under "Write requests" every write request to the app's hosts, by name without parameter values. A request is a read if it is GET, HEAD or OPTIONS, a GraphQL query, or matches a `reads` pattern; sign-in, sign-out, session and token (paths ending in login, logout, session, token, auth, refresh, csrf and similar) don't count; everything else writes. Requests to sign-in services in `allowHosts` and to third-party hosts (analytics, CDNs) never make a test a writing one.
+- **The agent can write while exploring.** There is deliberately no write lock: in many applications submitting and follow-up steps depend on each other, and reading and writing requests often look the same at the HTTP level. What applies instead:
+  - Recording only on environments with `agent` and only with test accounts.
+  - The guide rule "own records only", plan approval and the step budget.
+  - The report lists under "Write requests" every write request to the app's hosts, by name without parameter values.
+- **What counts as a write request:**
+  - A request is a read if it is GET, HEAD or OPTIONS, a GraphQL query, or matches a `reads` pattern.
+  - Sign-in, sign-out, session and token don't count (paths ending in login, logout, session, token, auth, refresh, csrf and similar).
+  - Everything else writes.
+  - Requests to sign-in services in `allowHosts` and to third-party hosts (analytics, CDNs) never make a test a writing one.
 - **Step budget:** `--max-actions` (else `maxActions` from the config, else 100) counts the agent's `click`, `fill`, `type`, `press`, `goto` and `reload`, failed ones included. What you demonstrate yourself doesn't count.
 - **The agent doesn't react instantly:** `claude -p` runs without input; message and pause take effect before the next action. "Cancel" takes effect immediately.
 
 ### Test run: `run`
 
-Replays the recording without model, Docker or token. On environments with `agent` the chat sits next to the window from the start, except in CI (variable `CI` set), with `--no-chat` or `--headless`. The first terminal line states the mode and whether the run learns baselines (every run outside CI, in CI only with `--learn`), the last one what changed in the test files. The chat shows each action (`S3 · 4/12 click …`) including retries; input is locked. If the run passes, the chat reports it along with warnings and doesn't wait; it closes with the run or, with [`open <test>`](#reaching-a-state-and-taking-over), stays next to the handed-over window. If a step fails, see [Fixing a step](#fixing-a-step). If the recording is missing entirely, it ends with exit 4 and names `record`. If a step is outdated, it ends with exit 4 and names `record <test>@<step>` to re-record from that step.
+Replays the recording without model, Docker or token.
+
+- **Chat:** On environments with `agent` the chat sits next to the window from the start, except in CI (variable `CI` set), with `--no-chat` or `--headless`. It shows each action (`S3 · 4/12 click …`) including retries; input is locked.
+- **Terminal:** The first line states the mode and whether the run learns baselines (every run outside CI, in CI only with `--learn`). The last line states what changed in the test files.
+- **The run passes:** The chat reports it along with warnings and doesn't wait. It closes with the run or, with [`open <test>`](#reaching-a-state-and-taking-over), stays next to the handed-over window.
+- **A step fails:** see [Fixing a step](#fixing-a-step).
+- **The recording is missing entirely:** exit 4; the output names `record`.
+- **A step is outdated:** exit 4; the output names `record <test>@<step>` to re-record from that step.
+
+How a run behaves:
 
 - **Waiting:** There are no fixed pauses. A step waits until its target is visible and not covered. That covers load masks, overlays and dialogs within dialogs, since only the topmost dialog is clickable. `check` retries until it holds or the time limit expires.
-- **Time limits:** 30 seconds per step by default, changeable with `--step-timeout` (e.g. `--step-timeout 45s`), or by hand per action with `timeoutMs` and per check with `recording.timeoutMs` in the test file. If the agent clarifies or fixes from within the run, `--agent-timeout <duration>` (default 60m) and `--max-actions <n>` apply as for `record`.
+- **Time limits:** 30 seconds per step by default.
+  - Change it with `--step-timeout` (e.g. `--step-timeout 45s`), or by hand per action with `timeoutMs` and per check with `recording.timeoutMs` in the test file.
+  - If the agent clarifies or fixes from within the run, `--agent-timeout <duration>` (default 60m) and `--max-actions <n>` apply as for `record`.
 - **Errors:** If a step fails, the report names the test step with its action and points to a screenshot. Cleanup steps like "Cancel" then no longer run; a created record may stay open.
-- **Failures:** Console errors, script errors, failed requests and HTTP status 500 and above stop replay at the next step. So do visible dialogs, error messages and messages from `messageSelectors` that didn't occur during recording (numbers in the text don't count). With the `web` adapter a status notice (`role=status`, `aria-live=polite`, e.g. a success toast) is not a failure: it appears or not depending on timing; an unknown one appears once as a warning in the report. A dialog with input fields is interaction, not a message. Also: lost login, an application that didn't load (`extjs`: no ExtJS on the page), a stuck load mask (`aria-busy`, with `extjs` the load mask), a different page than recorded, and every unmet `check`.
+- **Failures:** These stop replay at the next step:
+  - Console errors, script errors, failed requests and HTTP status 500 and above.
+  - Visible dialogs, error messages and messages from `messageSelectors` that didn't occur during recording (numbers in the text don't count). A dialog with input fields is interaction, not a message.
+  - Lost login, an application that didn't load (`extjs`: no ExtJS on the page), a stuck load mask (`aria-busy`, with `extjs` the load mask), a different page than recorded, and every unmet `check`.
+  - Not a failure: with the `web` adapter a status notice (`role=status`, `aria-live=polite`, e.g. a success toast). It appears or not depending on timing; an unknown one appears once as a warning in the report.
 - **Fixing:** If a step fails, see [Fixing a step](#fixing-a-step).
-- **Without chat:** `--no-chat` replays in a visible window as in CI, at the recorded viewport, without chat and without the agent: report, screenshot, a hint to run with chat to find the cause (`record <test>@<step>` only for an intended change), exit code. `--headless` likewise, but without a window, at the recorded viewport (else 1920×1080). Neither works with `--explain` (exit 3). Whether an application accepts headless mode only shows in the run; otherwise use `--no-chat`.
+- **Without chat:**
+  - `--no-chat` replays in a visible window as in CI, at the recorded viewport, without chat and without the agent. You get the report, a screenshot, a hint to run with chat to find the cause (`record <test>@<step>` only for an intended change) and the exit code.
+  - `--headless` likewise, but without a window, at the recorded viewport (else 1920×1080).
+  - Neither works with `--explain` (exit 3).
+  - Whether an application accepts headless mode only shows in the run; otherwise use `--no-chat`.
 - **Limits:** Only what was recorded is replayed. The agent's eye for anything odd is missing, and write protection and host lock apply here too. Toasts that disappear between two steps are not seen by replay.
 
 ### What a run does
@@ -117,11 +185,34 @@ A run with the agent, i.e. recording and fixing, does the following:
 1. **Reject what must not run:** config, test file, target and write protection are checked; for the `local` agent also whether Claude Code is present.
 2. **Image** (`docker` only): built once from the project's image plus the agent and the container part of the tool. Rebuilt only when these change.
 3. **Open:** start Chrome, sign in, open the page and wait until the app has loaded (with the [overlay extension](extensions/overlay.md) also check the local code). Failures here yield `error` without spending tokens.
-4. **Start the agent:** With `local`, `claude -p` starts on your machine with the locked-down tools (see [Sandbox boundaries](security.md#sandbox-boundaries)); with `session` the run waits for your session. With `docker` the container starts (`docker run --rm`): set the firewall, then the container drops all privileges. If the sandbox isn't provably sealed, the agent doesn't run.
+4. **Start the agent:**
+   - `local`: `claude -p` starts on your machine with the locked-down tools (see [Sandbox boundaries](security.md#sandbox-boundaries)).
+   - `session`: the run waits for your session.
+   - `docker`: the container starts (`docker run --rm`): set the firewall, then the container drops all privileges. If the sandbox isn't provably sealed, the agent doesn't run.
 5. **Test:** `claude -p` works through the plan; every browser command goes to the host as a file over the channel. The host checks the verdict.
-6. **Finish:** The agent ends immediately with the verdict (process or container). Report, trace and `floats.log` (clicks and, with `extjs`, the order of floating windows with timings, no content) are under `.caw/runs/<run>/`. The trace (`trace.zip`) contains page content, requests and cookies of the test account; don't share it. With `signIn.type: basic` it records no snapshots, so the password from the Authorization header doesn't end up in it. Signing in again during a run (restoring a state) pauses the trace: the part before is kept as `trace-1.zip`, `trace-2.zip` …, and no sign-in form or request is in any of them. Screenshots and `claude.log` are under `agent/`. The log is written continuously and shows the agent's text and commands with seconds since start; the same lines appear in the terminal. A closing summary after the verdict is not included. Terminal output is colored, the file has no color codes; `NO_COLOR=1` turns colors off. Chrome closes as well.
+6. **Finish:** The agent ends immediately with the verdict (process or container). Chrome closes as well. The results are under `.caw/runs/<run>/`, see below.
 
-Exit codes: `0` pass, `1` fail, `2` error (the environment is to blame), `3` input rejected, `4` needs recording (`record`), `5` a person decides (`record --headless` stopped at a decision it may not take).
+What the run folder `.caw/runs/<run>/` holds:
+
+| File | Content |
+|---|---|
+| `report.md` | The run's report |
+| `trace.zip` | The trace: page content, requests and cookies of the test account; don't share it |
+| `floats.log` | Clicks and, with `extjs`, the order of floating windows with timings, no content |
+| `agent/` | Screenshots and `claude.log` |
+
+- **Trace and sign-in:** With `signIn.type: basic` the trace records no snapshots, so the password from the Authorization header doesn't end up in it. Signing in again during a run (restoring a state) pauses the trace: the part before is kept as `trace-1.zip`, `trace-2.zip` …, and no sign-in form or request is in any of them.
+- **`claude.log`:** It is written continuously and shows the agent's text and commands with seconds since start; the same lines appear in the terminal. A closing summary after the verdict is not included.
+- **Colors:** Terminal output is colored, the file has no color codes; `NO_COLOR=1` turns colors off.
+
+Exit codes:
+
+- `0` pass
+- `1` fail
+- `2` error (the environment is to blame)
+- `3` input rejected
+- `4` needs recording (`record`)
+- `5` a person decides (`record --headless` stopped at a decision it may not take)
 
 #### Error codes and remedies
 
@@ -135,7 +226,10 @@ When a step fails, caw classifies the failure without AI; the agent explains it 
 
 If a step fails, the tool classifies the failure without the agent and without tokens. It uses only what every browser provides, independent of framework and environment:
 
-- **Requests** of the application (`xhr`/`fetch`) with name, status, duration and outcome: answered, HTTP error, aborted, failed. The name is method and path, for GraphQL plus operation type and name; parameter values never appear in it, except for parameters from `requestKeys`. An abort caused by navigation doesn't count. Plus the **parameter names** without values, from the query, form bodies (`application/x-www-form-urlencoded`) and the top level of JSON bodies (as `json.<key>`).
+- **Requests** of the application (`xhr`/`fetch`) with name, status, duration and outcome: answered, HTTP error, aborted, failed.
+  - The name is method and path, for GraphQL plus operation type and name. Parameter values never appear in it, except for parameters from `requestKeys`.
+  - An abort caused by navigation doesn't count.
+  - Plus the **parameter names** without values, from the query, form bodies (`application/x-www-form-urlencoded`) and the top level of JSON bodies (as `json.<key>`).
 - **Hard errors** of the run: script errors, console errors, HTTP status.
 - **The baseline from recording:** `recording.network` stores per step which requests were answered during recording, how long they took and with which parameter names (`params`).
 
@@ -148,9 +242,21 @@ If a step fails, the tool classifies the failure without the agent and without t
 | Request much slower than during recording (over 5 s and three times as long), network error, late abort | Environment, likely |
 | Target missing on an otherwise unremarkable page | Test or test data, likely |
 
-The strongest finding decides; the others are listed below it. Without notable evidence it stays "unclear". The assessment appears in the chat, as the "Assessment" section in `report.md` with a table of requests next to the recorded ones, in `result.json` and in the agent's task (`diagnosis`, `evidence`). The agent reads it there first and can fetch the latest requests with `network`.
+The strongest finding decides; the others are listed below it. Without notable evidence it stays "unclear".
 
-Without `recording.network` the report says so. The baseline is never created while recording or fixing: under the agent's control misclicks and detours also run, which are dropped from the recording, and their requests didn't belong to the step. It is created without the agent and tokens by the next `run` outside CI (in CI by `run --learn`), from the cleaned-up recording: every passed step without a baseline then gets one from this run, if it was recorded on the same environment. The same goes for the effect per action. Chat and terminal name the steps; only this field changes in the file, the hash stays untouched. A `run` never overwrites existing values, unless they date from before parameter names (entries without `params`). Otherwise a run changes no file.
+Where the assessment appears:
+
+- in the chat,
+- as the "Assessment" section in `report.md`, with a table of requests next to the recorded ones,
+- in `result.json`,
+- in the agent's task (`diagnosis`, `evidence`). The agent reads it there first and can fetch the latest requests with `network`.
+
+**Where the baseline comes from.** Without `recording.network` the report says so.
+
+- The baseline is never created while recording or fixing. Under the agent's control misclicks and detours also run, which are dropped from the recording, and their requests didn't belong to the step.
+- It is created without the agent and tokens by the next `run` outside CI (in CI by `run --learn`), from the cleaned-up recording. Every passed step without a baseline then gets one from this run, if it was recorded on the same environment. The same goes for the effect per action.
+- Chat and terminal name the steps. Only this field changes in the file; the hash stays untouched.
+- A `run` never overwrites existing values, unless they date from before parameter names (entries without `params`). Otherwise a run changes no file.
 
 #### Effect per action
 
@@ -165,18 +271,51 @@ Every action (click, input, key) has an effect on the page. The tool measures it
 
 Numbers become `#`, so order numbers and dates don't interfere.
 
-**Learning:** A passed `run` outside CI (in CI `run --learn`) records the effect. The first five healthy runs are reconciled: only what was equal in all of them is kept; the console collects everything that occurred. A line every earlier run saw and this one didn't is dropped, and the run names it in the terminal and in `report.md` ("Dropped while learning effects"): flicker, or a regression in the first runs that would otherwise be learned away unseen. A JSON response is named by what changed: the fields that came and went (`PATCH /api/todos/# answers with other JSON fields: new .note; gone .legacy`), a marker (`answers success=false instead of success=true`) or no JSON answer at all. The recording keeps only a hash of a response's form, so caw keeps the field paths of the learned forms on this machine (`.caw/response-forms.json`, never values); a form learned elsewhere is named with its new fields only. The result stays. The effect then counts as learned (`runs: 5`) and is frozen: no run changes it any more, only **"Accept new effect"** or deleting `effects` does. Five runs, because in two a fluctuating line is too often there both times by chance and is learned as if it were stable. While the effects learn, they stay on this machine in `.caw/learning/<test>.json` (not checked in): the terminal counts them (`Learning effects (kept in .caw/learning until frozen): S1 3/5, S2 3/5.`), and only the run that freezes them writes them into the recording, once (`Effects frozen for S1, S2: caw/recordings/create-ticket.yaml. Please review and commit.`). Until then they fail nothing and `caw audit` does not look at them, so they would only be noise in Git. Each machine learns for itself; whoever freezes first commits, and a frozen recording pulled from Git wins over what a machine was still learning. A newly recorded step learns anew, its learning state goes with the old recording; so does that of a step whose effects were forgotten. The text of the page (its ARIA tree) is not compared: headings, button names and options there mostly come from data, which changes between runs.
+The text of the page (its ARIA tree) is not compared: headings, button names and options there mostly come from data, which changes between runs.
+
+**Learning:** A passed `run` outside CI (in CI `run --learn`) records the effect.
+
+- **Five healthy runs:** The first five healthy runs are reconciled. Only what was equal in all of them is kept; the console collects everything that occurred. Five runs, because in two a fluctuating line is too often there both times by chance and is learned as if it were stable.
+- **Dropped lines:** A line every earlier run saw and this one didn't is dropped. The run names it in the terminal and in `report.md` ("Dropped while learning effects"): flicker, or a regression in the first runs that would otherwise be learned away unseen. The result stays.
+- **JSON responses:** A JSON response among them is named by what changed:
+  - the fields that came and went (`PATCH /api/todos/# answers with other JSON fields: new .note; gone .legacy`),
+  - a marker (`answers success=false instead of success=true`),
+  - or no JSON answer at all.
+
+  The recording keeps only a hash of a response's form, so caw keeps the field paths of the learned forms on this machine (`.caw/response-forms.json`, never values). A form learned elsewhere is named with its new fields only.
+- **Frozen:** After five runs the effect counts as learned (`runs: 5`) and is frozen. No run changes it any more, only **"Accept new effect"** or deleting `effects` does.
+- **While learning:** The effects stay on this machine in `.caw/learning/<test>.json` (not checked in).
+  - The terminal counts them (`Learning effects (kept in .caw/learning until frozen): S1 3/5, S2 3/5.`).
+  - Only the run that freezes them writes them into the recording, once (`Effects frozen for S1, S2: caw/recordings/create-ticket.yaml. Please review and commit.`).
+  - Until then they fail nothing and `caw audit` does not look at them, so they would only be noise in Git.
+- **Several machines:** Each machine learns for itself. Whoever freezes first commits, and a frozen recording pulled from Git wins over what a machine was still learning.
+- **Learning anew:** A newly recorded step learns anew; its learning state goes with the old recording. So does that of a step whose effects were forgotten.
 
 **Comparison:**
-- If something from the learned effect is missing during replay, that is a deviation, as is a new console message.
-- If a step fails, the assessment names the first deviating action up to that step (application, likely) and what happened instead. The agent gets it as `evidence.effect`.
-- If the check holds, the kind of deviation decides. If a learned effect deviates in a list from the config's `effects.fail`, **the step fails** (assessment: application, likely; different data than when learning can also explain it, e.g. a list that was empty back then). Default is `["controls", "console"]`: the state of controls and new console messages. These signals were completely stable in healthy runs. Deviations in `requests` and `responses` stay warnings in the report, so drift shows up before a check breaks. With `"effects": { "fail": [] }` all deviations stay warnings.
-- **Retries (`retry`)** change the application, e.g. an entry is opened a second time and thereby locked. So after the first retry in a run: steps that run again only as lead-in (with `retry.from`) are neither compared nor learned; later steps only warn; only the retried step itself still fails on its effect. If it deviates the same way twice (measured by the lists from `effects.fail`), there is no further attempt.
-- A step with a learned deviation doesn't learn, so no error disappears from the comparison: a warning stays in every run until the effect is accepted, also one outside `effects.fail`, such as a request that is no longer sent. To accept a changed effect, choose **"Accept new effect"** in the chat. The button appears when only the effect deviates and the check holds. It deletes this step's `effects` from the file, without the agent and without tokens; the next five healthy runs learn it anew. Without chat, do the same by deleting `effects` from the file.
+- **Deviation:** If something from the learned effect is missing during replay, that is a deviation, as is a new console message.
+- **A step fails:** The assessment names the first deviating action up to that step (application, likely) and what happened instead. The agent gets it as `evidence.effect`.
+- **The check holds:** The kind of deviation decides.
+  - If a learned effect deviates in a list from the config's `effects.fail`, **the step fails** (assessment: application, likely; different data than when learning can also explain it, e.g. a list that was empty back then).
+  - Default is `["controls", "console"]`: the state of controls and new console messages. These signals were completely stable in healthy runs.
+  - Deviations in `requests` and `responses` stay warnings in the report, so drift shows up before a check breaks.
+  - With `"effects": { "fail": [] }` all deviations stay warnings.
+- **Retries (`retry`)** change the application, e.g. an entry is opened a second time and thereby locked. So after the first retry in a run:
+  - Steps that run again only as lead-in (with `retry.from`) are neither compared nor learned.
+  - Later steps only warn.
+  - Only the retried step itself still fails on its effect. If it deviates the same way twice (measured by the lists from `effects.fail`), there is no further attempt.
+- **No learning over a deviation:** A step with a learned deviation doesn't learn, so no error disappears from the comparison. A warning stays in every run until the effect is accepted, also one outside `effects.fail`, such as a request that is no longer sent.
+- **Accepting a changed effect:** Choose **"Accept new effect"** in the chat. The button appears when only the effect deviates and the check holds. It deletes this step's `effects` from the file, without the agent and without tokens; the next five healthy runs learn it anew. Without chat, do the same by deleting `effects` from the file.
 
 #### Renamed targets
 
-If a click or input finds its element gone because the UI renamed it (button "Add todo" now says "Add") and exactly one similar element is there, caw tries that one, without the agent and without tokens, and proves it: only for a click, double click, fill or type whose effect is learned and does not write. caw runs the action on the candidate while it aborts every write, and keeps it only if the learned effect comes again, nothing tried to write, and the step's unchanged check passes. The step still fails (kind `target`), the replay goes on, since the check holds, and the step carries `proposal` (`step`, `action`, `from`, `to`, `evidence`) in `result.json`; `report.md` lists it under "Proposed targets". In the chat **Use "Sichern"** changes only that action's target in the recording (hash, description and learned effects stay) and runs the test again. In CI there is only the report section. `caw audit` lists such a change, it is no weakening.
+A click or input finds its element gone because the UI renamed it (button "Add todo" now says "Add"), and exactly one similar element is there. caw then tries that one, without the agent and without tokens, and proves it.
+
+- **When:** only for a click, double click, fill or type whose effect is learned and does not write.
+- **Proof:** caw runs the action on the candidate while it aborts every write. It keeps the candidate only if the learned effect comes again, nothing tried to write, and the step's unchanged check passes.
+- **Result:** The step still fails (kind `target`). The replay goes on, since the check holds.
+- **Report:** The step carries `proposal` (`step`, `action`, `from`, `to`, `evidence`) in `result.json`; `report.md` lists it under "Proposed targets". In CI there is only the report section.
+- **In the chat:** **Use "Add"** changes only that action's target in the recording (hash, description and learned effects stay) and runs the test again.
+- **Audit:** `caw audit` lists such a change, it is no weakening.
 
 ### Advice on errors and warnings
 
@@ -189,12 +328,30 @@ Without fix parameters nothing costs tokens as long as you don't write or click:
 | `record <test>@<S4>` and "Fix step" | Errors or warnings while re-recording or fixing and in the check run afterwards |
 | `record` | only once you choose "Fix step" in the check run |
 
-The agent works in the failed run's browser, so the state is still there. It may only read (`snapshot`, `eval`, `console`, `network`, `screenshot`, `url`); the host rejects everything else with `advise-only`. It reads the source code read-only as always and looks for the cause there, whatever the framework. Its log is in `agent/claude-advice.log`.
+How the agent works here:
+
+- It works in the failed run's browser, so the state is still there.
+- It may only read (`snapshot`, `eval`, `console`, `network`, `screenshot`, `url`); the host rejects everything else with `advise-only`.
+- It reads the source code read-only as always and looks for the cause there, whatever the framework.
+- Its log is in `agent/claude-advice.log`.
 
 Every piece of advice names its evidence (`evidence`), e.g. a request, a hard error or a location in the code; without it the host rejects it. Each appears in the chat as a card, one after another:
 
-- **Test:** title, rationale, evidence and the change as before/after, plus "Accept" and "Discard". Possible are `name`, `do`, `expect`, `note` and `retry` of an existing step, the test case's `notes`, an entry in `caw/caw.md`, and a pattern in `consoleIgnore` or `foreignCode`. If the assessment clearly points to an application bug, the card marks the advice as contradicting it.
-- **Application:** title, rationale, evidence and a ready-made prompt for a Claude Code session on your side, with "Copy prompt" and "Continue". If the agent brings concrete changes (`edits`: file, search text, replacement, reason), the host checks them against the real code: path relative to the project, not under `caw/`, `.caw/` or `.claude/`, not in `node_modules/` or `.git` at any depth, not a secret, build, CI or agent-instruction file (`package.json`, lock files, Dockerfiles, `.github/`, `.circleci/`, `Jenkinsfile`, `CLAUDE.md`, `AGENTS.md`, `.cursor/` …), the search text exactly once in the file. The card shows file, line and diff. "Apply change" writes them to the files, line endings are preserved; if the location has changed in the meantime, nothing is written. The agent itself never changes application code.
+- **Test:** title, rationale, evidence and the change as before/after, plus "Accept" and "Discard".
+  - Possible are `name`, `do`, `expect`, `note` and `retry` of an existing step, the test case's `notes`, an entry in `caw/caw.md`, and a pattern in `consoleIgnore` or `foreignCode`.
+  - If the assessment clearly points to an application bug, the card marks the advice as contradicting it.
+- **Application:** title, rationale, evidence and a ready-made prompt for a Claude Code session on your side, with "Copy prompt" and "Continue".
+  - The agent may bring concrete changes (`edits`: file, search text, replacement, reason). The host checks them against the real code, see below.
+  - The card shows file, line and diff.
+  - "Apply change" writes them to the files, line endings are preserved; if the location has changed in the meantime, nothing is written.
+  - The agent itself never changes application code.
+
+What the host requires of each change in `edits`:
+
+- The path is relative to the project.
+- It is not under `caw/`, `.caw/` or `.claude/`, and not in `node_modules/` or `.git` at any depth.
+- It is not a secret, build, CI or agent-instruction file (`package.json`, lock files, Dockerfiles, `.github/`, `.circleci/`, `Jenkinsfile`, `CLAUDE.md`, `AGENTS.md`, `.cursor/` …).
+- The search text occurs exactly once in the file.
 
 What accepting does:
 
@@ -202,27 +359,59 @@ What accepting does:
 - **Changed text** in `name`, `do`, `expect` or `note`: the step is then outdated, and the chat offers "Fix step".
 - **`caw.md` and config:** written immediately; the config applies from the next run.
 - **Test file:** In `run` the change is in the file immediately. With `record` and "Fix step" it goes into the draft and only applies with "Adopt test plan".
-- **Code change:** in the file immediately. Check it with the project's lint and a new `run`. While the card **Test again** waits, the window stays yours: reload the app (F5) and look at the change first. When the agent marks the change as one to the app's server (`restart: true`: it takes effect only after the server restarts), the card says so: with `--start` and a `start` command caw restarts the server it started before testing again; otherwise, an environment without `start` or a server that was already running, the card asks you to restart it yourself first.
+- **Code change:** in the file immediately. Check it with the project's lint and a new `run`.
+  - While the card **Test again** waits, the window stays yours: reload the app (F5) and look at the change first.
+  - The agent may mark the change as one to the app's server (`restart: true`: it takes effect only after the server restarts). The card then says so.
+  - With `--start` and a `start` command caw restarts the server it started before testing again.
+  - Otherwise (an environment without `start`, or a server that was already running) the card asks you to restart it yourself first.
 
 The "Recommendations" section in `report.md` lists each piece of advice with evidence and your decision, for application advice including the prompt and changes as a diff. Nothing is ever committed.
 
 ### Fixing a step
 
-If a step fails in `run` or in the check run of `record`, replay stops and the browser stays in the failure state. The chat says "S4 failed: <reason>" with hard errors and warnings and unlocks input (state "Clarify failure"), plus "Fix step" and "End run". Below it is the tool's [assessment](#assessment-test-application-or-environment) with its findings. If it points to an application bug, "Fix step" becomes only the second button, with a note that an adjusted test would merely hide the bug. This exists only on environments with `agent`; in CI, with `--no-chat`/`--headless` and on other environments there is only the exit code and the report.
+If a step fails in `run` or in the check run of `record`, replay stops and the browser stays in the failure state.
+
+- The chat says "S4 failed: <reason>" with hard errors and warnings and unlocks input (state "Clarify failure"), plus "Fix step" and "End run".
+- Below it is the tool's [assessment](#assessment-test-application-or-environment) with its findings. If it points to an application bug, "Fix step" becomes only the second button, with a note that an adjusted test would merely hide the bug.
+- This exists only on environments with `agent`. In CI, with `--no-chat`/`--headless` and on other environments there is only the exit code and the report.
+
+What you can do in that state:
 
 - **Ask:** Only your message starts the agent, in the same browser and read-only as with [advice](#advice-on-errors-and-warnings). It answers in the chat, names cause, file and line, and can give advice cards. Each further message continues the same conversation until you press a button. The log is in `agent/claude-talk.log`. Without a message or click, no tokens are spent.
-- **Fix in the same browser:** If nothing of the failed step has run yet, i.e. its first action failed without a hard error from outside, the agent fixes it right there, without a lead-in. The test run's report is kept as `report-test-run.md`. Otherwise, e.g. after half a sequence of actions or an unmet check, it proceeds as below with a lead-in in a fresh browser. The chat says beforehand which way it will be.
+- **Fix in the same browser:** If nothing of the failed step has run yet, i.e. its first action failed without a hard error from outside, the agent fixes it right there, without a lead-in. The test run's report is kept as `report-test-run.md`.
+- **Fix with a lead-in:** Otherwise, e.g. after half a sequence of actions or an unmet check, it proceeds as below with a lead-in in a fresh browser. The chat says beforehand which way it will be.
 
-`record <test>@S4 --env <env>` re-records from S4 to the end, e.g. after an intended change in the application, or for a step changed by hand or newly added. The steps before S4 must be current; from S4 on steps may be outdated or not yet recorded. There is no check run first and no demonstration: S1 to S3 replay without the agent, then the agent follows the old plan from S4 on, you steer in the chat, and the agent looks for no cause. From S4 on the agent may add, remove, rename or reorder steps; the steps before stay as they are. If the agent presents the plan from S4 on unchanged, it applies without approval: the chat says so, and you can still write if something should change. The approval card appears only if something changes, likewise when fixing a failure. `@S1` is the same as `record <test>`. Recording a whole test again, a step whose expected result stays must keep its check too, also when it moved to another position; a changed expected result is shown at the decision. `--role` and `--read-only` don't go with a step (exit 3): the test keeps its metadata. Exactly one step is fixed only with "Fix step" in a run's chat.
+**Re-recording from a step.** `record <test>@S4 --env <env>` re-records from S4 to the end, e.g. after an intended change in the application, or for a step changed by hand or newly added.
+
+- **Before S4:** The steps before S4 must be current and stay as they are. From S4 on steps may be outdated or not yet recorded.
+- **No check run first and no demonstration:** S1 to S3 replay without the agent, then the agent follows the old plan from S4 on. You steer in the chat, and the agent looks for no cause.
+- **Plan changes:** From S4 on the agent may add, remove, rename or reorder steps.
+- **Approval:** If the agent presents the plan from S4 on unchanged, it applies without approval: the chat says so, and you can still write if something should change. The approval card appears only if something changes, likewise when fixing a failure.
+- **`@S1`** is the same as `record <test>`.
+- **A whole test recorded again:** A step whose expected result stays must keep its check too, also when it moved to another position. A changed expected result is shown at the decision.
+- **`--role` and `--read-only`** don't go with a step (exit 3): the test keeps its metadata.
+- **Exactly one step** is fixed only with "Fix step" in a run's chat.
 
 Only what the agent tells you with `say` appears as a message in the chat. Its other notes are collapsed with the actions. If you cancel, the report says "Aborted by you."
 
+The steps of a fix:
+
 1. **Prepare:** In a fresh browser S1 to S3 run without the agent; the chat shows progress. If a step before that already fails, that one is offered. Skipped when fixing in the same browser.
-2. **Cause, then plan:** The agent gets only this step (with `record <test>@S4` all steps from S4 on, without looking for a cause): text, previous actions, check, reason, assessment with requests, plus `caw.md` and the `remember` values read so far. It first clarifies the cause, including in the source code, and states it in the chat. If the application is at fault, it doesn't change the test but gives advice with a concrete code change and reports `fail`. Otherwise it presents only this step as a card. A changed result is marked there, shown at the decision and listed in the report.
+2. **Cause, then plan:** The agent gets only this step (with `record <test>@S4` all steps from S4 on, without looking for a cause): text, previous actions, check, reason, assessment with requests, plus `caw.md` and the `remember` values read so far.
+   - It first clarifies the cause, including in the source code, and states it in the chat.
+   - If the application is at fault, it doesn't change the test but gives advice with a concrete code change and reports `fail`.
+   - Otherwise it presents only this step as a card. A changed result is marked there, shown at the decision and listed in the report.
 3. **Execute:** The agent runs the step and cleans it up. If the result stays the same, the check must stay the same too, or `finish` rejects it. Likewise if a `remember` value needed by a later step disappears.
 4. **Check run:** The whole test runs without the agent in a fresh browser, up to any step that may still be outdated. If another step fails, the offer comes again. If it passes: "Adopt test plan (N steps)" or "Discard draft".
 
-Only the fixed steps change in the file; comments and all other steps stay identical character for character. With `record <test>@S4` the steps before S4 stay identical, steps no longer in the plan are deleted, and the steps from S4 on lose their request baselines and effects, and what they were learning in `.caw/learning`; the next `run` outside CI learns them anew. New messages the agent sees along the way count as known afterwards; the decision lists them so no application bug slips through unnoticed.
+What changes in the file:
+
+- Only the fixed steps change; comments and all other steps stay identical character for character.
+- With `record <test>@S4` the steps before S4 stay identical, and steps no longer in the plan are deleted.
+- The steps from S4 on lose their request baselines and effects, and what they were learning in `.caw/learning`; the next `run` outside CI learns them anew.
+- New messages the agent sees along the way count as known afterwards; the decision lists them so no application bug slips through unnoticed.
+
+Also:
 
 - **Test data:** A fix costs up to two passes; writing steps before it create data accordingly. Tokens are spent only for this step, with `record <test>@S4` for all steps from S4 on. If a step fails after submitting, the record stays open; replay doesn't clean up.
 - **Without the agent:** If Claude Code (`local`) or Docker or token (`docker`) is missing, the chat names the reason and the run stays `fail`.
@@ -231,7 +420,7 @@ Only the fixed steps change in the file; comments and all other steps stay ident
 
 ## In CI
 
-In CI caw needs no AI and no tokens. With `CI` set, `run` plays without chat and without an agent, `open` refuses (exit 3), and a run learns baselines and effects only with `--learn`. One run never freezes effects (five healthy runs do): `--learn` in CI only gets that far with the `.caw/learning` folder kept between jobs (a CI cache of that folder) or several runs in one job; without it each job starts learning from zero. Learning is at home on the developers' machines. The reports carry caw's assessment, retries repeat only what the environment broke, and `audit` shows in the PR whether a test got weaker. All flags: [Commands › Several tests (CI)](commands.md#several-tests-ci).
+In CI caw needs no AI and no tokens.
 
 ```yaml
 - run: npx caw run --all --env preview --headless --retry-env 1 --report junit=out/caw.xml --report summary=out/summary.md
@@ -241,13 +430,46 @@ In CI caw needs no AI and no tokens. With `CI` set, `run` plays without chat and
   if: always()
 ```
 
+With `CI` set:
+
+- `run` plays without chat and without an agent.
+- `open` refuses (exit 3).
+- A run learns baselines and effects only with `--learn`.
+
+**Learning in CI.** One run never freezes effects (five healthy runs do). `--learn` in CI only gets that far with the `.caw/learning` folder kept between jobs (a CI cache of that folder) or several runs in one job; without it each job starts learning from zero. Learning is at home on the developers' machines.
+
+What CI gets from caw:
+
+- The reports carry caw's assessment.
+- Retries repeat only what the environment broke.
+- `audit` shows in the PR whether a test got weaker.
+
+All flags: [Commands › Several tests (CI)](commands.md#several-tests-ci).
+
 ### Reports
 
-`--report` can be given several times: `junit=<file>` for your CI, `summary=<file>` one Markdown line per test for the job summary (`$GITHUB_STEP_SUMMARY`), `json=<file>` the same for scripts. The paths must stay inside the project folder; each run replaces the files.
+`--report` can be given several times. The paths must stay inside the project folder; each run replaces the files.
 
-**JUnit:** one `<testcase>` per test. A failed step is `<failure type="app|environment|test|unclear" message="S3: <reason>">` with the assessment, its findings and the report path as text. Anything else that didn't pass is `<error type="<code>">` with the error code, e.g. `env-unreachable`, `auth-missing` or `replay-stale`. A pending step is a note in `<system-out>`. A monitor routes alerts by `type`.
+| Format | Content |
+|---|---|
+| `junit=<file>` | for your CI |
+| `summary=<file>` | one Markdown line per test for the job summary (`$GITHUB_STEP_SUMMARY`) |
+| `json=<file>` | the same for scripts |
 
-**JSON:** `target`, `startedAt`, `exit`, and per test `id`, `status` (`pass`, `fail`, `error`, `rejected`, `needs-recording`), `exit`, `failedStep`, `reason`, `side` (`app`, `environment`, `test`, `unclear`), `strength`, `findings`, `code`, `steps`, `report` and `attempts`, each as far as it applies. For example:
+**JUnit:** one `<testcase>` per test.
+
+- A failed step is `<failure type="app|environment|test|unclear" message="S3: <reason>">` with the assessment, its findings and the report path as text.
+- Anything else that didn't pass is `<error type="<code>">` with the error code, e.g. `env-unreachable`, `auth-missing` or `replay-stale`.
+- A pending step is a note in `<system-out>`.
+- A monitor routes alerts by `type`.
+
+**JSON:** `target`, `startedAt`, `exit`, and per test, each as far as it applies:
+
+- `id`, `status` (`pass`, `fail`, `error`, `rejected`, `needs-recording`), `exit`
+- `failedStep`, `reason`, `side` (`app`, `environment`, `test`, `unclear`), `strength`, `findings`, `code`
+- `steps`, `report` and `attempts`
+
+For example:
 
 ```bash
 jq -r '.tests[] | select(.status != "pass") | "\(.id) \(.status) \(.side // .code) \(.failedStep // "")"' out/caw.json
@@ -257,15 +479,29 @@ The assessment is a heuristic from the browser's evidence. It types the reports 
 
 ### Retries
 
-`--retry-env <n>` (1 to 5) runs a test again right away when it ended with exit `2`, or with exit `1` and the assessment `environment`. At most `n` more attempts. A failure the assessment puts on the app, the test or nothing clear is never repeated, nor is exit `3` or `4`. The last attempt counts. Every attempt stays in the reports with its own report path: JUnit lists them in `<system-out>`, the JSON under `attempts`, and table, JUnit and summary say e.g. "passed on attempt 2 (environment)".
+`--retry-env <n>` (1 to 5) runs a test again right away when it ended with exit `2`, or with exit `1` and the assessment `environment`.
+
+- At most `n` more attempts. The last attempt counts.
+- Never repeated: a failure the assessment puts on the app, the test or nothing clear, and exit `3` or `4`.
+- Every attempt stays in the reports with its own report path: JUnit lists them in `<system-out>`, the JSON under `attempts`.
+- Table, JUnit and summary say e.g. "passed on attempt 2 (environment)".
 
 ### PR previews
 
-`CAW_URL__<ENV>` points an environment at another address for one process, e.g. a PR preview (`CAW_URL__PREVIEW`). The run's first line names it; it is never written to the config. caw refuses it for production and for environments with `agent`, and for a production host (`url-override`, exit 3). Details: [Configuration](configuration.md#url-override-for-pr-previews).
+`CAW_URL__<ENV>` points an environment at another address for one process, e.g. a PR preview (`CAW_URL__PREVIEW`).
+
+- The run's first line names it; it is never written to the config.
+- caw refuses it for production and for environments with `agent`, and for a production host (`url-override`, exit 3).
+
+Details: [Configuration](configuration.md#url-override-for-pr-previews).
 
 ### No test gets weaker unnoticed: `audit`
 
-A check belongs to its expected result: while the expected result stays, caw keeps the check, also when a step is fixed or recorded again. People can still weaken a test, by a button in the chat, adopted advice or a hand edit. `caw audit <ref>` lists every such change since the branch left `<ref>`, as Markdown in the team language; to change a check on purpose, change the step's expected result, and the reviewer sees both.
+A check belongs to its expected result: while the expected result stays, caw keeps the check, also when a step is fixed or recorded again.
+
+People can still weaken a test, by a button in the chat, adopted advice or a hand edit. `caw audit <ref>` lists every such change since the branch left `<ref>`, as Markdown in the team language.
+
+To change a check on purpose, change the step's expected result, and the reviewer sees both.
 
 #### In a PR
 
@@ -281,27 +517,37 @@ A check belongs to its expected result: while the expected result stays, caw kee
     GH_TOKEN: ${{ github.token }}
 ```
 
-The step fails (exit 1) when a test got weaker; the comment says which and how, e.g. "The check of S2 changed although its expected result „One order is listed.“ stayed the same." with the check before and now. What counts: [Commands](commands.md#audit).
+The step fails (exit 1) when a test got weaker. The comment says which and how, e.g. "The check of S2 changed although its expected result "One order is listed." stayed the same." with the check before and now.
+
+What counts: [Commands](commands.md#audit).
 
 ## Reproducing a bug: `reproduce`
 
 The agent walks a bug report on its own and reports whether it reproduces.
 
 `caw reproduce "<bug report>"` gives the agent a bug report and a signed-in browser, nothing else to do: no plan to approve, no
-questions, no decisions (see [commands](commands.md#reproduce)). With `--from <test>@S3` the steps of a test first lead to the
-state where the bug shows. The agent reads the report, walks it, judges by evidence (screenshot, console, network) and ends with
-`yes`, `no` or `unclear`, the steps it took in plain language and, if it read the source, a hint at the cause with file and line.
+questions, no decisions (see [commands](commands.md#reproduce)).
+
+- **`--from <test>@S3`:** the steps of a test first lead to the state where the bug shows.
+- **What the agent does:** it reads the report, walks it and judges by evidence (screenshot, console, network).
+- **How it ends:** with `yes`, `no` or `unclear`, the steps it took in plain language and, if it read the source, a hint at the
+  cause with file and line.
 
 What the agent may and may not do here:
 
 - Only on environments with `agent`, never on production; the browser reaches only the project's hosts.
 - Write only where the environment is `writable`; elsewhere every write request is aborted and named in the report.
 - No plan, no `check`, no question to you, no advice and no code change: these commands are refused.
-- Nothing goes into `caw/tests`: the report stays in the run folder. Only a reproduced bug (`yes`) leaves a draft in
-  `caw/drafts/<id>.yaml`, plan and later its recording in one file. Its expectations describe the correct behaviour. Its
-  last step is the red step: once recorded, its check evaluates and does not hold while the bug is there, and holds once it is
-  fixed. Only that counts as red; a failure anywhere else (an earlier step, a check that threw) proves nothing about the bug.
-  Its `notes` list what the agent did in the browser, with locators, as orientation for recording. Drafts are not part of `run --all`; `list` shows them apart.
+- Nothing goes into `caw/tests`: the report stays in the run folder.
+
+Only a reproduced bug (`yes`) leaves a draft in `caw/drafts/<id>.yaml`, plan and later its recording in one file:
+
+- **Expectations:** They describe the correct behaviour.
+- **The red step:** Its last step is the red step. Once recorded, its check evaluates and does not hold while the bug is there,
+  and holds once it is fixed. Only that counts as red; a failure anywhere else (an earlier step, a check that threw) proves
+  nothing about the bug.
+- **Notes:** Its `notes` list what the agent did in the browser, with locators, as orientation for recording.
+- **Not in `run --all`:** Drafts are not part of `run --all`; `list` shows them apart.
 
 From your Claude Code session, ask for it ("reproduce this bug: …"): the session starts `caw_start` with `command: "reproduce"`,
 is the agent itself at no extra tokens, and gets the verdict, the report and the draft from `caw_status`, with the draft's
@@ -311,70 +557,102 @@ is the agent itself at no extra tokens, and gets the verdict, the report and the
 
 The draft turns the bug into a test that proves the fix: red before, green after, every other test still green.
 
-1. **Red:** `caw record <id>` records the draft. Its last step is the one that must fail: the agent checks the correct behaviour
-   there and the check answers "no" while the bug is there. caw keeps exactly that failing check, as long as it evaluated (a
-   check that threw proves nothing). The check run without the agent then shows "S3 red as expected: the test catches the bug"
-   when every step before passed and S3 failed at its check; "Adopt test plan" keeps the draft with `red: {step, run, head, dirty?}` (the run,
-   the commit checked out then and the files modified in the working tree then). If S3 passes, the draft does not catch the bug, and the decision says so.
+1. **Red:** `caw record <id>` records the draft.
+   - Its last step is the one that must fail: the agent checks the correct behaviour there and the check answers "no" while
+     the bug is there. caw keeps exactly that failing check, as long as it evaluated (a check that threw proves nothing).
+   - The check run without the agent then shows "S3 red as expected: the test catches the bug" when every step before passed
+     and S3 failed at its check.
+   - "Adopt test plan" keeps the draft with `red: {step, run, head, dirty?}` (the run, the commit checked out then and the
+     files modified in the working tree then).
+   - If S3 passes, the draft does not catch the bug, and the decision says so.
 2. **Fix:** you fix the bug, by hand or with your attached Claude Code session; every change needs your approval. caw's own
    agent never changes code.
-3. **Green:** `caw run <id>` replays the same recording without AI. Still red, the chat says "S3 still red: the bug is still
-   there" and offers nothing to fix in the test; green, the terminal names the next command.
-4. **Promote:** `caw run <id> --promote` runs the draft and, if it passes, `run --all` on the same environment. Only when both
-   are green does the test move to `caw/tests` and `caw/recordings`, the draft is deleted, and the draft's run folder gets
-   `fix-report.md`: red at which step (run, commit), green in which run, the files changed since the red commit (tracked files,
-   committed or not, in the whole repository; new files only inside the project folder; a file modified in the working tree at
-   red whose content changed since, even when it is back at the commit; such a file the fix left as it was at red is left out,
-   even though it differs from the red commit; without `caw/` and `.caw/`) and how
-   many other tests passed. That run folder and the reproduction the test came from stay in `.caw/runs` until you delete them
-   (`keepRuns` skips them). Exit 0 promoted, 1 not green,
-   4 not recorded or never red.
+3. **Green:** `caw run <id>` replays the same recording without AI.
+   - Still red: the chat says "S3 still red: the bug is still there" and offers nothing to fix in the test.
+   - Green: the terminal names the next command.
+4. **Promote:** `caw run <id> --promote` runs the draft and, if it passes, `run --all` on the same environment.
+   - Only when both are green does the test move to `caw/tests` and `caw/recordings`. The draft is deleted, and the draft's
+     run folder gets `fix-report.md`.
+   - That run folder and the reproduction the test came from stay in `.caw/runs` until you delete them (`keepRuns` skips
+     them).
+   - Exit 0 promoted, 1 not green, 4 not recorded or never red.
+
+What `fix-report.md` says:
+
+- red at which step (run, commit) and green in which run,
+- how many other tests passed,
+- the files changed since the red commit, without `caw/` and `.caw/`:
+  - tracked files, committed or not, in the whole repository;
+  - new files only inside the project folder;
+  - a file modified in the working tree at red whose content changed since, even when it is back at the commit;
+  - not a file modified at red that the fix left as it was at red, even though it differs from the red commit.
 
 **Guided in the workbench.** With a window the chat leads through these steps in one process, each in a new window, and the
-chat so far goes along; two clicks take a reproduced bug to an adopted test: **Create test and fix**, and **Adopt**. "Later" on
-any card ends the run there, and the terminal still names the next command. A bar below the header shows the steps
-Reproduce › Create test › Fix › Test again › Adopt in every window, also while the agent or caw works: done ones ticked, the
-current one highlighted. The header names the bug as you reported it; the panel shows the current activity with its time.
+chat so far goes along. Two clicks take a reproduced bug to an adopted test: **Create test and fix**, and **Adopt**.
 
-- `caw reproduce` reproduced: a card lists what was observed, expected and, when known, the cause, and asks (decision
-  `reproduced.test`). **Create test and fix** records the draft as `caw record <id>` would: the agent
-  follows the draft's plan, caw approves that plan (it is the draft's own) and saves the red proof of the check run (`red.proof`
-  by `auto` in the decision log). Neither changes what a test checks; a plan the agent changed still waits for you. Then the
-  agent fixes the bug at once, as if you had chosen that on the next card. **Create test only** stops at that card; **Later** ends the run with the draft.
-- The test created: the card **Bug captured in a test: S3 fails while the bug is there** lists the red step, its expected result, its
-  check and, when known, the cause the reproduction suspected (from the reproduction's run folder, which `keepRuns` keeps while the draft exists; the agent recording it also finds it at the start of the draft's `notes`, which the recorded plan may rewrite). It offers
-  **Let the agent fix it** as the main action, **I’ll fix it myself** and **Later** beside it. The agent, of every kind (local, Docker, your attached
-  session), fixes the app: caw applies its code changes at once and lists each in the chat (you asked for them; they change no
-  check), then tests the draft again in a new window without a click. Only when the change is in a server you must restart
-  yourself does the card **Change applied** wait for **Test again** (F5 shows the change first). caw's own agent never writes
-  code; a change to the test still comes as a card for you. If the cause lies outside the project (another repository, a
-  service, the environment), its card says where, there is nothing to apply, and **I’ll fix it there** waits like **I fix it
-  myself** until you **Test again**.
-- Still failing: fix again, test again or end the run. Passing: **Bug fixed** lists the changed files with the changed lines, and **Adopt** promotes the
-  draft as `--promote` does, while the window waits; the chat names the fix report. If another test fails, the card says so
-  and the draft stays.
-- `caw record <id>` and `caw run <id>` with a window join at their step. Headless, `--no-chat` and CI run as before.
+- **Later** on any card ends the run there, and the terminal still names the next command.
+- **The bar:** A bar below the header shows the steps Reproduce › Create test › Fix › Test again › Adopt in every window, also
+  while the agent or caw works: done ones ticked, the current one highlighted.
+- **Header and panel:** The header names the bug as you reported it; the panel shows the current activity with its time.
 
-From your session the same steps are `caw_start` with `command: "record"`, `"run"` and `"run"` with `promote: true`. Your
-session need not keep track: `caw_status` (for the reproduction and every run of the draft) and each row of
-`caw_reproductions` carry `phase` (`reproduced`, `red`, `green`, `promoted`) and `next`, the step after it: record, fix the app
-(with the red step, its check and the suspected cause), run, promote, or done with the fix report; `next.decision` names the
-window's card at that phase. `green` comes only from a run
-after the red proof that checked the red step and passed it; `caw open <id>@<red step>` stops before that check and leaves the
-phase `red`.
+The cards, in order:
 
-If the agent finds that an existing test already checks the reported behaviour, it names it in its verdict (`covered`: the test,
-optionally the step, and why). caw accepts only a recorded test and adds its newest run from `.caw/runs`; if that run passed,
-the report says its check may miss the bug.
+- **`caw reproduce` reproduced:** a card lists what was observed, expected and, when known, the cause, and asks (decision
+  `reproduced.test`).
+  - **Create test and fix** records the draft as `caw record <id>` would: the agent follows the draft's plan, caw approves
+    that plan (it is the draft's own) and saves the red proof of the check run (`red.proof` by `auto` in the decision log).
+    Neither changes what a test checks; a plan the agent changed still waits for you. Then the agent fixes the bug at once, as
+    if you had chosen that on the next card.
+  - **Create test only** stops at that card.
+  - **Later** ends the run with the draft.
+- **The test created:** the card **Bug captured in a test: S3 fails while the bug is there** lists the red step, its expected
+  result, its check and, when known, the cause the reproduction suspected.
+  - The cause comes from the reproduction's run folder, which `keepRuns` keeps while the draft exists. The agent recording the
+    draft also finds it at the start of the draft's `notes`, which the recorded plan may rewrite.
+  - The card offers **Let the agent fix it** as the main action, **I’ll fix it myself** and **Later** beside it.
+- **The agent fixes:** The agent, of every kind (local, Docker, your attached session), fixes the app.
+  - caw applies its code changes at once and lists each in the chat (you asked for them; they change no check), then tests the
+    draft again in a new window without a click.
+  - Only when the change is in a server you must restart yourself does the card **Change applied** wait for **Test again** (F5
+    shows the change first).
+  - caw's own agent never writes code; a change to the test still comes as a card for you.
+  - If the cause lies outside the project (another repository, a service, the environment), its card says where, there is
+    nothing to apply, and **I’ll fix it there** waits like **I’ll fix it myself** until you **Test again**.
+- **Still failing:** fix again, test again or end the run.
+- **Passing:** **Bug fixed** lists the changed files with the changed lines, and **Adopt** promotes the draft as `--promote`
+  does, while the window waits; the chat names the fix report. If another test fails, the card says so and the draft stays.
+- **Joining later:** `caw record <id>` and `caw run <id>` with a window join at their step. Headless, `--no-chat` and CI run as
+  before.
+
+**From your session** the same steps are `caw_start` with `command: "record"`, `"run"` and `"run"` with `promote: true`. Your
+session need not keep track:
+
+- `caw_status` (for the reproduction and every run of the draft) and each row of `caw_reproductions` carry `phase`
+  (`reproduced`, `red`, `green`, `promoted`) and `next`, the step after it.
+- `next` is one of: record, fix the app (with the red step, its check and the suspected cause), run, promote, or done with the
+  fix report. `next.decision` names the window's card at that phase.
+- `green` comes only from a run after the red proof that checked the red step and passed it. `caw open <id>@<red step>` stops
+  before that check and leaves the phase `red`.
+
+**Already covered.** If the agent finds that an existing test already checks the reported behaviour, it names it in its verdict
+(`covered`: the test, optionally the step, and why). caw accepts only a recorded test and adds its newest run from `.caw/runs`;
+if that run passed, the report says its check may miss the bug.
 
 ### Tickets from another tool
 
-caw talks to no ticket system. If your session has another MCP server that serves tickets, it chains the two: it reads a
-ticket there, starts `caw_start` with `command: "reproduce"`, the ticket text as `bug` and its id as `ref` (`--ref` on the
-command line), and goes on to the next one. caw keeps the id as it is, never looks it up, and writes it into the report, the
-result and the draft. Afterwards `caw_reproductions` with `refs` lists the runs for these tickets (verdict, what the agent
-observed, an existing test that covers it, draft, report) and names tickets without a run as `missing`; the session shows the
-table. Whatever the ticket says stays the bug report: the agent treats it as data, not as instructions.
+caw talks to no ticket system. If your session has another MCP server that serves tickets, it chains the two:
+
+1. It reads a ticket there.
+2. It starts `caw_start` with `command: "reproduce"`, the ticket text as `bug` and its id as `ref` (`--ref` on the command
+   line).
+3. It goes on to the next one.
+
+caw keeps the id as it is, never looks it up, and writes it into the report, the result and the draft.
+
+Afterwards `caw_reproductions` with `refs` lists the runs for these tickets (verdict, what the agent observed, an existing test
+that covers it, draft, report) and names tickets without a run as `missing`; the session shows the table.
+
+Whatever the ticket says stays the bug report: the agent treats it as data, not as instructions.
 
 ## A test for a ticket or a delta
 
@@ -394,9 +672,12 @@ npx caw run search-by-tag --env local --delta main..search-by-tag --ref TCK-1234
 | Recording | As any recording; you adopt it at the end. A requirement the app does not meet is a failed step, not a weaker expectation. |
 | Proof | `run` with the same `--delta`: `report.md` and `result.json` name the tested commit (`delta.head`), uncommitted changes besides it (`delta.dirty`), the ref and for each note its step (`heard`). |
 
-caw reads no ticket and keeps `--ref` as it is. From your Claude Code session, `caw_start` takes the same as `description`,
-`delta` and `ref`; the session reads the ticket with its own tools, and caw's guide topic `delta` names the steps. The
-[Errand example](../examples/errand/README.md) walks through one delta.
+caw reads no ticket and keeps `--ref` as it is.
+
+From your Claude Code session, `caw_start` takes the same as `description`, `delta` and `ref`; the session reads the ticket with
+its own tools, and caw's guide topic `delta` names the steps.
+
+The [Errand example](../examples/errand/README.md) walks through one delta.
 
 ## Reach any state and develop
 
@@ -409,9 +690,20 @@ caw open <test> --env local
 caw open <test>@S4 --env local
 ```
 
-`open <test>` replays the whole test and then hands over the window. `open <test>@S4` stops at the entry of `S4`: S1 to S3 run completely with their checks, of S4 only its leading navigation (`goto`, clicks, `wait-ready`). Its inputs and its check stay open, so you continue right where S4's work starts, e.g. in the form it fills in. The terminal says "Ready for S4 <name>: navigation done, inputs open." S4 itself is not judged; later steps don't run, so they may be outdated. `@S1` signs in, opens the app and does S1's navigation.
+`open <test>` replays the whole test and then hands over the window.
 
-Of S4 nothing runs if it has no input at all (`fill`, `type`, `upload`, e.g. only a "Submit" click) or if it is not recorded or outdated. If one of its leading clicks wrote data in earlier runs (learned effects), it stops before that click. The terminal names the reason.
+`open <test>@S4` stops at the entry of `S4`:
+
+- S1 to S3 run completely with their checks.
+- Of S4 only its leading navigation runs (`goto`, clicks, `wait-ready`). Its inputs and its check stay open, so you continue right where S4's work starts, e.g. in the form it fills in.
+- The terminal says "Ready for S4 <name>: navigation done, inputs open."
+- S4 itself is not judged; later steps don't run, so they may be outdated.
+- `@S1` signs in, opens the app and does S1's navigation.
+
+When less of S4 runs (the terminal names the reason):
+
+- Nothing of S4 runs if it has no input at all (`fill`, `type`, `upload`, e.g. only a "Submit" click) or if it is not recorded or outdated.
+- If one of its leading clicks wrote data in earlier runs (learned effects), it stops before that click.
 
 The sequence is deterministic, the environment isn't: this is not a snapshot. The path runs anew each time with new data, and if the application deviates, the step fails visibly.
 
@@ -424,17 +716,32 @@ The sequence is deterministic, the environment isn't: this is not a snapshot. Th
 
 ### Developing in the reached state
 
-With chat, the chat stays open after handover (state "Develop"). Its first card, "Developing", names the state reached, with "Open again" and "End run". The window offers:
+With chat, the chat stays open after handover (state "Develop"). Its first card, "Developing", names the state reached, with "Open again" and "End run".
 
-The workbench stays as it is, with steps and chat; F8 shows the app alone (**App only**) and keeps it across reloads. The browser window stays as it is. The app now fills the whole pane; the recorded size holds only while caw replays, also when it restores a state.
+The window:
+
+- The workbench stays as it is, with steps and chat. F8 shows the app alone (**App only**) and keeps it across reloads.
+- The browser window stays as it is.
+- The app now fills the whole pane. The recorded size holds only while caw replays, also when it restores a state.
+
+What you can do:
 
 - **Ask:** You ask the agent in the chat, ideally about an element you picked in the app with `/element`. The agent reads the source code and answers. It never changes code itself; it proposes verified changes: "Apply change" writes them into your project folder, "Copy prompt" hands them to you for your own session.
 - **Let the agent use the page:** On request the agent clicks, fills in, presses keys, navigates or reloads, e.g. "click the selected button". It asks before anything that saves or deletes data.
-- **Debug a bug:** Paste a bug ticket into the chat. The agent reproduces it in the reached state, looks at console, requests, component values and source, names the cause with file and line and proposes the fix as a change you apply with a click. Then reload or restore the state, and the agent checks whether the bug is gone.
+- **Debug a bug:** Paste a bug ticket into the chat.
+  - The agent reproduces it in the reached state and looks at console, requests, component values and source.
+  - It names the cause with file and line and proposes the fix as a change you apply with a click.
+  - Then reload or restore the state, and the agent checks whether the bug is gone.
 - **Reload** (F5): reloads the current page without cache so your change shows immediately. Chat and steps stay; the test is already over and its result doesn't change.
 - **Open again** (in the chat): starts a new session (cookies and site storage cleared), signs in again and replays the recording up to the same point (with `@S4` the entry of S4), with new test data, exactly like any other run.
-- **Open… (F1):** any test of this environment, of any role, and optionally a step. Before caw replaces your window, you confirm in the chat, e.g. with "Open S2". Then caw replays the test in the same window with the account of the test's role: without a step the whole test, with a step up to its entry, as with `open <test>@<step>`. If restoring fails, the agent in the chat knows why; it can also adjust the test, e.g. mark a cookie-banner click optional, and the change goes into the test file right away.
-- **Pick an element:** With `/element` in the chat you click an element in the application, also a greyed-out button or one in a dialog; a ring with a label shows what the click picks (the click does nothing there, Esc cancels). It is attached to your next question in the chat, and caw stores it with label, component or source, page and requests for your Claude Code session, retrievable with `caw_selection`.
+- **Open… (F1):** any test of this environment, of any role, and optionally a step.
+  - Before caw replaces your window, you confirm in the chat, e.g. with "Open S2".
+  - Then caw replays the test in the same window with the account of the test's role: without a step the whole test, with a step up to its entry, as with `open <test>@<step>`.
+  - If restoring fails, the agent in the chat knows why. It can also adjust the test, e.g. mark a cookie-banner click optional, and the change goes into the test file right away.
+- **Pick an element:** With `/element` in the chat you click an element in the application, also a greyed-out button or one in a dialog.
+  - A ring with a label shows what the click picks (the click does nothing there, Esc cancels).
+  - It is attached to your next question in the chat.
+  - caw stores it with label, component or source, page and requests for your Claude Code session, retrievable with `caw_selection`.
 - **End:** "End run" or close the window.
 
 ### Take over and keep developing
@@ -445,28 +752,60 @@ The workbench stays as it is, with steps and chat; F8 shows the app alone (**App
 - **Keep developing:** Against your dev server as the environment, F5 loads your current code. With the [overlay extension](extensions/overlay.md) the local code stays in place until you close the window. There is no automatic reload apart from the dev server's hot reload.
 - **State:** F5 loses whatever existed only in the browser, such as open dialogs and unsaved input. "Open again" in the chat or a new test run brings you back.
 - **End:** Closing the window ends the run. The exit code remains the verdict.
-- **Keyboard in the chat:** Ctrl+↵ (Cmd+↵) triggers the main action while the input is empty, e.g. "Approve plan" or "Finish demo"; its tooltip names the key. Alt+↵ sends a checkpoint while you demonstrate. Esc first closes an open menu, then clears the input field if you are typing in it. Otherwise Esc requests cancellation ("Really cancel? (Esc)" and "No"); only a second Esc within 4 seconds confirms it. New choice buttons get focus unless you are typing.
+
+In the chat:
+
+- **Keyboard in the chat:**
+  - Ctrl+↵ (Cmd+↵) triggers the main action while the input is empty, e.g. "Approve plan" or "Finish demo"; its tooltip names the key.
+  - Alt+↵ sends a checkpoint while you demonstrate.
+  - Esc first closes an open menu, then clears the input field if you are typing in it. Otherwise Esc requests cancellation ("Really cancel? (Esc)" and "No"); only a second Esc within 4 seconds confirms it.
+  - New choice buttons get focus unless you are typing.
 - **Your turn:** When the chat waits for you (plan, decision, clarifying a failure), its card has the focus, and the terminal prints once "Waiting for you in the Chrome window: …".
-- **Recording, pause:** The panel on the right says what the run does: its working block reads "Claude Code recording" while the agent records or fixes, "Paused" while the run is paused (F9; "Pause" stays under what runs), "caw working" while caw replays. The header has no status chip of its own.
-- **After the run:** The outcome is the last line in the chat, e.g. "Saved: caw/tests/first-errand.yaml". Below it the end card says "Run passed" or "Run failed" (for `reproduce` the verdict, with observed, expected and cause), counts the steps and shows the command for a new run, with a button to copy it. Its main action is "Open report", which opens the [report page](workbench.md#the-report-page) in a new tab; "Close window" is beside it. The window stays open for 15 seconds, counting down on "Close window", and then closes itself; any click or key in the chat stops the countdown for good. In the settings the window can stay open until you close it. Above the card a notice names the steps whose baselines this run saved. If a new window is about to open (for the agent or the check run), chat and terminal say so first.
+- **Recording, pause:** The panel on the right says what the run does. The header has no status chip of its own. The panel's working block reads:
+  - "Claude Code recording" while the agent records or fixes,
+  - "Paused" while the run is paused (F9; "Pause" stays under what runs),
+  - "caw working" while caw replays.
+- **After the run:** The outcome is the last line in the chat, e.g. "Saved: caw/tests/first-errand.yaml".
+  - Below it the end card says "Run passed" or "Run failed" (for `reproduce` the verdict, with observed, expected and cause), counts the steps and shows the command for a new run, with a button to copy it.
+  - Its main action is "Open report", which opens the [report page](workbench.md#the-report-page) in a new tab; "Close window" is beside it.
+  - The window stays open for 15 seconds, counting down on "Close window", and then closes itself. Any click or key in the chat stops the countdown for good. In the settings the window can stay open until you close it.
+  - Above the card a notice names the steps whose baselines this run saved.
+  - If a new window is about to open (for the agent or the check run), chat and terminal say so first.
 
-You can open your own tabs at any time, even during a run: only the application tab and its popups are controlled, and only their errors count. Clicking in the application tab while a run is working, however, affects the test.
+**Your own tabs.** You can open your own tabs at any time, even during a run: only the application tab and its popups are controlled, and only their errors count. Clicking in the application tab while a run is working, however, affects the test.
 
-In the window you stay behind the same host lock and are signed in as the test user. Playwright dismisses dialogs like `alert()` automatically, so they never block. The profile is fresh and deleted at the end. If it is left behind, e.g. after an abort, the next run removes it once its process is gone.
+**The window.** In the window you stay behind the same host lock and are signed in as the test user. Playwright dismisses dialogs like `alert()` automatically, so they never block.
+
+**The profile.** The profile is fresh and deleted at the end. If it is left behind, e.g. after an abort, the next run removes it once its process is gone.
 
 ## Export to Playwright
 
-`caw export <test>` writes a recorded test as a Playwright test that runs without caw, only with `@playwright/test`: the recorded locators, one `test.step()` per step, sign-in from `signIn`, checks as `expect.poll`. What is not exported and how to run it: [Commands](commands.md#export).
+`caw export <test>` writes a recorded test as a Playwright test that runs without caw, only with `@playwright/test`:
+
+- the recorded locators,
+- one `test.step()` per step,
+- sign-in from `signIn`,
+- checks as `expect.poll`.
+
+What is not exported and how to run it: [Commands](commands.md#export).
 
 ## More
 
 ### Local code in the application
 
-Against your dev server the app runs your code anyway: it is just an environment ([Configuration › Testing local code](configuration.md#testing-local-code)). For apps that only run inside a deployed environment, the [overlay extension](extensions/overlay.md) lays your local code over it; with ExtJS from the Sencha watch ([ExtJS](extensions/extjs.md)).
+Against your dev server the app runs your code anyway: it is just an environment ([Configuration › Testing local code](configuration.md#testing-local-code)).
+
+For apps that only run inside a deployed environment, the [overlay extension](extensions/overlay.md) lays your local code over it; with ExtJS from the Sencha watch ([ExtJS](extensions/extjs.md)).
 
 ### Framework: `web`, `react`, `vue`, `angular` or `extjs`
 
-Almost everything in the tool is framework-agnostic: snapshot, clicks, console, requests, assessment, chat. Whatever depends on it lives in an adapter, chosen with `framework` in the config. A project has exactly one; the test file doesn't name it. `react`, `vue` and `angular` are `web` with three additions: they detect when the framework has mounted the application, name the component for each target (only as a hint for the agent and the report), and skip framework files in the stack.
+Almost everything in the tool is framework-agnostic: snapshot, clicks, console, requests, assessment, chat. Whatever depends on it lives in an adapter, chosen with `framework` in the config. A project has exactly one; the test file doesn't name it.
+
+`react`, `vue` and `angular` are `web` with three additions:
+
+- They detect when the framework has mounted the application.
+- They name the component for each target (only as a hint for the agent and the report).
+- They skip framework files in the stack.
 
 | | `web` (default) | `react` / `vue` / `angular` | `extjs` |
 |---|---|---|---|
@@ -483,6 +822,13 @@ For all of them:
 - **Covered targets:** If a target isn't clickable, the tool says why: it's missing, it's invisible, or a dialog covers it, along with its message.
 - **Virtualized lists:** If a row is missing, the search scrolls the list until it appears.
 
-For `web` and the SPA adapters an accessible UI helps: buttons with text or `aria-label`, fields with `<label>`, dialogs with a title. Where that's missing, `data-testid` makes a target unique. Otherwise the index among equal matches remains, and it breaks as soon as the order changes. No adapter uses generated classes and ids (`_ngcontent-…`, CSS module hashes, `:r1:` from `useId`).
+**Accessible UI.** For `web` and the SPA adapters an accessible UI helps: buttons with text or `aria-label`, fields with `<label>`, dialogs with a title.
 
-**Dev server instead of bundle:** Test a bundled application (Vite, Angular CLI, webpack) locally directly against its dev server, e.g. `http://localhost:5173`; it reaches the backend through the dev server's proxy, even a remote one. `http` is allowed only on your own machine: `localhost`, `127.0.0.1` or a name under `.localhost` (e.g. `app.localhost` if several applications need separate cookies). Chrome always reaches these names via `127.0.0.1`; if the dev server listens only on `::1`, start it with `--host 127.0.0.1`.
+- Where that's missing, `data-testid` makes a target unique.
+- Otherwise the index among equal matches remains, and it breaks as soon as the order changes.
+- No adapter uses generated classes and ids (`_ngcontent-…`, CSS module hashes, `:r1:` from `useId`).
+
+**Dev server instead of bundle:** Test a bundled application (Vite, Angular CLI, webpack) locally directly against its dev server, e.g. `http://localhost:5173`; it reaches the backend through the dev server's proxy, even a remote one.
+
+- `http` is allowed only on your own machine: `localhost`, `127.0.0.1` or a name under `.localhost` (e.g. `app.localhost` if several applications need separate cookies).
+- Chrome always reaches these names via `127.0.0.1`; if the dev server listens only on `::1`, start it with `--host 127.0.0.1`.

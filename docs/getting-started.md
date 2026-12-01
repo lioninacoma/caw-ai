@@ -4,6 +4,12 @@ English · [Deutsch](getting-started.de.md)
 
 From nothing to a regression test of your own app, in about ten minutes.
 
+At the end you have:
+
+- caw set up in your project
+- one recorded test that replays without AI
+- the same test running in CI
+
 ## What you need
 
 - Node 22.4 or newer and Google Chrome (or another Chromium browser), on Windows or Linux
@@ -12,8 +18,8 @@ From nothing to a regression test of your own app, in about ten minutes.
 
 ## Try the example first
 
-The repository comes with [Errand](../examples/errand/README.md), a small todo app with sign-in and a recorded test. It replays
-right away, without an agent and without tokens:
+Optional. The repository comes with [Errand](../examples/errand/README.md), a small todo app with sign-in and a
+recorded test. It replays right away, without an agent and without tokens:
 
 ```bash
 git clone https://github.com/lioninacoma/caw-ai.git && cd caw-ai && npm ci
@@ -26,32 +32,96 @@ The example's README goes on from there: a state, a broken step, a bug reproduce
 
 ## Set up your own project
 
-In your project, with your app running:
+Run these in your project, with your app running.
+
+### 1. Install caw and run `init`
 
 ```bash
 npm i -D caw-ai
 npx caw init --url http://localhost:5173
-npx caw doctor
 ```
 
-`--url` is the address your running app has in the browser, for example `http://localhost:5173` for a Vite dev server or
-`http://localhost:3000`; use your own. Without `--url`, `init` asks for it.
+`--url` is the address your running app has in the browser, for example `http://localhost:5173` for a Vite dev server
+or `http://localhost:3000`; use your own. Without `--url`, `init` asks for it.
 
-`init` opens the app in Chrome: sign in with a test account, go to the page where tests should start and click **Done**. It
-then asks for the role names and writes `caw.config.json`, `caw/.env.example` with each role's variables, `caw/caw.md` for the
-agent's notes and the MCP entry for your Claude Code session. With `--explore-only` it only suggests settings. `doctor` lists
-what is still missing.
+### 2. Show caw where tests start
 
-Put a test user's account into `caw/.env` (it stays out of git), named after the role:
+`init` opens the app in Chrome:
+
+1. Sign in with a test account.
+2. Go to the page where tests should start.
+3. Click **Done**.
+
+`init` then asks for the role names and writes:
+
+| File | Content |
+|---|---|
+| `caw.config.json` | the configuration |
+| `caw/.env.example` | each role's variables |
+| `caw/caw.md` | notes for the agent |
+| `.mcp.json` | the MCP entry for your Claude Code session |
+
+With `--explore-only`, `init` only suggests settings.
+
+### 3. Add a test user
+
+Put a test user's account into `caw/.env`, named after the role. The file stays out of git:
 
 ```bash
 CAW_TESTER_USER=tester@example.com
 CAW_TESTER_PASSWORD=...
 ```
 
+### 4. Check the setup
+
+```bash
+npx caw doctor
+```
+
+`doctor` lists what is still missing.
+
 ## Your first test
 
-Describe what a user does and what should then be true, in `caw/tests/smoke.yaml`:
+### 1. Ask Claude Code
+
+Start `claude` in the project. The first time it asks whether to use caw: say yes. Then say what the test should prove:
+
+> Record a test with caw: open "Dashboard" in the navigation; the dashboard is visible.
+
+### 2. Approve the plan
+
+A window opens with your app and a chat. The chat shows the plan: per step, what to do and what should then be true.
+
+1. Click **Approve plan**, or write what should change.
+2. Watch Claude Code walk the steps in the window. Press **Pause** to write a hint; type `/element` to mark an element
+   in the app.
+
+### 3. Adopt the recording
+
+caw replays the recording without AI. If that check run passes, click **Adopt test plan**.
+
+You now have two files:
+
+| File | Content |
+|---|---|
+| `caw/tests/<test>.yaml` | the test plan in plain language |
+| `caw/recordings/<test>.yaml` | how the steps were carried out |
+
+### 4. Replay it
+
+From then on the test replays without AI, in the window or without one:
+
+```bash
+npx caw run smoke --env local
+npx caw run smoke --env local --headless
+```
+
+Use the name of your test in place of `smoke`; `npx caw list` shows it.
+
+## From the terminal
+
+You can also write the plan yourself and record without a Claude Code session of your own. Describe what a user does
+and what should then be true, in `caw/tests/smoke.yaml`:
 
 ```yaml
 id: smoke
@@ -64,26 +134,22 @@ steps:
     expect: The dashboard is visible.
 ```
 
-Record it once. The agent presents the plan, you approve it, it walks the steps in the window, and caw replays the recording
-without AI before you adopt it:
+Record it once:
 
 ```bash
 npx caw record smoke --env local
 ```
 
-From then on the test replays without AI, in the window or without one:
+The agent presents the plan, you approve it, it walks the steps in the window, and caw replays the recording without
+AI before you adopt it.
 
-```bash
-npx caw run smoke --env local
-npx caw run smoke --env local --headless
-```
-
-No test plan yet? `npx caw record smoke --env local` without a file starts with your demonstration in the browser, or you
-describe the test in the chat; the agent proposes the plan from it.
+No test plan yet? `npx caw record smoke --env local` without a file starts with your demonstration in the browser, or
+you describe the test in the chat; the agent proposes the plan from it.
 
 ## Into CI
 
-Commit `caw.config.json`, `caw/tests` and `caw/recordings`, then replay in your pipeline with the test user as secrets:
+Commit `caw.config.json`, `caw/tests` and `caw/recordings`. Then replay in your pipeline, with the test user as
+secrets:
 
 ```yaml
 - run: npx caw validate

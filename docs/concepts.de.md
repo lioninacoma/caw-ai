@@ -30,17 +30,39 @@ Die Wörter, die caw benutzt, die Regeln, nach denen es jeden Schritt beurteilt,
 
 ## Wie caw einen Schritt beurteilt
 
-Ein Test ist eine Liste von Schritten in normaler Sprache. Jeder Schritt sagt, was zu tun ist und was danach stimmen soll. caw beurteilt jeden Schritt nach denselben Regeln, ohne KI, in jedem Lauf.
+Ein Test ist eine Liste von Schritten in normaler Sprache. Jeder Schritt sagt, was zu tun ist und was danach stimmen soll.
+
+caw beurteilt jeden Schritt nach denselben Regeln, ohne KI, in jedem Lauf.
 
 ### Ein Schritt und sein Hash
 
-Ein Schritt hat eine `id`, einen `name`, was zu tun ist (`do`), ein erwartetes Ergebnis (`expect`) und wahlweise einen Hinweis (`note`). Seine Aufzeichnung hält einen Hash über `name`, `do`, `expect` und `note`. Änderst du eines davon, ist dieser Schritt veraltet: `run` hört mit Exit 4 auf und nennt `caw record <test>@<schritt>`. Alles andere liegt außerhalb des Hashs: `retry`, die `notes` des Tests, `role`, `writes`, `environments`, `start` und `caw/caw.md`. Sie zu ändern macht nie einen Schritt veraltet ([Testdateien](test-files.de.md#was-eine-aufzeichnung-ungültig-macht)).
+Ein Schritt hat eine `id`, einen `name`, was zu tun ist (`do`), ein erwartetes Ergebnis (`expect`) und wahlweise einen Hinweis (`note`). Seine Aufzeichnung hält einen Hash des Schritts.
+
+- **Im Hash:** `name`, `do`, `expect` und `note`. Änderst du eines davon, ist dieser Schritt veraltet: `run` hört mit Exit 4 auf und nennt `caw record <test>@<schritt>`.
+- **Außerhalb des Hashs:** alles andere: `retry`, die `notes` des Tests, `role`, `writes`, `environments`, `start` und `caw/caw.md`. Sie zu ändern macht nie einen Schritt veraltet.
+
+Einzelheiten: [Testdateien](test-files.de.md#was-eine-aufzeichnung-ungültig-macht).
 
 ### Eine Erwartung, eine Prüfung
 
-Jeder Schritt hat ein erwartetes Ergebnis, und seine Aufzeichnung hat eine Prüfung dafür: einen Ausdruck, der am Ende des Schritts auf der Seite stimmen muss. Gespeichert wird eine Aufzeichnung nur, wenn jeder Schritt eine bestandene Prüfung hat und danach keine Aktion mehr folgt. Auch andere Befunde können einen Schritt scheitern lassen: harte Fehler, gelernte Wirkungen. Keiner davon macht aus einer gescheiterten Prüfung ein Bestehen.
+Jeder Schritt hat ein erwartetes Ergebnis, und seine Aufzeichnung hat eine Prüfung dafür: einen Ausdruck, der am Ende des Schritts auf der Seite stimmen muss.
 
-Die Regel für Prüfungen: **Solange das erwartete Ergebnis eines Schritts gleich bleibt, bleibt auch seine Prüfung gleich.** Das gilt, wenn ein Schritt behoben wird, wenn ein Test ab einem Schritt neu aufgenommen wird und wenn ein ganzer Test neu aufgenommen wird, auch wenn der Schritt an eine andere Stelle gerückt ist. Bringt ein Agent für ein unverändertes erwartetes Ergebnis eine neue Prüfung, wird sein Abschluss abgelehnt. Nur `name`, `do` oder `note` umzuformulieren behält die Prüfung. Um eine Prüfung bewusst zu ändern, änderst du das erwartete Ergebnis: Die Entscheidung zeigt es, und [`caw audit`](guide.de.md#kein-test-wird-unbemerkt-schwächer-audit) listet es.
+- Gespeichert wird eine Aufzeichnung nur, wenn jeder Schritt eine bestandene Prüfung hat und danach keine Aktion mehr folgt.
+- Auch andere Befunde können einen Schritt scheitern lassen: harte Fehler, gelernte Wirkungen. Keiner davon macht aus einer gescheiterten Prüfung ein Bestehen.
+
+Die Regel für Prüfungen: **Solange das erwartete Ergebnis eines Schritts gleich bleibt, bleibt auch seine Prüfung gleich.**
+
+Die Regel gilt,
+
+- wenn ein Schritt behoben wird,
+- wenn ein Test ab einem Schritt neu aufgenommen wird,
+- wenn ein ganzer Test neu aufgenommen wird, auch wenn der Schritt an eine andere Stelle gerückt ist.
+
+Was daraus folgt:
+
+- Bringt ein Agent für ein unverändertes erwartetes Ergebnis eine neue Prüfung, wird sein Abschluss abgelehnt.
+- Nur `name`, `do` oder `note` umzuformulieren behält die Prüfung.
+- Um eine Prüfung bewusst zu ändern, änderst du das erwartete Ergebnis: Die Entscheidung zeigt es, und [`caw audit`](guide.de.md#kein-test-wird-unbemerkt-schwächer-audit) listet es.
 
 ### Wer was ändern darf
 
@@ -52,17 +74,50 @@ Die Regel für Prüfungen: **Solange das erwartete Ergebnis eines Schritts gleic
 
 ### Wirkungen und Vergleichswerte
 
-Nach jeder Aktion misst caw ihre Wirkung: den Zustand der Bedienelemente, die beantworteten Requests, die Form der JSON-Antworten und Konsolenmeldungen. Es lernt die Wirkungen über die ersten fünf gesunden Läufe, behält nur, was in allen gleich war, und friert sie dann ein: Kein Lauf ändert sie mehr, nur „Neue Wirkung übernehmen“ oder das Löschen von `effects`. Je Schritt hält es außerdem Vergleichswerte der Requests: Name, Dauer und Parameternamen, nie Werte.
+caw lernt zweierlei aus gesunden Läufen:
 
-Wirkungen und Vergleichswerte lernt caw nur auf der Umgebung, auf der der Test aufgenommen wurde (`recordedOn`), in Läufen außerhalb von CI (in CI nur mit `--learn`), und vergleicht sie auf jeder Umgebung. Einzelheiten: [Wirkung je Aktion](guide.de.md#wirkung-je-aktion).
+- **Wirkung, je Aktion:** Nach jeder Aktion misst caw den Zustand der Bedienelemente, die beantworteten Requests, die Form der JSON-Antworten und Konsolenmeldungen.
+- **Vergleichswert, je Schritt:** die Requests des Schritts mit Name, Dauer und Parameternamen, nie Werte.
+
+So werden Wirkungen gelernt:
+
+1. caw lernt sie über die ersten fünf gesunden Läufe und behält nur, was in allen gleich war.
+2. Dann friert es sie ein: Kein Lauf ändert sie mehr.
+3. Danach ändert sie nur noch „Neue Wirkung übernehmen“ oder das Löschen von `effects`.
+
+Wo gelernt wird:
+
+- Nur auf der Umgebung, auf der der Test aufgenommen wurde (`recordedOn`).
+- Nur in Läufen außerhalb von CI; in CI nur mit `--learn`.
+- Verglichen wird auf jeder Umgebung.
+
+Einzelheiten: [Wirkung je Aktion](guide.de.md#wirkung-je-aktion).
 
 ### Die Einschätzung: Anwendung, Umgebung, Test oder unklar
 
-Scheitert ein Schritt, nennt caw die Seite, die wahrscheinlich schuld ist, aus dem, was der Browser gesehen hat: die Requests gegen die Vergleichswerte, harte Fehler, eine verlorene Anmeldung, abweichende Wirkungen. Die Seite ist `app` (die Anwendung), `environment` (ein langsamer oder fehlender Server, eine verlorene Anmeldung), `test` (ein fehlendes Ziel auf einer sonst unauffälligen Seite) oder `unclear`. Das ist eine Heuristik: Sie gibt den Berichten ihren Typ und entscheidet über einen neuen Versuch mit `--retry-env`. Aus einem Scheitern macht sie nie ein Bestehen, und ein gescheiterter Schritt endet mit Exit 1, was sie auch sagt. Einzelheiten: [Einschätzung](guide.de.md#einschätzung-test-anwendung-oder-umgebung).
+Scheitert ein Schritt, nennt caw die Seite, die wahrscheinlich schuld ist. Es nutzt, was der Browser gesehen hat: die Requests gegen die Vergleichswerte, harte Fehler, eine verlorene Anmeldung, abweichende Wirkungen.
+
+| Seite | Bedeutung |
+|---|---|
+| `app` | Die Anwendung |
+| `environment` | Ein langsamer oder fehlender Server, eine verlorene Anmeldung |
+| `test` | Ein fehlendes Ziel auf einer sonst unauffälligen Seite |
+| `unclear` | Kein auffälliger Befund |
+
+Die Einschätzung ist eine Heuristik:
+
+- Sie gibt den Berichten ihren Typ und entscheidet über einen neuen Versuch mit `--retry-env`.
+- Aus einem Scheitern macht sie nie ein Bestehen.
+- Ein gescheiterter Schritt endet mit Exit 1, was die Einschätzung auch sagt.
+
+Einzelheiten: [Einschätzung](guide.de.md#einschätzung-test-anwendung-oder-umgebung).
 
 ### Wenn sich die Oberfläche ändert
 
-- **Gewollte Änderung, gleiche Erwartung**, etwa ein umbenannter Knopf: Behebe den Schritt („Schritt beheben“ im Chat oder `caw record <test>@S3`). Die Prüfung bleibt, wie sie ist; der Agent sucht nur den neuen Weg. Für ein umbenanntes Ziel schlägt caw das neue vielleicht schon mit Beleg vor („… verwenden“, [Umbenannte Ziele](guide.de.md#umbenannte-ziele)). Eine geänderte Wirkung übernimmst du mit „Neue Wirkung übernehmen“.
+- **Gewollte Änderung, gleiche Erwartung**, etwa ein umbenannter Knopf: Behebe den Schritt („Schritt beheben“ im Chat oder `caw record <test>@S3`).
+  - Die Prüfung bleibt, wie sie ist; der Agent sucht nur den neuen Weg.
+  - Für ein umbenanntes Ziel schlägt caw das neue vielleicht schon mit Beleg vor („… verwenden“, [Umbenannte Ziele](guide.de.md#umbenannte-ziele)).
+  - Eine geänderte Wirkung übernimmst du mit „Neue Wirkung übernehmen“.
 - **Gewollte Änderung des Verhaltens:** Ändere das `expect` des Schritts selbst. Der Schritt ist dann veraltet, der Agent nimmt eine neue Prüfung dafür auf, und `caw audit` listet die Änderung.
 - **Die Einschätzung zeigt auf die Anwendung:** Kläre die Ursache, bevor du etwas änderst. Ein angepasster Test würde den Fehler nur verdecken. Deshalb ist „Von Claude Code untersuchen lassen“ dann der Hauptknopf, und „Schritt beheben“ steht an zweiter Stelle, mit diesem Hinweis.
 
@@ -83,29 +138,42 @@ brauchen keine KI.
 ## FAQ
 
 **Kostet jeder Lauf Tokens?**
-Nein. Aufnehmen, Nachstellen und der Chat verbrauchen Claude-Tokens, abgerechnet über dein Claude-Code-Konto; Wiedergaben
-keine, lokal und in CI. Bevor der Agent startet, fragt der Chat einmal je Lauf (nicht, wenn deine eigene Claude-Code-Sitzung der
-Agent ist); den Hinweis kannst du abschalten. Das Lauflog zeigt die Kosten, die Claude Code meldet.
+Nein.
+
+- Aufnehmen, Nachstellen und der Chat verbrauchen Claude-Tokens, abgerechnet über dein Claude-Code-Konto.
+- Wiedergaben verbrauchen keine, lokal und in CI.
+- Bevor der Agent startet, fragt der Chat einmal je Lauf (nicht, wenn deine eigene Claude-Code-Sitzung der Agent ist). Den Hinweis kannst du abschalten.
+- Das Lauflog zeigt die Kosten, die Claude Code meldet.
 
 **Sieht der Agent meine Passwörter?**
-Nicht aus Versehen. caw meldet sich selbst an, bevor der Agent startet (und nimmt während einer neuen Anmeldung keine Befehle
-an), der Agent, den caw startet, kann `caw/.env` nicht lesen (eine verbundene Session hat ihre eigenen Rechte) und bedient
-den Browser nur über feste Befehle, und das Passwort wird in allem, was der Agent bekommt, maskiert.
+Nicht aus Versehen.
+
+- caw meldet sich selbst an, bevor der Agent startet, und nimmt während einer neuen Anmeldung keine Befehle an.
+- Der Agent, den caw startet, kann `caw/.env` nicht lesen (eine verbundene Session hat ihre eigenen Rechte) und bedient den Browser nur über feste Befehle.
+- Das Passwort wird in allem, was der Agent bekommt, maskiert.
+
 Gegen einen absichtlich fehlgeleiteten Agenten ist die Maske kein Schutz: Mit `eval` kann er einen Wert in der Seite umformen.
 Nimm deshalb Testkonten: Der Agent handelt als dieser Nutzer.
 
 **Kann `reproduce` etwas kaputt machen?**
-Nur wo du den Agenten schreiben lässt: Auf einer Umgebung ohne `writable` wird jeder schreibende Request gesperrt, Produktion
-ist nie erlaubt, und der Agent ändert weder Code noch Tests. Der Testentwurf kommt erst nach `caw/tests`, wenn du ihn
-übernimmst, vorher rot und danach grün.
+Nur wo du den Agenten schreiben lässt.
+
+- Auf einer Umgebung ohne `writable` wird jeder schreibende Request gesperrt.
+- Produktion ist nie erlaubt.
+- Der Agent ändert weder Code noch Tests.
+- Der Testentwurf kommt erst nach `caw/tests`, wenn du ihn übernimmst, vorher rot und danach grün.
 
 **Was passiert, wenn sich die Oberfläche ändert?**
-Der Schritt scheitert, und der Chat sagt dir, warum. War die Änderung gewollt, nimmt „Schritt beheben“ diesen Schritt neu auf;
-der Rest des Tests bleibt, wie er ist. Wurde nur ein Knopf umbenannt, schlägt caw das neue Ziel mit Beleg vor.
+Der Schritt scheitert, und der Chat sagt dir, warum.
+
+- War die Änderung gewollt, nimmt „Schritt beheben“ diesen Schritt neu auf; der Rest des Tests bleibt, wie er ist.
+- Wurde nur ein Knopf umbenannt, schlägt caw das neue Ziel mit Beleg vor.
 
 **Meine App meldet über SSO an.**
-Lass caw das Formular des Identitätsanbieters mit `signIn.steps` füllen (`init --explore-only` schlägt sie vor), oder melde
-dich einmal von Hand mit `caw role login` an und lass caw die gespeicherte Sitzung nutzen.
+Zwei Wege:
+
+- Lass caw das Formular des Identitätsanbieters mit `signIn.steps` füllen (`init --explore-only` schlägt sie vor).
+- Oder melde dich einmal von Hand mit `caw role login` an und lass caw die gespeicherte Sitzung nutzen.
 
 **Meine App hat keine Anmeldung.**
 Lass `signIn` und `roles` in der Config weg. `init` macht das für dich, wenn es kein Anmeldeformular findet.

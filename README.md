@@ -14,26 +14,23 @@ English · [Deutsch](README.de.md)
 
 ## How it works
 
-- **You ask.** In your Claude Code session you say in a sentence what the test should prove. Claude Code starts the
-  recording through caw's tools.
-- **Claude Code plans.** It looks at your app and writes the steps: for each step, what to do and what should be visible
-  afterwards. A window opens with your app and a chat that shows the plan.
-- **You approve.** Click **Approve plan**, or ask for changes in the chat.
-- **Claude Code records.** It carries out the steps in the browser with caw's fixed commands. caw saves each action as a
-  Playwright locator and each expectation as a check. You can pause at any time and write a hint; Claude Code reads it
-  before its next action.
-- **caw checks the recording.** A check run replays it without Claude Code. If it passes, you adopt it and the test is
-  saved in `caw/tests`.
-- **Replays use no AI.** `caw run` repeats the saved actions and checks with Playwright, locally and in CI. If a step
-  fails, caw names the likely cause (test, app or environment) from the requests and console messages it saw.
+1. **You ask.** In your Claude Code session, say in one sentence what the test should prove.
+2. **Claude Code plans.** It looks at your app and writes the steps: what to do, and what should be visible afterwards.
+3. **You approve.** A window opens with your app and a chat that shows the plan. Click **Approve plan**, or ask for
+   changes.
+4. **Claude Code records.** It carries out the steps in the browser with caw's fixed commands. caw saves each action as
+   a Playwright locator and each expectation as a check.
+5. **caw checks the recording.** A check run replays it without Claude Code. If it passes, you adopt it and the test is
+   saved in `caw/tests`.
+6. **`caw run` replays it.** Playwright repeats the saved actions and checks, locally and in CI, without AI.
 
 Tokens are used only while Claude Code plans and records, not for replays.
 
 ## Get started
 
-You need Node 22.4+, Chrome and [Claude Code](https://claude.com/claude-code). Start your app, then:
+You need Node 22.4+, Chrome and [Claude Code](https://claude.com/claude-code). Start your app first.
 
-**1. Install caw and point it at your app**
+### 1. Install caw and point it at your app
 
 ```bash
 npm i -D caw-ai
@@ -43,23 +40,36 @@ npx caw init --url http://localhost:5173
 `--url` is the address your running app has in the browser, for example `http://localhost:5173` for a Vite dev
 server or `http://localhost:3000`. Without `--url`, `init` asks for it.
 
-caw opens your app in Chrome. Go to the page where tests should start and click **Done**. caw writes `caw.config.json`
-and registers itself with Claude Code in this project. Does your app have a sign-in? See
-[Getting started](docs/getting-started.md).
+caw opens your app in Chrome:
 
-**2. Ask Claude Code for a test**
+1. Go to the page where tests should start.
+2. Click **Done**.
 
-Start `claude` in the project (the first time it asks whether to use caw: say yes) and write:
+caw writes `caw.config.json` and registers itself with Claude Code in this project.
+
+Does your app have a sign-in? See [Getting started](docs/getting-started.md).
+
+### 2. Ask Claude Code for a test
+
+Start `claude` in the project. The first time it asks whether to use caw: say yes. Then write:
 
 > Record a test with caw: add a todo for tomorrow, find it with the search and tick it off.
 
-**3. Approve the plan and watch**
+### 3. Approve the plan and watch
 
 A window opens with your app and a chat. Claude Code shows its plan: what it will do and what it then expects to see.
-Click **Approve plan**. Claude Code now clicks through your app. You can press **Pause** at any time and write a hint, such
-as *"The tag is #home, not home."* At the end, click **Adopt test plan**.
 
-**4. Run the test, without AI**
+1. Click **Approve plan**. Claude Code now clicks through your app.
+2. At the end, click **Adopt test plan**.
+
+While Claude Code works, you can step in:
+
+- **Pause and give a hint:** press **Pause** and write, for example, *"The tag is #home, not home."* Claude Code reads
+  it before its next action.
+- **Mark an element:** type `/element` in the chat and click the element in your app. It is attached to your next
+  message.
+
+### 4. Run the test, without AI
 
 ```bash
 npx caw run --all --env local
@@ -85,17 +95,25 @@ Where an answer changes what a test checks, Claude Code asks you in a form only 
 
 ## When a test fails
 
-caw tells you why, without AI: **test**, **app** or **environment**, with the requests and console messages behind it. If
-it is your app, one click lets Claude Code find the cause in your code and offer the fix.
+caw names the likely cause without AI, from the requests and console messages it saw:
+
+- **Test:** for example, a target is missing on an otherwise unremarkable page.
+- **App:** for example, HTTP 500 or a script error.
+- **Environment:** for example, a slow or missing server, or a lost sign-in.
 
 <img src="docs/media/triage.webp" width="100%" alt="A step fails with HTTP 500; caw assesses it as an app bug without AI and offers to let Claude Code find the cause">
 
-A renamed button is found and offered as the new target, also without AI. While a step's expectation stays the same, no
-agent may make its check weaker ([how caw judges a step](docs/concepts.md#how-caw-judges-a-step)).
+What you can do then:
+
+- **It is your app:** one click lets Claude Code find the cause in your code and offer the fix.
+- **A button was renamed:** caw finds it and offers it as the new target, also without AI.
+
+While a step's expectation stays the same, no agent may make its check weaker
+([how caw judges a step](docs/concepts.md#how-caw-judges-a-step)).
 
 ## From a bug report to a proven fix
 
-Tell Claude Code what is broken. In five steps you get a fix and a test that proves it:
+Tell Claude Code what is broken. You get a fix and a test that proves it:
 
 1. **Reproduce:** Claude Code tries the report in your app and shows what happened.
 2. **Create test:** a test that fails because of the bug.
@@ -107,7 +125,7 @@ Tell Claude Code what is broken. In five steps you get a fix and a test that pro
 
 ## What a test looks like
 
-Claude Code writes it; you can read it, review it in a pull request and change it:
+Claude Code writes it. You can read it, review it in a pull request and change it:
 
 ```yaml
 # caw/tests/first-errand.yaml
@@ -127,30 +145,48 @@ steps:
 - run: npx caw run --all --env staging --headless --report junit=out/caw.xml
 ```
 
-Replays send nothing to any AI. Test users come from secrets (`CAW_TESTER_USER`, `CAW_TESTER_PASSWORD`). Exit codes: `0`
-pass, `1` fail, `2` environment error, `3` invalid input, `4` needs recording, `5` a person decides ([In CI](docs/guide.md#in-ci)).
+- Replays send nothing to any AI.
+- Test users come from secrets (`CAW_TESTER_USER`, `CAW_TESTER_PASSWORD`).
+
+| Exit code | Meaning |
+| --- | --- |
+| `0` | pass |
+| `1` | fail |
+| `2` | environment error |
+| `3` | invalid input |
+| `4` | needs recording |
+| `5` | a person decides |
+
+Details: [In CI](docs/guide.md#in-ci).
 
 ## Good to know
 
-- **Without Claude Code in your session:** `npx caw record <test> --env local` opens the same window; describe the test in
-  its chat or show the way yourself.
+- **Without Claude Code in your session:** `npx caw record <test> --env local` opens the same window. Describe the test
+  in its chat or show the way yourself.
 - **Playwright inside:** caw replays with Playwright. `npx caw export <test>` turns a test into a plain Playwright test.
   For cross-browser runs or large hand-written suites, use Playwright directly.
 - **Works with** plain web apps, React, Vue, Angular, Next.js, Nuxt and server-rendered pages, on Windows and Linux.
-- **Costs:** tokens only while Claude Code records, reproduces or fixes, on your own Claude account. Pro and Max plans are
-  for personal use; for company projects and CI use a Team or Enterprise plan or an API key.
+- **Costs:** tokens only while Claude Code records, reproduces or fixes, on your own Claude account.
+- **Plans:** Pro and Max plans are for personal use. For company projects and CI use a Team or Enterprise plan or an
+  API key.
 - **Your data:** passwords stay in `caw/.env` and are masked for Claude Code. Production is read-only. No telemetry.
   Details: [Security and data](docs/security.md).
 
 ## Docs
 
-[Getting started](docs/getting-started.md) · [Concepts](docs/concepts.md) · [Guide](docs/guide.md) ·
-[Commands](docs/commands.md) · [Configuration](docs/configuration.md) · [Test files](docs/test-files.md) ·
-[Claude Code and the agent](docs/mcp.md) · [Workbench](docs/workbench.md) · [Security and data](docs/security.md) ·
-[CHANGELOG](CHANGELOG.md)
+| Page | What it covers |
+| --- | --- |
+| [Getting started](docs/getting-started.md) | Set up your project and record a first test, step by step |
+| [Concepts](docs/concepts.md) | The words caw uses and how it judges a step |
+| [Guide](docs/guide.md) | Every feature in detail |
+| [Commands](docs/commands.md) · [Configuration](docs/configuration.md) · [Test files](docs/test-files.md) | Reference |
+| [Claude Code and the agent](docs/mcp.md) | Where the agent runs, and caw's tools in your session |
+| [Workbench](docs/workbench.md) | The window, the chat and the keys |
+| [Security and data](docs/security.md) | What the agent can reach and what leaves your machine |
+| [CHANGELOG](CHANGELOG.md) | What changed in each version |
 
 ## Contributing and license
 
-Issues and pull requests are welcome, see [CONTRIBUTING.md](CONTRIBUTING.md). MIT, see [LICENSE](LICENSE); fonts and
-graphics: [NOTICE.md](NOTICE.md). Claude and Claude Code are trademarks of Anthropic, PBC. caw is not affiliated with or
-endorsed by Anthropic.
+- Issues and pull requests are welcome, see [CONTRIBUTING.md](CONTRIBUTING.md).
+- MIT, see [LICENSE](LICENSE); fonts and graphics: [NOTICE.md](NOTICE.md).
+- Claude and Claude Code are trademarks of Anthropic, PBC. caw is not affiliated with or endorsed by Anthropic.

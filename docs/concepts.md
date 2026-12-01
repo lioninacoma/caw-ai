@@ -30,17 +30,39 @@ The words caw uses, the rules by which it judges every step, what caw is not, an
 
 ## How caw judges a step
 
-A test is a list of steps in plain language. Each step says what to do and what should then be true. caw judges every step by the same rules, without AI, in every run.
+A test is a list of steps in plain language. Each step says what to do and what should then be true.
+
+caw judges every step by the same rules, without AI, in every run.
 
 ### A step and its hash
 
-A step has an `id`, a `name`, what to do (`do`), one expected result (`expect`) and an optional `note`. Its recording keeps a hash over `name`, `do`, `expect` and `note`. Change one of them and that step is outdated: `run` stops with exit 4 and names `caw record <test>@<step>`. Everything else stays outside the hash: `retry`, the test's `notes`, `role`, `writes`, `environments`, `start` and `caw/caw.md`. Changing those never makes a step outdated ([Test files](test-files.md#what-invalidates-a-recording)).
+A step has an `id`, a `name`, what to do (`do`), one expected result (`expect`) and an optional `note`. Its recording keeps a hash of the step.
+
+- **Inside the hash:** `name`, `do`, `expect` and `note`. Change one of them and that step is outdated: `run` stops with exit 4 and names `caw record <test>@<step>`.
+- **Outside the hash:** everything else: `retry`, the test's `notes`, `role`, `writes`, `environments`, `start` and `caw/caw.md`. Changing those never makes a step outdated.
+
+Details: [Test files](test-files.md#what-invalidates-a-recording).
 
 ### One expectation, one check
 
-Each step has one expected result, and its recording has one check for it: an expression that must hold on the page at the end of the step. A recording is saved only when every step has a passed check with no action after it. Other findings can fail a step too: hard errors, learned effects. None of them turns a failed check into a pass.
+Each step has one expected result, and its recording has one check for it: an expression that must hold on the page at the end of the step.
 
-The rule for checks: **while a step's expected result stays the same, its check stays the same.** It holds when a step is fixed, when a test is recorded again from a step, and when a whole test is recorded again, also when the step moved to another position. An agent that brings a new check for an unchanged expected result is rejected when it finishes. Rewording `name`, `do` or `note` alone keeps the check. To change a check on purpose, change the expected result: the decision shows it, and [`caw audit`](guide.md#no-test-gets-weaker-unnoticed-audit) lists it.
+- A recording is saved only when every step has a passed check with no action after it.
+- Other findings can fail a step too: hard errors, learned effects. None of them turns a failed check into a pass.
+
+The rule for checks: **while a step's expected result stays the same, its check stays the same.**
+
+The rule holds:
+
+- when a step is fixed,
+- when a test is recorded again from a step,
+- when a whole test is recorded again, also when the step moved to another position.
+
+What follows from it:
+
+- An agent that brings a new check for an unchanged expected result is rejected when it finishes.
+- Rewording `name`, `do` or `note` alone keeps the check.
+- To change a check on purpose, change the expected result: the decision shows it, and [`caw audit`](guide.md#no-test-gets-weaker-unnoticed-audit) lists it.
 
 ### Who may change what
 
@@ -52,17 +74,50 @@ The rule for checks: **while a step's expected result stays the same, its check 
 
 ### Effects and baselines
 
-After each action caw measures its effect: the state of the controls, the requests answered, the shape of JSON responses and console messages. It learns the effects over the first five healthy runs, keeping only what was equal in all of them, and then freezes them: no run changes them any more, only "Accept new effect" or deleting `effects` does. Per step it also keeps a baseline of the requests: name, duration and parameter names, never values.
+caw learns two things from healthy runs:
 
-Effects and baselines are learned only on the environment the test was recorded on (`recordedOn`), by runs outside CI (in CI only with `--learn`), and compared on every environment. Details: [Effect per action](guide.md#effect-per-action).
+- **Effect, per action:** after each action caw measures the state of the controls, the requests answered, the shape of JSON responses and console messages.
+- **Baseline, per step:** the requests of the step with name, duration and parameter names, never values.
+
+How effects are learned:
+
+1. caw learns them over the first five healthy runs and keeps only what was equal in all of them.
+2. Then it freezes them: no run changes them any more.
+3. Only "Accept new effect" or deleting `effects` changes them afterwards.
+
+Where learning happens:
+
+- Only on the environment the test was recorded on (`recordedOn`).
+- Only by runs outside CI; in CI only with `--learn`.
+- The comparison runs on every environment.
+
+Details: [Effect per action](guide.md#effect-per-action).
 
 ### The assessment: app, environment, test or unclear
 
-When a step fails, caw names the side that is likely at fault, from what the browser saw: the requests against the baseline, hard errors, a lost sign-in, deviating effects. The side is `app` (the application), `environment` (a slow or missing server, a lost sign-in), `test` (a target missing on an otherwise unremarkable page) or `unclear`. It is a heuristic: it types the reports and decides a retry with `--retry-env`, but it never turns a failure into a pass, and a failed step exits 1 whatever it says. Details: [Assessment](guide.md#assessment-test-application-or-environment).
+When a step fails, caw names the side that is likely at fault. It uses what the browser saw: the requests against the baseline, hard errors, a lost sign-in, deviating effects.
+
+| Side | Meaning |
+|---|---|
+| `app` | The application |
+| `environment` | A slow or missing server, a lost sign-in |
+| `test` | A target missing on an otherwise unremarkable page |
+| `unclear` | No notable evidence |
+
+The assessment is a heuristic:
+
+- It types the reports and decides a retry with `--retry-env`.
+- It never turns a failure into a pass.
+- A failed step exits 1 whatever the assessment says.
+
+Details: [Assessment](guide.md#assessment-test-application-or-environment).
 
 ### When the UI changes
 
-- **Intended change, same expectation**, e.g. a renamed button: fix the step ("Fix step" in the chat or `caw record <test>@S3`). The check stays as it is; the agent only finds the new way. For a renamed target caw may already propose the new one with proof ("Use …", [Renamed targets](guide.md#renamed-targets)). A changed effect is taken over with "Accept new effect".
+- **Intended change, same expectation**, e.g. a renamed button: fix the step ("Fix step" in the chat or `caw record <test>@S3`).
+  - The check stays as it is; the agent only finds the new way.
+  - For a renamed target caw may already propose the new one with proof ("Use …", [Renamed targets](guide.md#renamed-targets)).
+  - A changed effect is taken over with "Accept new effect".
 - **Intended change of behaviour:** change the step's `expect` yourself. The step is then outdated, the agent records a new check for it, and `caw audit` lists the change.
 - **The assessment points to the app:** find the cause before you change anything. An adjusted test would only hide the bug. That is why "Let Claude Code find the cause" is then the main button, and "Fix step" comes second, with that warning.
 
@@ -82,29 +137,42 @@ Other AI providers are not supported: recording, reproducing, fixing and the cha
 ## FAQ
 
 **Does every run cost tokens?**
-No. Recording, reproducing and the chat use Claude tokens, billed through your Claude Code account; replays use none, locally
-and in CI. Before the agent starts, the chat asks once per run (not when your own Claude Code session is the agent); you can turn
-that notice off. The run log shows the cost Claude Code reports.
+No.
+
+- Recording, reproducing and the chat use Claude tokens, billed through your Claude Code account.
+- Replays use none, locally and in CI.
+- Before the agent starts, the chat asks once per run (not when your own Claude Code session is the agent). You can turn that notice off.
+- The run log shows the cost Claude Code reports.
 
 **Does the agent see my passwords?**
-Not by accident. caw signs in itself before the agent starts (and takes no commands while it signs in again), the agent that
-caw starts can't read `caw/.env` (an attached session has its own permissions) and only drives the browser through fixed
-commands, and the password is masked in everything the agent gets.
+Not by accident.
+
+- caw signs in itself before the agent starts, and takes no commands while it signs in again.
+- The agent that caw starts can't read `caw/.env` (an attached session has its own permissions) and only drives the browser through fixed commands.
+- The password is masked in everything the agent gets.
+
 The mask is no defence against a deliberately misbehaving agent: with `eval` it can transform a value in the page. So use
 test accounts: the agent acts as that user.
 
 **Can `reproduce` break something?**
-Only where you let the agent write: on an environment without `writable` every write request is blocked, production is never
-allowed, and the agent changes neither code nor tests. The draft test goes into `caw/tests` only when you promote it, red
-before and green after.
+Only where you let the agent write.
+
+- On an environment without `writable` every write request is blocked.
+- Production is never allowed.
+- The agent changes neither code nor tests.
+- The draft test goes into `caw/tests` only when you promote it, red before and green after.
 
 **What happens when the UI changes?**
-The step fails and the chat tells you why. If the change was intended, "Fix step" re-records that step; the rest of the test
-stays as it is. If only a button was renamed, caw proposes the new target with proof.
+The step fails and the chat tells you why.
+
+- If the change was intended, "Fix step" re-records that step; the rest of the test stays as it is.
+- If only a button was renamed, caw proposes the new target with proof.
 
 **My app signs in through SSO.**
-Let caw fill the identity provider's form with `signIn.steps` (`init --explore-only` suggests them), or sign in once by hand
-with `caw role login` and let caw reuse the stored session.
+Two ways:
+
+- Let caw fill the identity provider's form with `signIn.steps` (`init --explore-only` suggests them).
+- Or sign in once by hand with `caw role login` and let caw reuse the stored session.
 
 **My app has no sign-in.**
 Leave `signIn` and `roles` out of the config. `init` does that for you when it finds no sign-in form.
