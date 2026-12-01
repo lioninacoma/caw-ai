@@ -41,8 +41,9 @@ npm i -D caw-ai
 npx caw init --url http://localhost:5173
 ```
 
-caw öffnet deine App einmal, du meldest dich an, und es speichert die Einrichtung. Außerdem verbindet es sich in diesem
-Projekt mit Claude Code.
+caw öffnet deine App in Chrome. Geh auf die Seite, auf der Tests beginnen sollen, und klick **Fertig**. caw schreibt
+`caw.config.json` und meldet sich in diesem Projekt bei Claude Code an. Hat deine App eine Anmeldung? Siehe
+[Erste Schritte](docs/getting-started.de.md).
 
 **2. Claude Code um einen Test bitten**
 
