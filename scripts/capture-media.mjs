@@ -831,8 +831,13 @@ const flows = {
                     const tag = appOf(bench).locator('select[name=tag]');
                     await tag.waitFor({ timeout: AGENT_MS });
                     await chat.locator('#toggle').click();
+                    // The wait until the agent has stopped is cut; the film goes on once it is paused.
+                    await sleep(500);
+                    await cam.hold(bench);
                     await stateOf(chat, 'paused');
                     cam.caption('2/4|Pause, mark an element, give a hint');
+                    await cam.follow(bench);
+                    await sleep(400);
                     // "/" opens the command menu, held; then /element typed out, held, and chosen.
                     await chat.locator('#input').press('/');
                     await cam.freeze(bench, 1.8);
