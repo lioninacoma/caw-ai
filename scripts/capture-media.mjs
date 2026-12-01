@@ -833,12 +833,17 @@ const flows = {
                     await chat.locator('#toggle').click();
                     await stateOf(chat, 'paused');
                     cam.caption('2/4|Pause, mark an element, give a hint');
-                    await chat.locator('#input').pressSequentially('/el', { delay: 60 });
-                    await sleep(700);
+                    // "/" opens the command menu, held; then /element typed out, held, and chosen.
+                    await chat.locator('#input').press('/');
+                    await cam.freeze(bench, 1.8);
+                    await chat.locator('#input').pressSequentially('element', { delay: 140 });
+                    await cam.freeze(bench, 1.5);
+                    await chat.locator('#pick').hover();
+                    await cam.freeze(bench, 0.8);
                     await chat.locator('#pick').click();
-                    await sleep(500);
+                    await cam.freeze(bench, 1.2);
                     await tag.hover();
-                    await sleep(1400);
+                    await cam.freeze(bench, 2);
                     await tag.click({ force: true });
                     await chat.locator('#chip.on').waitFor({ timeout: 20000 });
                     await sleep(600);
