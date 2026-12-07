@@ -582,6 +582,8 @@ button{cursor:pointer}
 .sr,.flow #workLabel,.flow #status.quiet{position:absolute!important;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
 /* Now: the card that waits, the conversation about it, or the block while something runs. */
 #now{flex:1;min-height:0;overflow-y:auto;display:flex;flex-direction:column;gap:14px;padding:18px;scrollbar-width:thin;scrollbar-color:var(--line2) var(--panel)}
+/* In the workbench its fold arrow lies over the chat's top right corner: the content starts below it. */
+.in-bench #now{padding-top:36px}
 #now>*{flex-shrink:0}
 #card:empty,#thread:empty{display:none}
 #thread{display:flex;flex-direction:column;gap:12px}
@@ -682,6 +684,12 @@ body.flow:not(:has(#card:not(:empty))):is([data-state=running],[data-state=pausi
 #choices button.sure{background:var(--fail);color:var(--on-accent);border-color:transparent}
 #choices button:disabled{cursor:progress;opacity:.55}#choices button.busy{opacity:1}
 #choices button.busy::before{content:"";width:10px;height:10px;border-radius:50%;border:2px solid currentColor;border-right-color:transparent;animation:caw-spin .9s linear infinite}
+/* In a conversation (after a failure, while developing) the options stay while the person writes: one row of small buttons on
+   the right at the bottom of the chat, above the input, also when the thread is longer than the panel; More opens upwards. */
+:is([data-state=discussing],[data-state=developing]) #choices{margin-top:auto;position:sticky;bottom:-18px;z-index:5;padding:8px 0 18px;margin-bottom:-18px;background:var(--panel)}
+:is([data-state=discussing],[data-state=developing]) #choices .acts{display:flex;flex-flow:row wrap;justify-content:flex-end;align-items:center;gap:6px}
+:is([data-state=discussing],[data-state=developing]) #choices .acts>.btn,:is([data-state=discussing],[data-state=developing]) #choices .more>.btn{width:auto;height:28px;min-height:0;padding:0 10px;font-size:12px;gap:6px;white-space:nowrap}
+:is([data-state=discussing],[data-state=developing]) #choices .more .pop{top:auto;bottom:calc(100% + 6px)}
 /* More: the other options of a card, a menu under the row. */
 .more{position:static}.more .btn .i{width:14px;height:14px}
 .more .pop{position:absolute;right:0;top:calc(100% + 6px);z-index:30;min-width:min(220px,100%);max-width:min(320px,100%)}
@@ -717,6 +725,9 @@ form:focus-within{border-color:var(--accent);box-shadow:0 0 0 1px var(--accent)}
 textarea{display:block;flex:1;min-width:0;width:100%;min-height:22px;max-height:160px;margin:0;padding:2px 0;resize:none;border:0;outline:0;background:none;font:400 13px/1.45 var(--font);color:var(--text);overflow-y:hidden;scrollbar-width:thin;caret-color:var(--accent)}
 textarea.full{overflow-y:auto}textarea::placeholder{color:var(--faint)}textarea:focus-visible{outline:0}
 #send{display:grid;place-items:center;flex:none;width:28px;height:28px;padding:0;border:0;border-radius:var(--r1);background:var(--prim);color:var(--on-prim)}
+/* The crosshair beside sending: the same as /element; pressed while picking. */
+#pickBtn{display:grid;place-items:center;flex:none;width:28px;height:28px;padding:0;border:0;border-radius:var(--r1);background:none;color:var(--muted);cursor:pointer}#pickBtn[hidden]{display:none}
+#pickBtn:hover{background:var(--panel2);color:var(--text)}#pickBtn.on{background:var(--accent-soft);color:var(--accent-text)}#pickBtn .i{width:15px;height:15px}
 #send:hover:enabled{background:var(--prim-hi)}#send:disabled{background:var(--line);color:var(--faint);cursor:default}#send .i{width:15px;height:15px;stroke-width:2.3}
 #chip{display:none;align-items:center;gap:6px;align-self:flex-start;max-width:100%;height:24px;padding:0 4px 0 8px;border-radius:var(--r1);background:var(--accent-soft);color:var(--accent-text);font:500 11.5px/1 var(--font-mono)}#chip.on{display:inline-flex}
 #chipText{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0}
@@ -762,10 +773,11 @@ details.activity li{overflow-wrap:anywhere}
 <button id="histBtn" type="button" aria-haspopup="dialog" aria-expanded="false" aria-controls="history"><span class="hb">${t('chat.page.history')} <span id="histCount"></span></span>${icon('chev-r')}</button>
 <div id="ask"><label id="inputLabel" for="input"></label><form id="form"><div id="slash" class="pop" role="listbox" aria-label="${t('chat.page.commands')}" hidden><div class="pop-h">${t('chat.page.commands')}</div>${slash}<div id="slashEmpty" hidden>${t('chat.page.noCommand')}</div></div>
 <div id="chip"><span id="chipText"></span><button id="chipRemove" type="button" aria-label="${t('chat.page.removeElement')}" title="${t('chat.page.removeElement')}">${icon('x')}</button></div>
-<div class="inp-row"><textarea id="input" rows="1" aria-controls="slash" aria-autocomplete="list"></textarea><button id="send" type="submit" aria-label="${t('chat.page.send')}" title="${t('chat.page.send')} (Enter)" disabled>${icon('up')}</button></div></form></div></footer>
+<div class="inp-row"><textarea id="input" rows="1" aria-controls="slash" aria-autocomplete="list"></textarea><button id="pickBtn" type="button" aria-pressed="false" aria-label="${t('chat.page.pickTitle')}" title="${t('chat.page.pickTitle')} (/element)" hidden>${icon('cross')}</button><button id="send" type="submit" aria-label="${t('chat.page.send')}" title="${t('chat.page.send')} (Enter)" disabled>${icon('up')}</button></div></form></div></footer>
 <section id="history" role="dialog" aria-modal="true" aria-labelledby="histTitle" hidden><header class="h-top"><h2 id="histTitle" tabindex="-1">${t('chat.page.history')}</h2><button id="histClose" type="button" class="lnk" title="Esc">${t('chat.page.historyClose')}</button></header><ol id="hist"></ol></section>
 <script>
 const T=${json(texts('chat.page.'))};
+document.documentElement.classList.toggle('in-bench',window.parent!==window);
 const ICON=${json(ICON)};
 const AGENT=${JSON.stringify(AGENT_NAME)};
 const $=(id)=>document.getElementById(id);
@@ -799,7 +811,8 @@ const pick=$('pick'),chip=$('chip');
 const PICK_STATES=["paused","asking","showing","planning","discussing","developing"];
 const pickAllowed=()=>PICK_STATES.includes(stateNow());
 $('chipRemove').addEventListener('click',()=>{window.setChip(null);send('unpick');});
-window.setPicking=(on)=>{pick.classList.toggle('on',on);};
+const pickBtn=$('pickBtn');pickBtn.addEventListener('click',()=>send('pick'));
+window.setPicking=(on)=>{pick.classList.toggle('on',on);pickBtn.classList.toggle('on',on);pickBtn.setAttribute('aria-pressed',String(on));};
 window.setChip=(label)=>{chip.classList.toggle('on',label!==null);$('chipText').textContent=label??'';input.focus();};
 // Cancelling is possible while something runs; deciding, talking, developing and the end have no cancel.
 let sure=false,stopping=false,unsure=null;
@@ -1102,7 +1115,7 @@ window.setStatus=(state,text,label,button,options)=>{if(state==='closed')documen
   if(buttons.length>0&&document.activeElement!==input)(choices.querySelector('.primary')??choices.querySelector('button')).focus({preventScroll:true});
   paintToggle();
   if(state==='closed')merge();
-  if(!pickAllowed())window.setChip(null);renderSlash();};
+  if(!pickAllowed())window.setChip(null);pickBtn.hidden=!pickAllowed();renderSlash();};
 input.focus();
 // Shortcuts: Ctrl+Enter (Cmd+Enter) triggers the main action, e.g. approve or done. Esc first closes a menu or the history, then
 // clears the field being typed in; otherwise the first Esc asks to cancel and only a second one within 4 s confirms it.
@@ -1111,7 +1124,7 @@ document.addEventListener('keydown',(event)=>{
   else if(event.key==='Escape'){
     if(openMenus().length>0){event.preventDefault();closeMenus(true);return;}
     if(!historyBox.hidden){event.preventDefault();showHistory(false);return;}
-    if(pick.classList.contains('on'))return;
+    if(pick.classList.contains('on')){event.preventDefault();send('pick');return;}
     if(document.activeElement===input&&input.value!==''){event.preventDefault();input.value='';fit();renderSlash();return;}
     if(popped){event.preventDefault();toBench('Ctrl+J');return;}
     if(canAbort()){event.preventDefault();abort.click();}}
@@ -1135,7 +1148,7 @@ addEventListener('message',(event)=>{const pref=event.data?.pref;if(event.source
 addEventListener('message',(event)=>{if(event.source!==parent)return;if(event.data?.caw==='pop')popped=event.data.on===true;if(event.data?.caw==='focus')input.focus();if(event.data?.caw==='solo')solo=event.data.on===true;});
 addEventListener('message',(event)=>{if(event.source!==parent||event.data?.caw!=='key')return;
   if(event.data.key==='F9')pauseKey();
-  else if(event.data.key==='Escape'){if(openMenus().length>0)closeMenus(true);else if(!historyBox.hidden)showHistory(false);else if(!pick.classList.contains('on')&&canAbort())abort.click();}});
+  else if(event.data.key==='Escape'){if(openMenus().length>0)closeMenus(true);else if(!historyBox.hidden)showHistory(false);else if(pick.classList.contains('on'))send('pick');else if(canAbort())abort.click();}});
 ${sourceTag}</script></body></html>`;
 };
 

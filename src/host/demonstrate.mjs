@@ -229,7 +229,10 @@ export function pickInPage(markAttribute, look, nameOf, contextOf) {
             event.preventDefault();
             event.stopImmediatePropagation();
         };
-        const CONTROL = 'button, a[href], input, select, textarea, summary, [data-testid], [role]';
+        // As Chrome's element picker: the element under the pointer, except inside a control, which is picked whole (the text or
+        // icon in a button picks the button). Regions and wrappers (main, region, presentation, a framework's containers) never.
+        const CONTROL = ['button', 'a[href]', 'input', 'select', 'textarea', 'summary', ...['button', 'link', 'checkbox', 'radio', 'switch', 'tab', 'option',
+            'menuitem', 'menuitemcheckbox', 'menuitemradio', 'combobox', 'textbox', 'searchbox', 'spinbutton', 'slider', 'treeitem'].map((role) => `[role=${role}]`)].join(', ');
         const parentOf = (node) => node.parentElement ?? (node.getRootNode?.() instanceof ShadowRoot ? node.getRootNode().host : null);
         const controlOf = (start) => {
             for (let current = start; current !== null; current = parentOf(current)) if (current.matches?.(CONTROL)) return current;

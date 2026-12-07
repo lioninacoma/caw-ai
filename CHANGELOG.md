@@ -4,6 +4,17 @@ All notable changes to caw-ai. The format follows [Keep a Changelog](https://kee
 
 ## [Unreleased]
 
+## [1.0.2] - 2026-12-07
+
+### Changed
+- `/element` picks like Chrome's element picker: the element under the pointer, the whole control only for text or an icon inside a button, link or field. Text inside a region such as `role="main"` is no longer picked as the whole region.
+- A crosshair beside the chat's send button picks an element, the same as `/element`.
+- In a conversation (after a failure, while developing) the choices are one row of small buttons on the right above the input instead of full-width buttons under the last message.
+- The chat folds with › in its top right corner; ‹ on the strip opens it again.
+
+### Fixed
+- Esc cancels picking an element also with the focus in the chat.
+
 ## [1.0.1] - 2026-12-01
 
 Documentation only; no change to the code.

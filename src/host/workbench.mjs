@@ -398,6 +398,11 @@ td.m{width:64px;color:var(--muted)}td.m.w{color:var(--warn)}td.p{width:auto;colo
 /* Three columns from 1000px; narrower sides up to 1500px so the application keeps its desktop layout. */
 @media (min-width:1000px) and (max-width:1499px){.panes{--col-steps:220px;--col-chat:minmax(300px,340px)}}
 @media (min-width:1000px){
+/* The open chat: › in its top right corner, over the chat (which leaves room there); folded, the strip shows ‹ and "Chat"
+   at the same place. */
+body:not(.solo) .pa-chat>.pane-h{display:flex;position:absolute;top:8px;right:8px;z-index:2;height:auto;padding:0;gap:0;border:0;background:none}
+body:not(.solo) .pa-chat>.pane-h>:not(#chatFold){display:none}
+body:not(.solo) #chatFold{opacity:1;margin:0;color:var(--muted);background:var(--panel);border-radius:var(--r1)}body:not(.solo) #chatFold:hover{color:var(--text);background:var(--panel2)}
 .fold-chat .panes{--col-chat:44px}
 .fold-chat .pa-chat>:not(#chatStrip){display:none}
 .fold-chat #chatStrip{display:flex}}

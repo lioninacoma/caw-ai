@@ -53,7 +53,7 @@ Die Pfeiltasten bewegen, Enter wählt, Esc schließt. Die Tasten wirken auch, we
 
 ### Einklappen, schmales Fenster und Nur Anwendung
 
-- **Einklappen:** F6 klappt das Panel zu einer schmalen Leiste ein; braucht es dich, klappt es von selbst auf. F4 blendet die Schritte ein oder aus.
+- **Einklappen:** › in der oberen rechten Ecke des Panels oder F6 klappt es zu einer schmalen Leiste ein; ‹ auf der Leiste klappt es wieder auf. Braucht es dich, klappt es von selbst auf. F4 blendet die Schritte ein oder aus.
 - **Schmales Fenster:** Unter 1000 px nimmt die Anwendung die volle Breite, das Panel steht darunter und die Schritte, wenn eingeblendet, darüber. Wartet der Chat auf dich (eine Karte, der Plan, die Abschlusskarte), steht er vor der Anwendung; F6 klappt ihn zu einer Leiste ein.
 - **Nur Anwendung:** F8 zeigt nur die Anwendung, mit einer Zeile darüber und „Zurück zur Werkbank“ (F8).
   - **Chat** in dieser Zeile (Strg+J, auch mit dem Fokus in der Anwendung) blendet denselben Chat schwebend unten rechts über der Anwendung ein, 380 × 520. Esc, Strg+J oder × blenden ihn wieder aus.
@@ -202,8 +202,10 @@ Das Fenster ist die einzige Quelle für Anweisungen; die Seite der Anwendung err
 - **Karten:** Plan, Rückfrage, Empfehlung (bei einer Code-Änderung mit dem Unterschied), Fehler, Entscheidung und der Hinweis auf Token kommen als Karten.
   - Jede Karte zeigt Titel, Fakten und Knöpfe, keine Erklärung: genau eine Hauptaktion, eine weitere Wahl daneben, mehr hinter „Mehr“.
   - Auf der Karte, nachdem ein Fehler im Test festgehalten ist, ist der Agent die Hauptaktion; selbst machen und **Später** stehen daneben.
-- **Element markieren:** In Vorführung, Plan, Pause, Rückfrage und beim Fehler klären wählt `/element` das Bauteil, auf das du dich beziehst.
-  - Ein Ring mit Beschriftung (Rolle und Name, etwa `button "Add todo" in dialog "New todo"`) zeigt, was ein Klick wählen würde. Ein Band oben in der Anwendung sagt, dass der Klick dort nichts auslöst und Esc abbricht.
+  - Im Gespräch (nach einem Fehler, beim Entwickeln) bleiben die Wahlmöglichkeiten stehen, während du schreibst: eine Zeile kleiner Knöpfe rechts über dem Eingabefeld.
+- **Element markieren:** In Vorführung, Plan, Pause, Rückfrage, beim Fehler klären und beim Entwickeln wählt `/element` oder das Fadenkreuz neben dem Senden-Knopf das Element, auf das du dich beziehst.
+  - Wie beim Element-Picker von Chrome ist es das Element unter dem Mauszeiger; Text oder ein Icon in einem Knopf, Link oder Feld wählt das ganze Bedienelement. Bereiche und Hüllen werden nie gewählt.
+  - Ein Ring mit Beschriftung (Rolle und Name, etwa `button "Add todo" in dialog "New todo"`) zeigt, was ein Klick wählen würde. Ein Band oben in der Anwendung sagt, dass der Klick dort nichts auslöst und Esc abbricht, auch mit dem Fokus im Chat.
   - Der Klick kommt nicht in die Aufzeichnung.
   - Das Element erscheint als Chip über dem Eingabefeld (× entfernt es) und hängt an deiner nächsten Nachricht; der Agent bekommt seine Beschreibung.
 - **Rückfragen:** Der Agent fragt per `ask-operator`. Deine Antwort oder „Fertig“ gibt den Lauf frei.

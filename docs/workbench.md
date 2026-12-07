@@ -53,7 +53,7 @@ Arrow keys move, Enter picks, Esc closes. The keys also work while the focus is 
 
 ### Fold, narrow window and App only
 
-- **Fold:** F6 folds the panel to a narrow strip; when it needs you, it opens by itself. F4 shows or hides the steps.
+- **Fold:** › in the panel's top right corner or F6 folds it to a narrow strip; ‹ on the strip opens it again. When it needs you, it opens by itself. F4 shows or hides the steps.
 - **Narrow window:** below 1000 px the application takes the full width, the panel sits below it and the steps, when shown, above it. While the chat waits for you (a card, the plan, the end card) it comes before the application; F6 folds it to a bar.
 - **App only:** F8 shows only the application, with one line above it and "Back to workbench" (F8).
   - **Chat** in that line (Ctrl+J, also with the focus in the app) shows the same chat floating over the app at the bottom right, 380 × 520. Esc, Ctrl+J or × hide it again.
@@ -202,8 +202,10 @@ The window is the only source of instructions; the application page can't reach 
 - **Cards:** plan, question, advice (with a diff for a code change), failure, decision and the token notice come as cards.
   - Each card shows its title, the facts and its buttons, no explanation: exactly one main action, one other choice beside it, more behind "More".
   - On the card after a bug is captured in a test, letting the agent do it is the main action; doing it yourself and **Later** stay beside it.
-- **Mark element:** During demonstration, plan, pause, question and failure clarification, `/element` picks the component you mean.
-  - A ring with a label (role and name, e.g. `button "Add todo" in dialog "New todo"`) shows what a click would pick. A band at the top of the application says that the click does nothing there and Esc cancels.
+  - In a conversation (after a failure, while developing) the choices stay while you write: one row of small buttons on the right above the input.
+- **Mark element:** During demonstration, plan, pause, question, failure clarification and developing, `/element` or the crosshair beside the send button picks the element you mean.
+  - As in Chrome's element picker it is the element under the pointer; text or an icon inside a button, link or field picks the whole control. Regions and wrappers are never picked.
+  - A ring with a label (role and name, e.g. `button "Add todo" in dialog "New todo"`) shows what a click would pick. A band at the top of the application says that the click does nothing there and Esc cancels, also with the focus in the chat.
   - The click isn't recorded.
   - The element shows as a chip above the input (× removes it) and is attached to your next message; the agent gets its description.
 - **Questions:** The agent asks via `ask-operator`. Your answer or "Done" releases the run.

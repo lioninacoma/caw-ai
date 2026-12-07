@@ -663,6 +663,39 @@ test('workbench: the steps are hidden until shown; "Schritte" carries the tally;
     return undefined;
 });
 
+test('workbench: the open chat folds with › in its top right corner, without a column of its own; folded, ‹ in the strip unfolds it; remembered', async (t) => {
+    if (browser === null) return t.skip('no Chrome');
+    writeFileSync(join(process.env.CAW_AI_HOME, 'prefs.json'), JSON.stringify({ tokenNotice: 'off' }));
+    t.after(() => writeFileSync(join(process.env.CAW_AI_HOME, 'prefs.json'), JSON.stringify({ tokenNotice: 'off' })));
+    const { bench, frame } = await chatReady(t);
+    const page = bench.page;
+    assert.ok(await page.evaluate(() => innerWidth >= 1000), 'the wide layout');
+    assert.equal(await page.locator('#chatToggle').count(), 0, 'no switch in the top bar');
+    const at = (id) => page.evaluate((name) => { const r = document.getElementById(name).getBoundingClientRect(); const chat = document.getElementById('chatCard').getBoundingClientRect(); return { right: Math.round(chat.right - r.right), top: Math.round(r.top - chat.top), width: Math.round(r.width), height: Math.round(r.height), opacity: getComputedStyle(document.getElementById(name)).opacity }; }, id);
+    const open1 = await at('chatFold');
+    assert.ok(await page.isVisible('#chatFold'), 'the arrow shows without hovering');
+    assert.equal(open1.opacity, '1');
+    assert.ok(open1.right <= 12 && open1.top <= 12, `in the chat's top right corner: ${JSON.stringify(open1)}`);
+    const chat = await at('chat');
+    assert.ok(chat.right <= 1 && Math.abs(chat.width - await page.evaluate(() => document.getElementById('chatCard').clientWidth)) <= 1, `the chat over the whole width, no column: ${JSON.stringify(chat)}`);
+    // The chat's content starts below the arrow.
+    assert.ok(await frame.evaluate(() => parseFloat(getComputedStyle(document.getElementById('now')).paddingTop)) >= open1.top + open1.height, 'nothing under the arrow');
+    // › while open, ‹ in the folded strip.
+    assert.equal(await page.getAttribute('#chatFold path', 'd'), 'm9 6 6 6-6 6');
+    assert.equal(await page.getAttribute('#chatStrip path', 'd'), 'm15 6-6 6 6 6');
+    await page.click('#chatFold');
+    assert.ok(await until(async () => !(await page.isVisible('#chat'))), 'folded');
+    assert.ok(await page.isVisible('#chatStrip'), 'the strip with ‹ and "Chat"');
+    const folded = await at('chatStrip');
+    assert.ok(folded.right <= 1 && folded.top <= 1, `the strip at the right edge: ${JSON.stringify(folded)}`);
+    assert.equal(readPrefs().chat, 'closed', 'remembered');
+    await page.click('#chatStrip');
+    assert.ok(await until(() => page.isVisible('#chat')), 'unfolded');
+    assert.ok(await page.isVisible('#chatFold'));
+    assert.equal(readPrefs().chat, 'open');
+    return undefined;
+});
+
 test('workbench: one status display: the panel says what runs; no pill in the header, no status word in the application bar', async (t) => {
     if (browser === null) return t.skip('no Chrome');
     const { bench, chat, frame } = await chatReady(t);
@@ -1173,6 +1206,30 @@ test('chat: /checkpoint and Alt+Enter set a checkpoint while demonstrating; /ele
     return undefined;
 });
 
+test('chat: the crosshair beside sending picks as /element does, only where picking is possible, pressed while picking', async (t) => {
+    if (browser === null) return t.skip('no Chrome');
+    const { bench, chat, frame } = await chatReady(t);
+    assert.ok(await until(() => frame.evaluate(() => document.body.dataset.state === 'running')));
+    assert.equal(await frame.isVisible('#pickBtn'), false, 'not while the agent works');
+    void chat.develop('Bereit.', [{ id: 'end', label: 'Ende' }]);
+    assert.ok(await until(() => frame.isVisible('#pickBtn')), 'shown while developing');
+    assert.equal(await frame.getAttribute('#pickBtn', 'title'), 'Element in der Anwendung markieren (/element)');
+    await frame.evaluate(() => { const binding = window.__cawChat; window.__cawChat = (event) => { window.sent = [...(window.sent ?? []), event.type]; return binding(event); }; });
+    await frame.click('#pickBtn');
+    assert.deepEqual(await frame.evaluate(() => window.sent), ['pick']);
+    await frame.evaluate(() => window.setPicking(true));
+    assert.equal(await frame.getAttribute('#pickBtn', 'aria-pressed'), 'true');
+    // Esc ends the pick also with the focus in the chat, and does not abort the run or clear the field.
+    await frame.fill('#input', 'Warum leer?');
+    await frame.focus('#input');
+    await bench.page.keyboard.press('Escape');
+    assert.deepEqual(await frame.evaluate(() => window.sent), ['pick', 'pick'], 'Esc in the chat cancels the pick');
+    assert.equal(await frame.inputValue('#input'), 'Warum leer?', 'the text stays');
+    await frame.evaluate(() => window.setPicking(false));
+    assert.equal(await frame.getAttribute('#pickBtn', 'aria-pressed'), 'false');
+    return undefined;
+});
+
 test('chat: the main action sits above the input with Ctrl+Enter; while Claude Code works "Pause" (F9) and "Abbrechen" stay in place, of equal width', async (t) => {
     if (browser === null) return t.skip('no Chrome');
     const { bench, chat, frame } = await chatReady(t);
@@ -1243,6 +1300,44 @@ test('chat: the "Mehr" menu stays inside the chat, and its items take a mouse cl
     await frame.click('#choicesMore');
     const box = await frame.evaluate(() => { const r = document.getElementById('choicesMoreMenu').getBoundingClientRect(); return { left: r.left, right: r.right, width: innerWidth }; });
     assert.ok(box.left >= 0 && box.right <= box.width, `menu inside the chat: ${JSON.stringify(box)}`);
+    await frame.locator('#choices button', { hasText: 'Lauf beenden' }).click({ timeout: 5000 });
+    assert.deepEqual(await answer, { choice: 'close' });
+    return undefined;
+});
+test('chat: in a conversation the options are one row of small buttons on the right above the input, also below a long thread; More opens upwards', async (t) => {
+    if (browser === null) return t.skip('no Chrome');
+    const { chat, frame } = await chatReady(t);
+    const layout = () => frame.evaluate(() => {
+        const now = document.getElementById('now').getBoundingClientRect();
+        const buttons = [...document.querySelectorAll('#choices .acts>.btn, #choices .more>.btn')].map((b) => b.getBoundingClientRect());
+        return {
+            heights: buttons.map((r) => Math.round(r.height)),
+            tops: new Set(buttons.map((r) => Math.round(r.top))).size,
+            rightGap: Math.round(now.right - Math.max(...buttons.map((r) => r.right))),
+            bottomGap: Math.round(now.bottom - Math.max(...buttons.map((r) => r.bottom))),
+        };
+    });
+    void chat.develop('Bereit.', [{ id: 'restore', label: 'Neu öffnen', primary: true }, { id: 'end', label: 'Lauf beenden' }]);
+    assert.ok(await until(() => frame.evaluate(() => document.body.dataset.state === 'developing' && document.querySelectorAll('#choices .btn').length === 2)));
+    let seen = await layout();
+    assert.deepEqual(seen.heights, [28, 28], 'small buttons');
+    assert.equal(seen.tops, 1, 'one row');
+    assert.ok(seen.rightGap <= 20, `on the right: ${JSON.stringify(seen)}`);
+    assert.ok(seen.bottomGap <= 20, `at the bottom of the chat, not under the short thread: ${JSON.stringify(seen)}`);
+    for (let i = 1; i <= 12; i++) chat.say(`Nachricht ${i}: ${'Text '.repeat(60)}`);
+    assert.ok(await until(() => frame.evaluate(() => { const now = document.getElementById('now'); return now.scrollHeight > now.clientHeight + 100; })), 'a thread longer than the panel');
+    await frame.evaluate(() => { document.getElementById('now').scrollTop = 0; });
+    seen = await layout();
+    assert.ok(seen.bottomGap >= 0 && seen.bottomGap <= 20, `still in view at the bottom with the thread scrolled up: ${JSON.stringify(seen)}`);
+    // After a failure: the main action and More, More opening upwards inside the chat.
+    const answer = chat.discuss('S3 ist gescheitert', failureOptions, failureCard);
+    assert.ok(await until(() => frame.isVisible('#choicesMore')));
+    seen = await layout();
+    assert.deepEqual(seen.heights, [28, 28], 'main action and More, small');
+    assert.ok(seen.rightGap <= 20, `on the right: ${JSON.stringify(seen)}`);
+    await frame.click('#choicesMore');
+    const menu = await frame.evaluate(() => ({ menu: document.getElementById('choicesMoreMenu').getBoundingClientRect().toJSON(), more: document.getElementById('choicesMore').getBoundingClientRect().toJSON(), now: document.getElementById('now').getBoundingClientRect().toJSON() }));
+    assert.ok(menu.menu.bottom <= menu.more.top && menu.menu.top >= menu.now.top, `More opens upwards inside the chat: ${JSON.stringify(menu)}`);
     await frame.locator('#choices button', { hasText: 'Lauf beenden' }).click({ timeout: 5000 });
     assert.deepEqual(await answer, { choice: 'close' });
     return undefined;

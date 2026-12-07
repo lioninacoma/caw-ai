@@ -344,6 +344,35 @@ test('crosshair: the pill names the element and its dialog in mono', async (t) =
     return undefined;
 });
 
+test('crosshair: as Chrome\'s picker, text in a region or a wrapper with a role picks the text, not the region', async (t) => {
+    if (needsChrome()) return t.skip('no Chrome');
+    await open();
+    // As on a portal page: the application's texts deep inside role=main, some in role=presentation wrappers.
+    await page.evaluate(() => {
+        document.body.insertAdjacentHTML('beforeend', '<div id="main-content" role="main"><div><div><p id="hallo">Willkommen im Portal</p></div></div><div role="presentation"><div role="region" aria-label="Bereich"><div id="hinweis">Bitte wählen Sie ein Anliegen</div></div></div></div>');
+    });
+    for (const [id, text] of [['hallo', 'Willkommen im Portal'], ['hinweis', 'Bitte wählen Sie ein Anliegen']]) {
+        const picking = pickElement(session());
+        await page.waitForFunction(() => window.__cawPicking === true);
+        const box = await page.locator(`#${id}`).boundingBox();
+        await page.mouse.move(box.x + 5, box.y + box.height / 2);
+        const frame = await page.evaluate(() => {
+            const mark = [...document.documentElement.children].find((node) => node.style?.zIndex === '2147483647');
+            const { left, top, width, height } = mark.getBoundingClientRect();
+            return [left, top, width - 4, height - 4].map(Math.round);
+        });
+        assert.deepEqual(frame, [box.x, box.y, box.width, box.height].map(Math.round), `the frame lies on #${id}`);
+        await page.mouse.click(box.x + 5, box.y + box.height / 2);
+        const picked = await picking;
+        assert.equal(picked.text, text);
+        assert.doesNotMatch(picked.label, /main-content|region/, `#${id}: ${picked.label}`);
+        assert.ok(picked.target !== null && picked.target.includes(text), `#${id}: a locator for the text, ${picked.target}`);
+    }
+    assert.equal(await marks(), 0);
+    await page.evaluate(() => document.getElementById('main-content').remove());
+    return undefined;
+});
+
 test('crosshair: a disabled button in a modal <dialog> is framed visibly and can be picked; an enabled one is never clicked', async (t) => {
     if (needsChrome()) return t.skip('no Chrome');
     await open();
